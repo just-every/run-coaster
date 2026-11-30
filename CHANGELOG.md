@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (30 Nov 2026)
+
+Release carries the site bundle for the Run Edit Run catalogue.
+
 ## 0.1.1 (26 Nov 2026)
 
 - **Hosted setup.** Coaster adds a deployment specification and setup through the signed Business agent door. The owner can sign in with `rer signin` when outbound mail is off.
