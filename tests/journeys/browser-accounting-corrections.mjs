@@ -8,8 +8,8 @@ import {api,session,setUp,PEOPLE} from '../browser-journey.mjs'
 import {accountingCorrectionsArchive} from '../coding-corrections-archive.mjs'
 import {importCloseStatement} from '../close-statement-kit.mjs'
 
-async function correctClosedCard(origin, employee, manager, finance, categories) {
- const door=(path,body)=>api(finance.context,origin,path,body)
+async function correctClosedCard(origin, owner, employee, manager, finance, categories) {
+ const door=(path,body)=>api(owner.context,origin,path,body)
  const category=code=>categories.find(c=>c.account_code===code).id
  const statement=await importCloseStatement(door,category('6500'),PEOPLE.employee,{
   issuer:'Synthetic March close',start:'20260301',end:'20260331',date:'20260309',credit:false,
@@ -24,7 +24,7 @@ async function correctClosedCard(origin, employee, manager, finance, categories)
  const submitted=await api(employee.context,origin,claimPath+'/submit',{version:edited.version})
  await api(manager.context,origin,claimPath+'/decision',{version:submitted.version,revision:submitted.revision,decision:'approved',acknowledge:true})
  const period=await statement.open()
- await door(`statements/reconciliations/${period.id}/close`,{})
+ await api(finance.context,origin,`statements/reconciliations/${period.id}/close`,{})
 
  const {page}=finance
  await page.goto(origin+`/app#/${claimPath}`)
@@ -122,7 +122,7 @@ export async function runAccountingCorrectionJourney(){
   later=await api(owner.context,server.origin,`batches/${later.id}/approve`,{version:later.version,expectedTotal:3000})
   const file=await owner.context.request.get(server.origin+`/api/coaster/batches/${later.id}/accounting.csv`)
   assert.equal(file.status(),200);assert.match(await file.text(),/"6972"/)
-  await correctClosedCard(server.origin,employee,manager,finance,state.categories)
+  await correctClosedCard(server.origin,owner,employee,manager,finance,state.categories)
   await api(owner.context,server.origin,'settings/members',{email:PEOPLE.finance,name:'Morgan Lee',finance:true,active:false})
   await api(owner.context,server.origin,'settings/members/erase',{email:PEOPLE.finance})
   const erased=await api(owner.context,server.origin,`claims/${c.id}`)

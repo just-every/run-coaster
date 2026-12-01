@@ -7492,7 +7492,7 @@
       "executable": false
     },
     "tests/journeys/browser-accounting-corrections.mjs": {
-      "sha256": "35e51837a631684053d0c43d623af52aa0c220fae1d49df971a32e811d7ab93b",
+      "sha256": "1fe51df9e8e8cc845038d49f71504209026a2e35718485b88de38408718da388",
       "executable": false
     },
     "tests/journeys/browser-agent-discovery.mjs": {
