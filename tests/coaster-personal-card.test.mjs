@@ -75,6 +75,12 @@ test('CARD-002 a $40 personal statement charge settles once against a $100 reimb
     assert.deepEqual(accountant.map(l => [l.amount, l.type]), [['100.00', 'receipt'], ['-40.00', 'card-repayment']])
     const [payee] = csvRows((await h.get(`${path}/reimbursements.csv`, t.morgan)))
     assert.deepEqual([payee.employee, payee.amount, payee.personal_card_deduction], [sam, '60.00', '40.00'])
+    const template = await h.post('export-templates', { name: 'Offsets', kind: 'reimbursements', columns: [
+      { field: 'personal_card_deduction', header: 'Offset' }, { field: 'amount', header: 'Payout' },
+    ] }, t.morgan)
+    assert.deepEqual(csvRows(await h.get(`${path}/reimbursements.csv?template=${template.id}`, t.morgan)), [
+      { Offset: '40.00', Payout: '60.00' },
+    ])
     const pdf = await h.mf.dispatchFetch(`${h.origin}/api/coaster/${path}/pdf`, { headers: { cookie: t.morgan } })
     assert.equal(pdf.status, 200)
     const { text: summary } = await extractText(new Uint8Array(await pdf.arrayBuffer()))

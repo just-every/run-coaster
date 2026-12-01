@@ -4980,7 +4980,7 @@
       "executable": false
     },
     "src/ui/exports.tsx": {
-      "sha256": "8e81655dde9c06286ffdac87ff93aacd68486ceb32ea441217552bef5d040300",
+      "sha256": "4b4bcd1be1b2a239b3d435cee81bbbe349624eff760c67f210253d517d0ed500",
       "executable": false
     },
     "src/ui/first-run.tsx": {
@@ -5352,7 +5352,7 @@
       "executable": false
     },
     "tests/coaster-personal-card.test.mjs": {
-      "sha256": "f83d88479e5333956835706825fffc94669a39d7adaa5662044641102a3c92dd",
+      "sha256": "ebcbecfb910b829c4a72aa58bae5521de084a667af6465ea3967958be23b6e23",
       "executable": false
     },
     "tests/coaster-plaid.test.mjs": {
