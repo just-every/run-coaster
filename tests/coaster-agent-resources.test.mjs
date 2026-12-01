@@ -67,6 +67,9 @@ test('Proposal resources preserve own projections, held policy and native human 
     assert.deepEqual(await client('resources/read', { uri: `coaster://proposals/${p.id}` }), missing)
     const conversation = await h.post('conversation', { message: 'Denver client trip, May 10-12, 2026', manualRate: '1.00', receipts: [{ date: '2026-05-10', merchant: 'synthetic-coaster-3505', amount: '12.34', category: t.c.travel, receipt: await receipt('uber') }] }, t.sam)
     assert.deepEqual(await client('resources/read', { uri: `coaster://proposals/${conversation.proposal.id}` }), missing)
+    // Restored native claims from before the explicit custody marker remain private.
+    await h.db.prepare("UPDATE c_proposals SET payload=json_remove(payload,'$.nativeConversation') WHERE id=?").bind(conversation.proposal.id).run()
+    assert.deepEqual(await client('resources/read', { uri: `coaster://proposals/${conversation.proposal.id}` }), missing)
     console.log('PROBE BASE-AGENT-003 3: foreign, preparation, conversation and missing ids -> identical resource_unavailable')
     await policy(heldPolicy())
     const held = await client('resources/read', { uri: claim.uri })
@@ -110,7 +113,8 @@ test('An accepted proposal links its sponsor to the current native reimbursement
       const key = await h.post('agent-keys', { label }, cookie)
       return proposalClient(request, h.origin, key.token)
     }
-    const finance = await sponsor(t.morgan, 'synthetic-coaster-3540')
+    // A personal agent can have the same display name as the native claim assistant.
+    const finance = await sponsor(t.morgan, 'Conversation assistant')
     const colleague = await sponsor(t.jordan, 'synthetic-coaster-3541')
     const employee = await sponsor(t.sam, 'synthetic-coaster-3542')
     const args = claimArguments(t.c.office)
@@ -132,6 +136,8 @@ test('An accepted proposal links its sponsor to the current native reimbursement
       const detail = await h.get(`batches/${batch.id}`, t.morgan)
       assert.equal(detail.batch.status, status)
       assert.equal(detail.batch.total_minor, 1234)
+      assert.equal(detail.attribution.agent, 'Conversation assistant')
+      assert.equal(detail.attribution.for.email, proposal.for_email)
       assert.deepEqual(readProposal(await read(finance)), detail)
       assert.deepEqual(await h.get(`batches/${batch.id}`, t.morgan), detail, 'reading leaves the batch and its history unchanged')
     }
@@ -142,6 +148,10 @@ test('An accepted proposal links its sponsor to the current native reimbursement
     assert.equal(unavailable.error.data.code, 'resource_unavailable')
     assert.deepEqual(await read(colleague), unavailable, 'another finance sponsor cannot open this proposal’s batch')
     assert.deepEqual(await read(employee), unavailable, 'owning a claim in the batch grants no batch access')
+    const another = await makeClaim(h, t.alex, 'Native batch', [{ ...args.items[0], receiptFixture: 'officeworks' }])
+    const nativeClaim = await approve(h, t.priya, await submit(h, t.alex, another))
+    const nativeBatch = await h.post('batches', { claims: [nativeClaim.id] }, t.morgan)
+    assert.deepEqual(await finance('resources/read', { uri: `coaster://batches/${nativeBatch.id}` }), unavailable, 'a batch created directly by the sponsor is outside the proposal grant')
     await h.post('settings/members', { email: proposal.for_email, name: 'Morgan', active: true, auditor: true })
     assert.deepEqual(await links(), batchLinks, 'a sponsor with native audit access can still follow the link')
     await parity('approved')

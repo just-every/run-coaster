@@ -1,4 +1,5 @@
 import { acceptPreparation } from './agents/preparations';
+import { proposalPayload } from './agents/attribution';
 import { all, authority, commit, need, sha256Hex } from './session';
 import { event } from './events';
 import { categories, pricedItem } from './items';
@@ -87,10 +88,7 @@ export async function proposeBatch(db: D1Database, actor: Actor, b: Data) {
 export async function proposal(db: D1Database, id: string): Promise<Data> {
   const row = await db.prepare('SELECT * FROM c_proposals WHERE id=?').bind(id).first<Data>();
   requireThat(row, 'Proposal not found', 404);
-  const payload = JSON.parse(row.payload);
-  // Older native proposals used this reserved label before custody was recorded explicitly.
-  if (payload.nativeConversation === undefined && row.agent_label === 'Conversation assistant') payload.nativeConversation = true;
-  return { ...row, payload };
+  return { ...row, payload: proposalPayload(row) };
 }
 
 async function mine(db: D1Database, actor: Actor, id: string) {

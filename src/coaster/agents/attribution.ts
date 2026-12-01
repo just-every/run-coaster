@@ -11,11 +11,12 @@ export type Attribution = {
   decidedBy?: Person & { onBehalfOf?: Person }; decidedAt?: string;
 };
 
-/** Only a personal agent's own preparation reads as an agent act. */
-const personalAgent = (p: Data) => {
-  const payload = JSON.parse(p.payload);
-  return !payload.preparation && !payload.nativeConversation && p.agent_label !== 'Conversation assistant';
-};
+export function proposalPayload(row: Data): Data {
+  const payload = JSON.parse(row.payload);
+  // Native conversations only produced claims. Older ones predate the explicit marker.
+  if (row.kind === 'claim' && payload.nativeConversation === undefined && row.agent_label === 'Conversation assistant') payload.nativeConversation = true;
+  return payload;
+}
 const proposed = { claim: 'claim-proposed', batch: 'batch-proposed' } as const;
 
 export type Line = { action: string; actor_email: string; claim_id?: string | null; batch_id?: string | null; detail: Data };
@@ -24,7 +25,10 @@ async function resolve(db: D1Database, ids: string[]) {
   if (!ids.length) return new Map<string, Data>();
   const json = JSON.stringify([...new Set(ids)]);
   const rows = (await db.prepare('SELECT id,kind,agent_label,for_email,payload,status,decided_at,result_id FROM c_proposals WHERE id IN (SELECT value FROM json_each(?))').bind(json).all<Data>()).results;
-  return new Map(rows.filter(personalAgent).map(r => [r.id as string, r]));
+  return new Map(rows.filter(row => {
+    const payload = proposalPayload(row);
+    return !payload.preparation && !payload.nativeConversation;
+  }).map(r => [r.id as string, r]));
 }
 
 async function names(db: D1Database, emails: string[]) {

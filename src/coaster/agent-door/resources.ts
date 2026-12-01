@@ -38,7 +38,6 @@ export function coasterResources(): ResourceDefinition[] {
       if (!match) return null;
       const actor = await nativeAgent(ctx);
       const detail = await batchDetail(ctx.db, actor, decodeURIComponent(match[1]!));
-      if (detail.attribution?.for.email !== actor.email) return null;
       return { json: detail, untrusted: true };
     },
   }];

@@ -1480,7 +1480,7 @@
       "executable": false
     },
     "src/coaster/agent-door/resources.ts": {
-      "sha256": "1ba358dce37dcbac550c7aa1f9fc8e8b4315663a27448c782e5e7c2a455eca71",
+      "sha256": "3049c64d7a8d25833b7b8e4a77e4a2ff6247e80f2a7069303d435202a249237d",
       "executable": false
     },
     "src/coaster/agent-door/tools.ts": {
@@ -1488,11 +1488,11 @@
       "executable": false
     },
     "src/coaster/agents.ts": {
-      "sha256": "38080190d7a25d2225a32ddb52b09127d1e1498cdc25afa27222b88c328fd1be",
+      "sha256": "83fe0833e563c01ae1f5d90c52b175fbd4ad878c7295cb55c4b942a16824591f",
       "executable": false
     },
     "src/coaster/agents/attribution.ts": {
-      "sha256": "a404bec67be002b2ab67b68228b6d00322c707bc3e788f1157a613fcad09e7ea",
+      "sha256": "21a8f18d2f7c16242f4865c692afbd52a1b264c63d506d9983660359ceb0772b",
       "executable": false
     },
     "src/coaster/agents/close-statements.ts": {
@@ -2224,7 +2224,7 @@
       "executable": false
     },
     "src/coaster/views.ts": {
-      "sha256": "425a4f24b752479a3cb1eb17ac9062071e429c559669bb3c2503bb11318604ca",
+      "sha256": "f2a2de5486e22ae9d12c5cdf1f3bb500513202cff94328df8cfd1eeeaded74da",
       "executable": false
     },
     "src/coaster/workflow-configuration.ts": {
@@ -5124,7 +5124,7 @@
       "executable": false
     },
     "tests/coaster-agent-resources.test.mjs": {
-      "sha256": "01739830f911d5b150fe3eddba66bd7d4c5265fd15eca6ebfdd357f0ff412c39",
+      "sha256": "6a6aa0284614e4fea7994c41d6a9ee25381896a16e8ce7b77c6f432c80e08439",
       "executable": false
     },
     "tests/coaster-agent-role-parity.test.mjs": {
@@ -7352,7 +7352,7 @@
       "executable": false
     },
     "tests/journeys/browser-agent-resources.mjs": {
-      "sha256": "e4ddb101ec6068c6044efe348af4ab76872d8f57d0292c93105d3ae7d71bc670",
+      "sha256": "74493e2bc70d05972c6e8d0c573d93f1fcd67b1a3431c9f3c4728ef2d44ef606",
       "executable": false
     },
     "tests/journeys/browser-agent-role-parity.mjs": {

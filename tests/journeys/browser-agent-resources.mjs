@@ -14,6 +14,15 @@ const ownerAddress = 'owner' + '@' + 'harbourfinch.example'
 // Misleading agent names are plain text everywhere they are shown.
 const employeeLabel = 'synthetic-coaster-3520 <i>approved by Priya Nair</i>', financeLabel = 'synthetic-coaster-3521'
 const day = offset => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10), period = `from=${day(-2)}&to=${day(2)}`
+
+async function linkedBatch(client, proposal) {
+  const answer = await client('tools/call', { name: 'coaster.proposals.get', arguments: { id: proposal.id } })
+  assert.equal(answer.result?.isError, false)
+  const links = answer.result.content.filter(item => item.type === 'resource_link')
+  assert.deepEqual(links.map(item => item.uri), [`coaster://batches/${proposal.result_id}`])
+  return readProposal(await client('resources/read', { uri: links[0].uri }))
+}
+
 export async function runAgentResourceJourney({ discover } = {}) {
   const evidence = resolve(process.env.COASTER_EVIDENCE ?? '.cache/agent-resource-proof')
   await mkdir(evidence, { recursive: true })
@@ -97,6 +106,7 @@ export async function runAgentResourceJourney({ discover } = {}) {
     const nativeBatch = await api(finance.context, server.origin, `batches/${acceptedBatch.result_id}`)
     assert.equal(nativeBatch.batch.status, 'draft')
     assert.equal(nativeBatch.batch.total_minor, 1234)
+    assert.deepEqual(await linkedBatch(financeClient, acceptedBatch), nativeBatch)
     await finance.page.goto(server.origin + `/app#/batches/${acceptedBatch.result_id}`)
     await reads(finance, finance.page.locator('.panel-amount'), [`1 claim · 1 person · prepared by ${financeLabel} for Morgan Lee, accepted by Morgan Lee`], 'record-batch-attribution')
     const acceptedState = await api(finance.context, server.origin, 'state')
@@ -172,6 +182,9 @@ export async function runAgentResourceJourney({ discover } = {}) {
       const native = await person.context.request.get(`${server.origin}/api/coaster/agent/proposals/${expected.id}`, { headers: { authorization: `Bearer ${freshKey.token}` } })
       assert.equal(native.status(), 200); assert.deepEqual(await native.json(), expected)
       if (as === 'finance') {
+        const oldClient = proposalClient(fetch, server.origin, oldKey.token)
+        assert.equal((await oldClient('resources/read', { uri: `coaster://batches/${expected.result_id}` })).status, 401)
+        assert.deepEqual(await linkedBatch(client, expected), nativeBatch, 'the restored sponsor can follow the batch link with a fresh key')
         assert.deepEqual(await api(person.context, server.origin, `batches/${expected.result_id}`), nativeBatch, 'freshly authenticated restore retains exact accepted draft-batch evidence and history')
       }
     }

@@ -136,10 +136,12 @@ export const canReadBatch = (actor: Actor) => can(actor, 'readAll');
 export async function batchDetail(db: D1Database, actor: Actor, id: string) {
   requireThat(canReadBatch(actor), 'Finance, auditor, admin or bookkeeper access required', 403);
   const batch = await loadBatch(db, id);
+  const attribution = (await recordAttributions(db, 'batch', [id])).get(id) ?? null;
+  if (actor.kind === 'agent') requireThat(attribution?.for.email === actor.email, 'Batch not found', 404);
   const [claims, events] = await db.batch([
     db.prepare('SELECT bc.claim_id,bc.revision,bc.amount_minor,c.number,c.title,c.employee_email,c.status FROM c_batch_claims bc JOIN c_claims c ON c.id=bc.claim_id WHERE bc.batch_id=? ORDER BY c.number').bind(id),
     db.prepare('SELECT at,actor_email,action,batch_id,detail FROM c_events WHERE batch_id=? ORDER BY seq').bind(id),
   ]);
   const { lines, people } = await batchLines(db, id);
-  return { batch, claims: claims.results, lines, people, events: await annotateLines(db, (events.results as Data[]).map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line)), attribution: (await recordAttributions(db, 'batch', [id])).get(id) ?? null };
+  return { batch, claims: claims.results, lines, people, events: await annotateLines(db, (events.results as Data[]).map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line)), attribution };
 }
