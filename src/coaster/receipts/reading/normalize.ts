@@ -2,7 +2,7 @@ import { amount, decimal, requireThat, type Data } from '../../types';
 import { FIELD_NAMES, type Fields, type FieldName, type ReadField, type Region, type Source, type LineItem } from './model';
 const money=new Set<FieldName>(['total','subtotal','salesTax','tip']);
 const object=(v:unknown):v is Data=>!!v&&typeof v==='object'&&!Array.isArray(v);
-const clean=(s:string)=>s.replace(/(?:\d[ -]?){12,19}/g,'[payment number redacted]').trim();
+export const cleanReceiptText=(s:string)=>s.replace(/(?:\d[ -]?){12,19}/g,'[payment number redacted]').trim();
 export function regions(value:unknown,pages:number):Region[] {
   requireThat(Array.isArray(value)&&value.length<=20,'Invalid reader evidence regions',422);
   return value.map(r=>{
@@ -17,10 +17,10 @@ export function scalar(name:FieldName,value:unknown):string {
   if(name==='date') {requireThat(/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v,'Invalid receipt date',422);return v;}
   if(name==='currency'){requireThat(/^[A-Z]{3}$/.test(v)&&Intl.supportedValuesOf('currency').includes(v),'Invalid receipt currency',422);return v;}
   if(name==='last4'){requireThat(/^\d{4}$/.test(v),'Only card last four is retained',422);return v;}
-  requireThat(v.length>0&&v.length<=200&&!/[\x00-\x1f]/.test(v),'Invalid receipt text',422);return clean(v);
+  requireThat(v.length>0&&v.length<=200&&!/[\x00-\x1f]/.test(v),'Invalid receipt text',422);return cleanReceiptText(v);
 }
 function itemDescription(value:string,quantity:number) {
-  const original=clean(value),suffix=original.match(/^(.*?)\s*[×x]\s*(\d+(?:\.\d+)?)$/i),prefix=original.match(/^(\d+(?:\.\d+)?)\s*[×x]\s*(.+)$/i);
+  const original=cleanReceiptText(value),suffix=original.match(/^(.*?)\s*[×x]\s*(\d+(?:\.\d+)?)$/i),prefix=original.match(/^(\d+(?:\.\d+)?)\s*[×x]\s*(.+)$/i);
   if(suffix&&suffix[1].trim()&&Number(suffix[2])===quantity)return {description:suffix[1].trim(),observedDescription:original};
   if(prefix&&Number(prefix[1])===quantity)return {description:prefix[2].trim(),observedDescription:original};
   return {description:original};
@@ -45,7 +45,7 @@ export function normalizeReading(raw:unknown,threshold:number,pages:number,sourc
     if(input.confidence<threshold)reasons.push('Reader confidence is below the installation threshold');
     if(value!==null&&!evidence.length)reasons.push('No image region supports this field');
     if(name==='lineItems'&&Array.isArray(value)&&value.some(x=>x.confidence<threshold||!x.regions.length))reasons.push('A receipt line needs review');
-    result[name]={value,observed:typeof input.value==='string'?clean(input.value.slice(0,200)):null,confidence:input.confidence,regions:evidence,review:reasons.length>0,reasons,source:'reader'};
+    result[name]={value,observed:typeof input.value==='string'?cleanReceiptText(input.value.slice(0,200)):null,confidence:input.confidence,regions:evidence,review:reasons.length>0,reasons,source:'reader'};
   }
   return reconcile(result,sources);
 }

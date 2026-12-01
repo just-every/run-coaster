@@ -4,6 +4,9 @@ import { now, requireThat, uid, type Actor } from '../types';
 import { originalBytes, receiptBucket, storeReceipt, type StoredReceipt } from './storage';
 import { MATCH_NOTICE } from './match-notice';
 import { receiptUpload } from './upload';
+import { readHotelFolio } from './reading/hotel-folio';
+import { readingLine } from './reading/history';
+import { LOCAL_FOLIO_METHOD } from './reading/model';
 
 type InboxReceipt = StoredReceipt & {
   id: string; owner_email: string; name: string; media_type: string;
@@ -52,9 +55,13 @@ export async function receiveReceipt(db: D1Database, originalBucket: R2Bucket | 
   ownInbox(actor);
   const bucket = receiptBucket(originalBucket), upload = await receiptUpload(request);
   const id = uid(), at = now(), hash = await sha256Hex(upload.bytes), key = `receipt-inbox/${id}/${hash}`, uploader = actor.delegate?.email ?? actor.email;
+  // An unreadable PDF still belongs in the inbox for manual entry or explicit AI reading.
+  const folio = upload.mediaType === 'application/pdf' ? await readHotelFolio(upload.bytes).catch(() => null) : null;
+  const state = folio && Object.values(folio.fields).every(field => !field.review) ? 'read' : 'needs-attention';
+  const reason = !folio ? ATTENTION : state === 'read' ? 'Hotel folio read from all pages' : 'Review the flagged hotel folio fields';
   const history: InboxEvent[] = [
     { receipt_id: id, sequence: 1, state: 'received', reason: '', at, actor_email: uploader, on_behalf_of: actor.delegate ? actor.email : null, channel: 'app' },
-    { receipt_id: id, sequence: 2, state: 'needs-attention', reason: ATTENTION, at, actor_email: uploader, on_behalf_of: actor.delegate ? actor.email : null, channel: 'app' },
+    { receipt_id: id, sequence: 2, state, reason, at, actor_email: uploader, on_behalf_of: actor.delegate ? actor.email : null, channel: 'app' },
   ];
   const coding=upload.merchant?await prepareTarget(db,{kind:'receipt',id,employee:actor.email,merchant:upload.merchant},{},{},[],true):null;
   await storeReceipt(bucket, key, upload.bytes, upload.mediaType, hash);
@@ -62,6 +69,7 @@ export async function receiveReceipt(db: D1Database, originalBucket: R2Bucket | 
     await commit(db, all(authority(actor, 'employee'),...(coding?[coding.guard]:[])), [
       db.prepare('INSERT INTO c_capture_receipts(id,owner_email,name,media_type,size,sha256,object_key,source,uploaded_by,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
         .bind(id, actor.email, upload.name, upload.mediaType, upload.bytes.length, hash, key, upload.source, uploader, at),
+      ...(folio ? [readingLine(db, actor, { id, sha256: hash }, 1, 'read', uid(), 0, '', folio.fields, { pages: folio.pages, method: LOCAL_FOLIO_METHOD })] : []),
       ...(coding?.writes??[]),
       ...history.map(e => db.prepare('INSERT INTO c_capture_receipt_events(receipt_id,sequence,state,reason,at,actor_email,on_behalf_of,channel) VALUES(?,?,?,?,?,?,?,?)')
         .bind(id,e.sequence,e.state,e.reason,e.at,e.actor_email,e.on_behalf_of,e.channel)),
@@ -72,7 +80,7 @@ export async function receiveReceipt(db: D1Database, originalBucket: R2Bucket | 
   }
   return { ...(coding?{codingSuggestions:await targetSuggestions(db,'receipt',id),codingContext:{version:coding.version,merchant:upload.merchant,values:coding.values}}:{}),receipt: summary({ id, owner_email: actor.email, name: upload.name, media_type: upload.mediaType,
     size: upload.bytes.length, sha256: hash, object_key: key, source: upload.source as 'upload' | 'camera',
-    uploaded_by: uploader, uploaded_at: at, state: 'needs-attention', reason: ATTENTION }, history) };
+    uploaded_by: uploader, uploaded_at: at, state, reason }, history) };
 }
 
 export async function inboxReceiptFile(db: D1Database, originalBucket: R2Bucket | undefined, actor: Actor, id: string, inline = false) {

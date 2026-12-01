@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { agency, harness } from './harness.mjs'
 import { captureFiles } from './fixtures/capture-files.mjs'
+import { hotelFolio } from './fixtures/hotel-folio.mjs'
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const SAM = 'sam@harbourfinch.example'
@@ -32,6 +33,62 @@ async function download(h,cookie,id,status = 200,headers = {}) {
   assert.equal(response.headers.get('x-content-type-options'),'nosniff')
   return { bytes: Buffer.from(await response.arrayBuffer()),mediaType: response.headers.get('content-type') }
 }
+
+test('CAPTURE-003 upload reads a complete hotel stay locally and withholds conflicting totals', async () => {
+  const h = await harness({ bindings: { AI_ENABLED: 'false' } })
+  try {
+    const team = await agency(h)
+    assert.equal((await h.get('settings/receipt-reading')).enabled, false)
+    await h.post('settings/business', { name: 'Harbour & Finch Studio', currency: 'USD', timezone: 'America/Chicago', receiptThreshold: '', perDiem: '75', salesTaxAccount: 'Lodging tax' })
+    const outbound = h.outbound.length
+    const pdf = await hotelFolio()
+    const original = await upload(h, team.sam, 'blake-street.pdf', pdf)
+    assert.equal(original.state, 'read')
+    assert.equal(original.matchChoice.enabled, false)
+    const path = `receipt-inbox/${original.id}/reading`
+    const reading = await h.get(path, team.sam)
+    assert.equal(reading.method, 'local-hotel-folio')
+    assert.equal(reading.history[0].usage.pages, 2)
+    assert.equal(reading.state, 'read')
+    const { merchant, date, total, amount, subtotal, salesTax, currency, lineItems } = reading.prefill
+    assert.deepEqual({ merchant, date, total, amount, subtotal, salesTax, currency }, {
+      merchant: 'Blake Street Hotel', date: '2026-10-08', total: '412.80', amount: '412.80', subtotal: '358.00', salesTax: '54.80', currency: 'USD',
+    })
+    assert.deepEqual(lineItems.map(i => [i.amount, i.regions[0].page]), [['179.00', 1], ['179.00', 2]])
+    assert.deepEqual(reading.fields.salesTax.regions.map(r => r.page), [1, 2])
+    assert.deepEqual(reading.fields.total.regions.map(r => [r.page, r.text]), [[2, 'Folio total $412.80']])
+    assert.ok(reading.fields.total.regions.every(r => r.x + r.width <= 1 && r.y + r.height <= 1 && r.width > 0 && r.height > 0))
+    assert.deepEqual((await download(h, team.sam, original.id)).bytes, pdf)
+    await h.get(path, team.alex, 404)
+    await h.get(path, h.owner, 404)
+    assert.deepEqual((await h.get('state', team.sam)).claims, [], 'upload prepares values in the inbox')
+    const claim = await h.post('expenses', { kind: 'receipt', merchant, date, amount, currency, salesTax, allocations: [{ category: team.c.travel }] }, team.sam)
+    const [expense] = (await h.get(`claims/${claim.id}`, team.sam)).items
+    assert.equal(expense.amount_minor, 41280)
+    assert.equal(expense.sales_tax_minor, 5480)
+    assert.equal(expense.allocations[0].amount_minor, 35800)
+
+    const ambiguous = await upload(h, team.sam, 'conflicting-folio.pdf', await hotelFolio({ ambiguous: true }))
+    assert.equal(ambiguous.state, 'needs-attention')
+    const ambiguousPath = `receipt-inbox/${ambiguous.id}/reading`
+    const pending = await h.get(ambiguousPath, team.sam)
+    assert.equal(pending.fields.total.value, null)
+    assert.equal(pending.fields.total.review, true)
+    assert.match(pending.fields.total.reasons.join(' '), /conflicting stay totals/)
+    assert.deepEqual(pending.fields.total.regions.map(r => [r.page, r.text]), [[1, 'Folio total $206.40'], [2, 'Folio total $412.80']])
+    assert.equal(pending.prefill.amount, undefined)
+    assert.equal(pending.prefill.total, undefined)
+    assert.equal(pending.prefill.merchant, merchant)
+    const confirmed = await h.post(`${ambiguousPath}/corrections`, {
+      expectedSequence: ambiguous.lifecycleSequence, expectedReadingSequence: pending.sequence, values: { total: '412.80' },
+    }, team.sam)
+    assert.equal(confirmed.prefill.amount, '412.80')
+    assert.equal(confirmed.fields.total.source, 'person')
+    assert.deepEqual(confirmed.history[0].fields.total, pending.fields.total)
+    assert.equal(confirmed.method, 'local-hotel-folio')
+    assert.equal(h.outbound.length, outbound, 'local reading and confirmation make no outbound requests')
+  } finally { await h.close() }
+})
 
 test('CAPTURE-001 thirty mixed uploads retain exact originals and provenance in a private inbox, including an 8 MB three-page PDF and HEIC; one refusal leaves valid files intact', async () => {
   await preserveReceiptCustody1()

@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { api, session } from './browser-journey.mjs'
+import { hotelFolio } from './fixtures/hotel-folio.mjs'
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
 
 export async function captureJourney(browser,root,origin,width,evidence,shots){
@@ -42,4 +43,36 @@ export async function assertRestoredInbox(context,origin,before){
   const after=(await api(context,origin,'receipt-inbox')).receipts,ordered=rows=>[...rows].sort((a,b)=>a.id.localeCompare(b.id))
   assert.deepEqual(ordered(after),ordered(before))
   for(const receipt of after){const response=await context.request.get(origin+receipt.downloadUrl);assert.equal(response.status(),200);assert.equal(hash(await response.body()),receipt.sha256)}
+}
+
+export async function assertHotelFolioUpload(browser,root,origin) {
+  const { page, context } = await session(browser,root,origin,'employee',390)
+  try {
+    await page.goto(origin+'/app#/claims')
+    const inbox = page.getByRole('region',{name:'Receipt inbox',exact:true})
+    for (const ambiguous of [false,true]) {
+      const name = ambiguous ? 'conflicting-stay.pdf' : 'two-night-stay.pdf'
+      await inbox.getByLabel('Upload receipts',{exact:true}).setInputFiles({name,mimeType:'application/pdf',buffer:await hotelFolio({ambiguous})})
+      const row = inbox.locator('.receipt-inbox-list > li').filter({has:page.getByRole('link',{name,exact:true})})
+      await row.getByText(`Read ${name}`,{exact:true}).click()
+      await row.getByText('Hotel folio read on upload.',{exact:!ambiguous}).waitFor()
+      await row.getByRole('button',{name:'Show total on page 2',exact:true}).click()
+      const evidence = row.getByRole('region',{name:'Receipt field evidence'})
+      await evidence.getByText('Folio total $412.80',{exact:true}).waitFor()
+      if (ambiguous) {
+        await row.getByText('The folio shows conflicting stay totals',{exact:true}).waitFor()
+        await row.getByRole('button',{name:'Show total on page 1',exact:true}).click()
+        await evidence.getByText('Folio total $206.40',{exact:true}).waitFor()
+      }
+      await row.getByRole('button',{name:'Prepare expense from reviewed reading',exact:true}).click()
+      assert.equal(await row.getByLabel('Paid to',{exact:true}).inputValue(),'Blake Street Hotel')
+      assert.equal(await row.getByLabel('Expense date',{exact:true}).inputValue(),'2026-10-08')
+      assert.equal(await row.getByLabel('Amount paid',{exact:true}).inputValue(),ambiguous ? '' : '412.80')
+      await row.getByText('Room charges from the folio · 358.00',{exact:true}).waitFor()
+      const tax = row.getByLabel('Lodging tax',{exact:true})
+      if (await tax.count()) assert.equal(await tax.inputValue(),'54.80')
+      else await row.getByText('Lodging tax from the folio · 54.80',{exact:false}).waitFor()
+    }
+    await assertAccessible(page,'hotel folio upload and review')
+  } finally { await context.close() }
 }

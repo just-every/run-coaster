@@ -63,7 +63,7 @@ export function ReceiptInbox({ state, onChanged }: { state: D; onChanged: () => 
     </li>)}</ul>;
   const active = receipts.filter(receipt => receipt.disposition === 'active'), discarded = receipts.filter(receipt => receipt.disposition === 'discarded'), merged = receipts.filter(receipt => receipt.disposition === 'merged');
   return <Section title="Receipt inbox" className="receipt-inbox" label="Receipt inbox">
-    <p className="muted">Keep receipts here before you enter their expenses. JPEG, PNG, WebP, HEIC and multi-page PDF, up to 10 MB each. Enter expense details by hand, or explicitly choose receipt reading when your business enables it.</p>
+    <p className="muted">Upload JPEG, PNG, WebP, HEIC or PDF files up to 10 MB each. Coaster reads text-based hotel folios on upload. For other receipts, enter the details by hand or choose AI reading when enabled.</p>
     <Details label="Email receipts"><ReceiptEmailAddress /></Details>
     <div className={`receipt-drop${over ? ' receipt-drop-over' : ''}`} role="group" aria-label="Drop receipt files" aria-busy={busy}
       onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}

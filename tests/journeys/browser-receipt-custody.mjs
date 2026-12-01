@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { command, fresh, freePort, start } from '../browser-runtime.mjs'
 import { PEOPLE, api, session, setUp, inviteRestoredPerson } from '../browser-journey.mjs'
 import { records, rows, tampered, rejectCaptureLifecycleArchives } from '../browser-archive.mjs'
+import { assertHotelFolioUpload } from '../browser-capture.mjs'
 import { receiptDispositionScreens, assertRestoredInbox, expandedReasonJourney, assertReceiptRolePrivacy } from './screens-receipt-custody.mjs'
 
 const launch = () => chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--use-mock-keychain', '--password-store=basic', '--no-sandbox'] })
@@ -26,6 +27,7 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
     const owner = await session(browser, root, server.origin, 'owner', 1440)
     try {
       await setUp(owner, server.origin)
+      assert.equal((await api(owner.context, server.origin, 'settings/receipt-reading')).enabled, false)
       const originals = []
       for (const width of [1440, 390]) {
         const captured = await receiptDispositionScreens(browser, root, server.origin, width, evidence, shots)
@@ -33,6 +35,7 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
       }
       await assertReceiptRolePrivacy(browser, root, server.origin, originals, owner)
       await expandedReasonJourney(browser, root, server.origin, owner)
+      await assertHotelFolioUpload(browser, root, server.origin)
     } finally { await owner.context.close() }
     const employee = await session(browser, root, server.origin, 'employee', 390)
     let captured

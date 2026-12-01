@@ -1,6 +1,7 @@
 export const FIELD_NAMES=['merchant','date','total','subtotal','salesTax','tip','currency','last4','lineItems'] as const;
+export const LOCAL_FOLIO_METHOD='local-hotel-folio';
 export type FieldName=typeof FIELD_NAMES[number];
-export type Region={page:number;x:number;y:number;width:number;height:number};
+export type Region={page:number;x:number;y:number;width:number;height:number;text?:string};
 export type LineItem={description:string;amount:string;quantity:number;confidence:number;regions:Region[];observedDescription?:string};
 export type FieldValue=string|LineItem[]|null;
 export type ReadField={value:FieldValue;confidence:number;regions:Region[];review:boolean;reasons:string[];source:'reader'|'person';observed?:string|null};
