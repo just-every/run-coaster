@@ -175,7 +175,14 @@ export async function validateCaptureArchive(read, manifest) {
     if (!history.has(event.receipt_id)) history.set(event.receipt_id, []);
     history.get(event.receipt_id).push(event);
   }
+  const uploadKeys = new Set();
   for (const receipt of receipts) {
+    // Earlier archives predate the optional upload key.
+    const uploadKey = receipt.upload_key;
+    if (uploadKey != null) {
+      check(typeof uploadKey === 'string' && /^[a-f0-9]{64}$/.test(uploadKey) && !uploadKeys.has(uploadKey), 'upload_key');
+      uploadKeys.add(uploadKey);
+    }
     check(typeof receipt.id === 'string' && receipt.id.length > 0
       && typeof receipt.sha256 === 'string' && /^[a-f0-9]{64}$/.test(receipt.sha256), 'provenance');
     check(typeof receipt.owner_email === 'string' && receipt.owner_email.length > 0

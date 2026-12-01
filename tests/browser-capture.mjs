@@ -6,7 +6,8 @@ import { assertAccessible } from './browser-accessibility.mjs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
-import { api, session } from './browser-journey.mjs'
+import { PEOPLE, api, session } from './browser-journey.mjs'
+import { signIn } from './browser-runtime.mjs'
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
 
 export async function captureJourney(browser,root,origin,width,evidence,shots){
@@ -79,7 +80,23 @@ export async function offlineCaptureJourney(browser, root, origin) {
     await expect(inbox).toHaveCount(0)
     await page.evaluate(() => { location.hash = '/claims' })
     await expect(status).toContainText('3 receipts queued on this device')
+
+    // A different account in the same browser must not adopt the persisted queue.
+    await page.evaluate(() => { location.hash = '/settings' })
+    await expect(inbox).toHaveCount(0)
+    await context.clearCookies()
+    await signIn(context, origin, PEOPLE.manager, { invitation: true })
     await context.setOffline(false)
+    await page.reload()
+    await page.getByRole('navigation', { name: 'Coaster' }).waitFor()
+    await page.goto(origin + '/app#/claims')
+    await expect(camera).toBeEnabled()
+    await expect(status).toHaveText('')
+    for (const { name } of photos) await expect(inbox.getByRole('link', { name, exact: true })).toHaveCount(0)
+
+    await context.clearCookies()
+    await signIn(context, origin, PEOPLE.employee)
+    await page.reload()
     for (const { name } of photos) await expect(inbox.getByRole('link', { name, exact: true })).toHaveCount(1)
     await expect(status).not.toContainText('queued on this device')
     assert.ok(dropped)

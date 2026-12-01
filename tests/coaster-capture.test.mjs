@@ -55,6 +55,32 @@ test('MOBILE-002 queued uploads are account-bound and concurrent retries keep ju
   } finally { await h.close() }
 })
 
+test('MOBILE-002 queued receipt bytes survive a lost D1 commit acknowledgment', async () => {
+  let dropped = false
+  const h = await harness({
+    bindings: { TEST_RECEIPT_COMMIT_ACK: '1' },
+    d1Barrier: async request => {
+      if (!dropped && new URL(request.url).pathname === '/after-receipt-commit') {
+        dropped = true
+        return new Response(null, { status: 503 })
+      }
+      return new Response('ok')
+    },
+  })
+  try {
+    const { sam } = await agency(h)
+    const { files: [photo] } = await captureFiles()
+    const { receiptQueueAccount } = await h.get('state', sam)
+    const headers = { 'idempotency-key': crypto.randomUUID(), 'x-coaster-receipt-account': receiptQueueAccount }
+    const send = () => upload(h, sam, 'offline-original', photo.bytes, { source: 'camera', headers })
+    const original = await send()
+    assert.ok(dropped)
+    assert.equal((await send()).id, original.id)
+    assert.deepEqual((await h.get('receipt-inbox', sam)).receipts.map(row => row.id), [original.id])
+    assert.deepEqual((await download(h, sam, original.id)).bytes, photo.bytes)
+  } finally { await h.close() }
+})
+
 test('CAPTURE-001 thirty mixed uploads retain exact originals and provenance in a private inbox, including an 8 MB three-page PDF and HEIC; one refusal leaves valid files intact', async () => {
   await preserveReceiptCustody1()
   await preserveReceiptCustody2()

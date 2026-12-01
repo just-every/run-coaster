@@ -96,9 +96,11 @@ export async function receiveReceipt(db: D1Database, originalBucket: R2Bucket | 
         .bind(id,e.sequence,e.state,e.reason,e.at,e.actor_email,e.on_behalf_of,e.channel)),
     ]);
   } catch (error) {
-    await bucket.delete(key);
-    // A concurrent retry may have won the unique key. Each attempt stages
-    // under a different receipt ID, so deleting this object leaves its bytes intact.
+    // A failed acknowledgment can follow a successful D1 commit. Check this
+    // attempt's own row before deleting, even if its session has since expired.
+    const committed = await db.prepare('SELECT 1 FROM c_capture_receipts WHERE id=? AND object_key=?').bind(id, key).first();
+    if (!committed) await bucket.delete(key);
+    // A concurrent request may also have won the key with a different object.
     const saved = await replay();
     if (saved) return saved;
     throw error;

@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "19daefd30ac530f300f6114ac2c4394b67c873e8cd8a07c4efa6dd4fe6912657",
+      "sha256": "e8c7c014186908f55b9c82ed8ddacc3f7ef15721297e2fe2fa570971393f3c4c",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2628ddabc4a81c0cade3bf745151d0c36158b1b5013290b4e6106367877bb188",
+      "sha256": "eed065c4273491b21b0e26b1e8b2a1be5f062e8bbeb54bf20c2f70e20381a337",
       "executable": false
     },
     "DEMO.md": {
@@ -1196,7 +1196,7 @@
       "executable": false
     },
     "scripts/installer/capture-archive.mjs": {
-      "sha256": "5dbef2d7af856f87d01b210610d9e85e8d198e537770543f11c3c7dc9aee82db",
+      "sha256": "68a3d6746b8287779e0917cf52e9d590b441ff4ab4b013c35140a526310d64c5",
       "executable": false
     },
     "scripts/installer/coding-archive.mjs": {
@@ -2080,7 +2080,7 @@
       "executable": false
     },
     "src/coaster/receipts/inbox.ts": {
-      "sha256": "6506384be8e713fb511dfb18e5c80cf49bf5e6a37a6032ec47f5a234f331c15b",
+      "sha256": "7a8727bcbbfa19c2fb12b2638d0084a94734c2a135d80930f72e6ce717d869bf",
       "executable": false
     },
     "src/coaster/receipts/lifecycle.ts": {
@@ -5204,7 +5204,7 @@
       "executable": false
     },
     "tests/browser-capture.mjs": {
-      "sha256": "38a10195ad556ee1bc796024f3e29783b7d16439c89046ebc92ea68753f807e6",
+      "sha256": "0d1026a35a6b4d14c175e68cefe572aa61c20eaab8ed04e8a1b25ea113bbd6e8",
       "executable": false
     },
     "tests/browser-individual-liability.mjs": {
@@ -5304,7 +5304,7 @@
       "executable": false
     },
     "tests/coaster-capture.test.mjs": {
-      "sha256": "73d155a5abe0535cb7abdefdbae91792d4f366d63ab3af7b2653d524c1280ace",
+      "sha256": "c62317a23d7589e9b1515434da4cde0b5633f7f1eff0f5d342333ee602bc5d44",
       "executable": false
     },
     "tests/coaster-card-chases.test.mjs": {
@@ -5416,7 +5416,7 @@
       "executable": false
     },
     "tests/d1-edge.ts": {
-      "sha256": "8dad85caaa5c6f37689988298d6263dcb9a11838f95973b42d45738710ab992f",
+      "sha256": "e5509ba243d99c62d5fbe8bd2588b1f7640921bcc00267e80acbd40aadced286",
       "executable": false
     },
     "tests/feed-health-archive.mjs": {
@@ -7544,7 +7544,7 @@
       "executable": false
     },
     "tests/journeys/browser-receipt-custody.mjs": {
-      "sha256": "89c53d4a72d43f9c5199f5ded4f09a0ff0b15e056d98c114eae65f2ffe7a29fc",
+      "sha256": "1b5c38d3d46c16465b879f066407a6a1260666a0a772dbba3d6b2426e5202037",
       "executable": false
     },
     "tests/journeys/browser-signal-investigation.mjs": {
