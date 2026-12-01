@@ -43,7 +43,10 @@
         "QBO_ENVIRONMENT",
         "AI_ENABLED",
         "AI_MODEL",
-        "AI_BASE_URL"
+        "AI_BASE_URL",
+        "PURSE_INBOX_URL",
+        "PURSE_INBOX_ADDRESS",
+        "PURSE_SENDER_ADDRESS"
       ],
       "secretNames": [
         "SESSION_SECRET",
@@ -56,7 +59,8 @@
         "QBO_CLIENT_SECRET",
         "AI_API_KEY",
         "INSTALLATION_KEY_PREVIOUS",
-        "RER_BUSINESS_TRUST"
+        "RER_BUSINESS_TRUST",
+        "PURSE_INBOX_SIGNING_KEY"
       ],
       "healthPath": "/health",
       "recovery": "Follow OPERATIONS.md: pause writes and scheduled work, retain exact source and private settings, export D1 and R2, restore into fresh empty resources, establish a fresh owner, re-export and compare supported records and receipt bytes before routing traffic. Preserve applied migration names and bytes.",
@@ -67,7 +71,8 @@
         "accounting-metadata",
         "receipt-email-intake",
         "reference-rates",
-        "expensify-export"
+        "expensify-export",
+        "supplier-invoice-handoff"
       ],
       "surfaces": {
         "app": {

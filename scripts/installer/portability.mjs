@@ -43,6 +43,22 @@ export async function validateCoasterArchive(read, manifest) {
     check(!r.claim_id || claimIds.has(r.claim_id), 'receipt_claim');
   }
   for (const r of revisions) { check(claimIds.has(r.claim_id), 'revision_claim'); JSON.parse(r.snapshot); }
+
+  for (const handoff of await read('c_purse_handoffs')) {
+    const claim = claims.find(c => c.id === handoff.claim_id);
+    const item = items.find(i => i.id === handoff.item_id);
+    const receipt = receipts.find(r => r.id === handoff.receipt_id);
+    check(claim && receipt?.claim_id === claim.id && receipt.owner_email === claim.employee_email && receipt.sha256 === handoff.sha256, 'purse_receipt');
+    if (handoff.status === 'sent') {
+      const link = URL.parse(handoff.purse_link);
+      const local = link?.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(link.hostname);
+      check(!item && link && (link.protocol === 'https:' || local) && !link.username && !link.password && !link.hash &&
+        link.pathname === '/app' && link.search === '?tab=Orders' && /^[a-z0-9_-]{1,128}$/i.test(handoff.purse_id), 'purse_sent');
+    } else {
+      check(claim.status === 'draft' && item?.claim_id === claim.id && item.kind === 'receipt' && !item.card_charge_id &&
+        item.receipt_id === receipt.id && handoff.amount_minor === item.amount_minor && handoff.merchant === item.merchant, 'purse_pending');
+    }
+  }
   const tasks = await read('c_workflow_tasks'), requests = await read('c_requests');
   for(const t of tasks) {
     check(t.kind==='claim' ? revisions.some(r=>r.claim_id===t.record_id&&r.revision===t.revision&&JSON.parse(r.snapshot).workflow) : requests.some(r=>r.id===t.record_id&&r.workflow), 'workflow_task_record');

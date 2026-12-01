@@ -574,6 +574,12 @@
       "name": "0093_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0094_purse_handoffs.sql",
+      "sha256": "908a90302177213c05aaa5f0e45200e62a1399401a0e9a48d88adb7f4098cbdc",
+      "sql": "CREATE TABLE c_purse_handoffs (\n  item_id TEXT PRIMARY KEY,\n  claim_id TEXT NOT NULL REFERENCES c_claims(id) ON DELETE CASCADE,\n  receipt_id TEXT NOT NULL,\n  sha256 TEXT NOT NULL UNIQUE CHECK(length(sha256)=64),\n  merchant TEXT NOT NULL,\n  amount_minor INTEGER NOT NULL CHECK(amount_minor>0),\n  destination_hash TEXT NOT NULL CHECK(length(destination_hash)=64),\n  delivery_id TEXT NOT NULL UNIQUE,\n  attempt INTEGER NOT NULL CHECK(attempt>0),\n  status TEXT NOT NULL CHECK(status IN ('sending','retry','sent')),\n  purse_id TEXT,\n  purse_link TEXT,\n  CHECK((status='sent')=(purse_id IS NOT NULL AND purse_link IS NOT NULL))\n);\nCREATE INDEX c_purse_handoffs_claim ON c_purse_handoffs(claim_id);\n\n-- An ambiguous response must never let the same line enter approval or move to\n-- another claim. The sender resolves the reservation before removing the line.\nCREATE TRIGGER c_purse_keep_item BEFORE DELETE ON c_items\nWHEN EXISTS(SELECT 1 FROM c_purse_handoffs WHERE item_id=OLD.id AND status<>'sent')\nBEGIN SELECT RAISE(ABORT,'purse_handoff_unresolved'); END;\n\nCREATE TRIGGER c_purse_keep_item_attachment BEFORE UPDATE OF claim_id,receipt_id ON c_items\nWHEN (OLD.claim_id IS NOT NEW.claim_id OR OLD.receipt_id IS NOT NEW.receipt_id)\n AND EXISTS(SELECT 1 FROM c_purse_handoffs WHERE item_id=OLD.id AND status<>'sent')\nBEGIN SELECT RAISE(ABORT,'purse_handoff_unresolved'); END;\n\nCREATE TRIGGER c_purse_keep_claim_draft BEFORE UPDATE OF status ON c_claims\nWHEN OLD.status='draft' AND NEW.status<>'draft'\n AND EXISTS(SELECT 1 FROM c_purse_handoffs WHERE claim_id=OLD.id AND status<>'sent')\nBEGIN SELECT RAISE(ABORT,'purse_handoff_unresolved'); END;\n\nCREATE TRIGGER c_purse_keep_receipt_from_reimbursement BEFORE UPDATE OF status ON c_claims\nWHEN NEW.status IN ('submitted','approved') AND OLD.status IN ('draft','returned') AND EXISTS(\n  SELECT 1 FROM c_items i JOIN c_receipts r ON r.id=i.receipt_id\n  JOIN c_purse_handoffs h ON h.sha256=r.sha256 AND h.item_id<>i.id WHERE i.claim_id=OLD.id\n)\nBEGIN SELECT RAISE(ABORT,'purse_receipt_reused'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -605,7 +611,8 @@
     "QBO_CLIENT_SECRET",
     "AI_API_KEY",
     "INSTALLATION_KEY_PREVIOUS",
-    "RER_BUSINESS_TRUST"
+    "RER_BUSINESS_TRUST",
+    "PURSE_INBOX_SIGNING_KEY"
   ],
   "schedules": [
     "17 * * * *"
@@ -620,7 +627,8 @@
     "accounting-metadata",
     "receipt-email-intake",
     "reference-rates",
-    "expensify-export"
+    "expensify-export",
+    "supplier-invoice-handoff"
   ],
   "surfaces": {
     "app": {

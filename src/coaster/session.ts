@@ -115,6 +115,8 @@ export async function commit(db: D1Database, condition: Sql, statements: D1Prepa
   } catch (error) {
     const message = String((error as Error)?.message ?? error);
     if (message.includes('c_guard') || message.includes('CHECK constraint failed: ok = 1')) throw new Fault(409, 'This changed while you were working, or your access changed; reload and try again');
+    if (message.includes('purse_handoff_unresolved')) throw new Fault(409, 'Retry the unfinished Purse delivery first');
+    if (message.includes('purse_receipt_reused')) throw new Fault(409, 'Remove the expense whose original was sent to Purse before submitting');
     if (message.includes('c_cutover_reports.source_key') || message.includes('c_cutover_items.source_key')) throw new Fault(409, 'This source report or expense has already been carried');
     if (message.includes('c_reimbursement_keys.key')) throw new Fault(409, 'An exact duplicate expense is already in a reimbursement batch');
     if (message.includes('c_card_charges.transaction_key')) throw new Fault(409, 'A card transaction in this file was imported at the same time; preview again');

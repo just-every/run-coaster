@@ -25,7 +25,7 @@ export async function harness(options = {}) {
 }
 
 const workerBundles = new Map()
-async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge, qboEdge, aiEdge, gustoEdge, plaidEdge, stripeEdge, clock, existingDatabase = false, persistencePath, databaseId, hosted = false, bindings = {} } = {}) {
+async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge, qboEdge, aiEdge, gustoEdge, plaidEdge, stripeEdge, purseOrigin, clock, existingDatabase = false, persistencePath, databaseId, hosted = false, bindings = {} } = {}) {
   const port = await freePort(), origin = `http${hosted ? 's' : ''}://127.0.0.1:${port}`, dir = persistencePath ?? await mkdtemp(join(tmpdir(), 'coaster-test-'))
   let bundle = workerBundles.get(clock)
   if (!bundle) { bundle = await build({ entryPoints: ['tests/coaster-worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', mainFields: ['module', 'main'], conditions: ['workerd', 'worker', 'browser'], ...(clock === undefined ? {} : { banner: { js: `const NativeDate=globalThis.Date; globalThis.Date=class extends NativeDate { constructor(...args) { if(args.length)super(...args); else super(${clock}); } static now() { return ${clock}; } };` } }), external: ['node:*', 'cloudflare:*'], target: 'es2023', plugins: [heifEsbuildPlugin()] }); workerBundles.set(clock, bundle) }
@@ -33,6 +33,12 @@ async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge,
   const messages = [], outbound = []
   const auth = identityProvider ? await authEdge(identityProvider, origin) : null
   const edge = async request => {
+    if (purseOrigin && new URL(request.url).origin === purseOrigin) {
+      const names = ['content-type', 'idempotency-key', 'x-twilio-email-event-webhook-timestamp', 'x-twilio-email-event-webhook-signature'];
+      const headers = Object.fromEntries(names.map(name => [name, request.headers.get(name)]));
+      try { return await fetch(request.url, { method: request.method, headers, body: await request.arrayBuffer(), redirect: 'manual' }); }
+      catch { return new Response(null, { status: 502 }); }
+    }
     const body = ['GET', 'HEAD'].includes(request.method) ? '' : await request.text()
     outbound.push({ url: request.url, method: request.method, body, headers: Object.fromEntries(request.headers) })
     // Coaster sends every provider request with redirect: 'manual' (oidc/network.mjs); workerd does not carry the mode across this boundary.
