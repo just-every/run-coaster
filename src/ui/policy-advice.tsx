@@ -16,7 +16,7 @@ export function PolicyAdvice({ state, onChanged, onNotice }: { state: D; onChang
     } catch (e) { setError((e as Error).message); }
     finally { setAdopting(false); }
   };
-  return <Section title="Policy replay assistant">
+  return <Section title="Policy replay assistant" label="Policy replay assistant">
     <p className="muted">Find rules repeatedly overridden and preview policy changes. This deterministic assistant uses recorded claims inside Coaster; it sends no data to a model. Review the affected expenses before the owner adopts a suggestion.</p>
     <Form label="Replay policy history" onSubmit={async v => { setReplay(await call('policy/advice', { minutesPerException: Number(v.minutes) })); setError(''); }}>
       <Field label="Estimated minutes per exception" name="minutes" type="number" min="0.01" max="1440" step="0.01" hint="Your estimate of review effort for one exception; savings use this input, not measured working time." />

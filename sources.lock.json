@@ -5024,7 +5024,7 @@
       "executable": false
     },
     "src/ui/policy-advice.tsx": {
-      "sha256": "71f6eea13f230d5f9be5e7fc2bce7375c53faeae55cc312ba67fdc507ae76e39",
+      "sha256": "cba7e4a46e39bdf9168ca232ebdcc432a234832df96e438c7cfcd89aab02abe2",
       "executable": false
     },
     "src/ui/policy-change-preview.tsx": {
@@ -5036,7 +5036,7 @@
       "executable": false
     },
     "src/ui/policy.tsx": {
-      "sha256": "029e9819f4265de6d960ff63d159b165927b7d66883d443cc04df7f0785966f1",
+      "sha256": "c2b483b767aeee2e0426d529748edcd2715b159f054baff35663b9d5c3978868",
       "executable": false
     },
     "src/ui/program-feed.tsx": {
@@ -5220,7 +5220,7 @@
       "executable": false
     },
     "tests/browser-policy-review.mjs": {
-      "sha256": "fff0d7213a89567e40326b1a7a4e6561915ba6509816ac5ba0829b6c57e714bf",
+      "sha256": "1c26109ffc693648501f459427e8da14c53e7dd8a6cb5ceeb14c763fcfc11cb2",
       "executable": false
     },
     "tests/browser-receipt-signals.mjs": {

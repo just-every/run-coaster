@@ -100,7 +100,7 @@ export function PolicyRules({ state, onNotice, onChanged }: { state: D; onNotice
   const now = new Intl.DateTimeFormat('en-CA', { timeZone: state.business.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()), current = versions.find(v => v.effective_from <= now), rules: D[] = current?.rules ?? [];
   const hotelCap = rules.find(r => r.kind === 'nightly-hotel-cap');
   const publish = async (next: D[], effectiveFrom: string | undefined, notice: string) => { const r = await call('policy', { effectiveFrom, rules: next }); setVersions(r.versions); await onChanged(); onNotice(notice); };
-  return <Section title="Expense policy">
+  return <Section title="Expense policy" label="Expense policy">
     <p className="muted">{current ? `Version ${current.version}, in effect since ${day(current.effective_from)}.` : 'No policy published yet.'} Each change publishes the next version from the day you choose; exceptions name the version that raised them, and claims already submitted keep theirs.</p>
     {rules.length ? <ul className="ruled-list">{rules.map((r, i) => <li key={i} className="job"><span>{ruleWords(r, current?.configuration?.categories ?? state.categories, currency)}</span><button className="button small" onClick={() => publish(rules.filter((_, j) => j !== i).map(ruleInput), undefined, 'Rule removed in a new version.')}>Remove</button></li>)}</ul> : <Empty title="No rules in effect" />}
     <Form label="Publish with this rule" onSubmit={async (v, form) => { await publish(withPolicyRule(rules.map(ruleInput), kind, v), v.effectiveFrom || undefined, 'Policy version published.'); form.reset(); setKind('daily-limit'); }}>

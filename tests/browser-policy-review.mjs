@@ -114,6 +114,7 @@ export async function hotelCapScreens(browser, root, origin) {
 
   const claim = await api(employee.context, origin, 'claims', { title: 'Denver hotel cap' });
   await employee.page.goto(origin + `/app#/claims/${claim.id}`);
+  await employee.page.reload();
   await employee.page.getByRole('button', { name: 'Add expense', exact: true }).click();
   const form = employee.page.locator('form.item-form');
   await form.getByLabel('Merchant', { exact: true }).fill('Denver room');
