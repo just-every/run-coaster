@@ -69,7 +69,7 @@ import { importAction, importJobs, importedHistory, nexoniaOriginal } from './im
 import { categories } from './items';
 import { business } from './settings';
 import { event } from './events';
-import { listInbox, receiveReceipt, inboxReceiptFile } from './receipts/inbox';
+import { listInbox, receiveReceipt, inboxReceiptFile, receiptQueueAccount } from './receipts/inbox';
 import { cashWindow, previewCashWindow, saveCashWindow } from './receipts/cash-drafts';
 import { discardReceipt, mergeReceipt } from './receipts/lifecycle';
 import { reviewReceiptSignal } from './receipt-signal-review';
@@ -170,7 +170,10 @@ api.post('/api/coaster/receipt-inbox/:id/attach', as(async (a, c) => changeAttac
 api.post('/api/coaster/receipt-inbox/:id/detach', as(async (a, c) => changeAttachment(db(c), a, param(c, 'id'), await body(c), true)));
 api.get('/api/coaster/receipt-inbox/:id', as(async (a, c) => inboxReceiptFile(db(c), runtimeBindings(c.env).COASTER_RECEIPTS, a, param(c, 'id'), c.req.query('inline') === '1')));
 
-api.get('/api/coaster/state', as(async (a, c) => workspace(db(c), a)));
+api.get('/api/coaster/state', as(async (a, c) => ({
+  ...await workspace(db(c), a),
+  receiptQueueAccount: a.roles.employee ? await receiptQueueAccount(a) : null,
+})));
 api.post('/api/coaster/claims/:id/coding-corrections', as(async (a, c) => correctCoding(db(c), a, param(c, 'id'), await body(c))));
 api.get('/api/coaster/claims/:id', as(async (a, c) => claimDetail(db(c), a, param(c, 'id'))));
 api.get('/api/coaster/claims/:id/pdf', as(async (a, c) => claimPdf(db(c), a, param(c, 'id'), c.req.query('customer'), c.req.query('project'), runtimeBindings(c.env).COASTER_RECEIPTS)));

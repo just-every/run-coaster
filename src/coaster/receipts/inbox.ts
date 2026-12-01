@@ -21,6 +21,11 @@ function ownInbox(actor: Actor) {
   requireThat(actor.kind === 'person', 'A native session is required to open a receipt inbox', 403);
 }
 
+/** Identify the signed-in account and the specific inbox it opened, across sessions. */
+export function receiptQueueAccount(actor: Actor) {
+  return sha256Hex(JSON.stringify([actor.operatorId, actor.email, actor.delegate?.grant]));
+}
+
 const summary = (r: InboxReceipt, history: InboxEvent[], lifecycle: Lifecycle[] = []) => ({
   id: r.id, name: r.name, mediaType: r.media_type, size: r.size, sha256: r.sha256,
   source: r.source, uploadedBy: r.uploaded_by, uploadedAt: r.uploaded_at,
@@ -50,8 +55,32 @@ export async function listInbox(db: D1Database, actor: Actor) {
 
 export async function receiveReceipt(db: D1Database, originalBucket: R2Bucket | undefined, actor: Actor, request: Request) {
   ownInbox(actor);
-  const bucket = receiptBucket(originalBucket), upload = await receiptUpload(request);
-  const id = uid(), at = now(), hash = await sha256Hex(upload.bytes), key = `receipt-inbox/${id}/${hash}`, uploader = actor.delegate?.email ?? actor.email;
+  const queueId = request.headers.get('idempotency-key'), account = request.headers.get('x-coaster-receipt-account');
+  let uploadKey: string | null = null;
+  if (queueId !== null || account !== null) {
+    requireThat(queueId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(queueId), 'A queued upload needs a valid upload ID');
+    requireThat(account === await receiptQueueAccount(actor), 'Open the receipt inbox with the account that queued this file', 403);
+    uploadKey = await sha256Hex(JSON.stringify([account, queueId]));
+  }
+  const upload = await receiptUpload(request), hash = await sha256Hex(upload.bytes);
+  requireThat(!uploadKey || !upload.merchant, 'Enter the merchant after the queued receipt has uploaded');
+  const auth = authority(actor, 'employee');
+  const replay = async () => {
+    if (!uploadKey) return;
+    const saved = await db.prepare(`${SELECT} WHERE r.upload_key=? AND r.owner_email=? AND (${auth.sql})`)
+      .bind(uploadKey, actor.email, ...auth.params).first<InboxReceipt>();
+    if (!saved) return;
+    requireThat(saved.sha256 === hash && saved.name === upload.name && saved.source === upload.source,
+      'This upload ID already belongs to a different receipt', 422);
+    const [history, lifecycle] = await db.batch([
+      db.prepare('SELECT * FROM c_capture_receipt_events WHERE receipt_id=? ORDER BY sequence').bind(saved.id),
+      db.prepare('SELECT * FROM c_capture_lifecycle WHERE receipt_id=? ORDER BY sequence').bind(saved.id),
+    ]);
+    return { receipt: summary(saved, history.results as InboxEvent[], lifecycle.results as Lifecycle[]) };
+  };
+  const saved = await replay();
+  if (saved) return saved;
+  const bucket = receiptBucket(originalBucket), id = uid(), at = now(), key = `receipt-inbox/${id}/${hash}`, uploader = actor.delegate?.email ?? actor.email;
   const history: InboxEvent[] = [
     { receipt_id: id, sequence: 1, state: 'received', reason: '', at, actor_email: uploader, on_behalf_of: actor.delegate ? actor.email : null, channel: 'app' },
     { receipt_id: id, sequence: 2, state: 'needs-attention', reason: ATTENTION, at, actor_email: uploader, on_behalf_of: actor.delegate ? actor.email : null, channel: 'app' },
@@ -59,15 +88,21 @@ export async function receiveReceipt(db: D1Database, originalBucket: R2Bucket | 
   const coding=upload.merchant?await prepareTarget(db,{kind:'receipt',id,employee:actor.email,merchant:upload.merchant},{},{},[],true):null;
   await storeReceipt(bucket, key, upload.bytes, upload.mediaType, hash);
   try {
-    await commit(db, all(authority(actor, 'employee'),...(coding?[coding.guard]:[])), [
-      db.prepare('INSERT INTO c_capture_receipts(id,owner_email,name,media_type,size,sha256,object_key,source,uploaded_by,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-        .bind(id, actor.email, upload.name, upload.mediaType, upload.bytes.length, hash, key, upload.source, uploader, at),
+    await commit(db, all(auth,...(coding?[coding.guard]:[])), [
+      db.prepare('INSERT INTO c_capture_receipts(id,owner_email,name,media_type,size,sha256,object_key,source,uploaded_by,uploaded_at,upload_key) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(id, actor.email, upload.name, upload.mediaType, upload.bytes.length, hash, key, upload.source, uploader, at, uploadKey),
       ...(coding?.writes??[]),
       ...history.map(e => db.prepare('INSERT INTO c_capture_receipt_events(receipt_id,sequence,state,reason,at,actor_email,on_behalf_of,channel) VALUES(?,?,?,?,?,?,?,?)')
         .bind(id,e.sequence,e.state,e.reason,e.at,e.actor_email,e.on_behalf_of,e.channel)),
     ]);
   } catch (error) {
-    await bucket.delete(key);
+    // A failed acknowledgment can follow a successful D1 commit. Check this
+    // attempt's own row before deleting, even if its session has since expired.
+    const committed = await db.prepare('SELECT 1 FROM c_capture_receipts WHERE id=? AND object_key=?').bind(id, key).first();
+    if (!committed) await bucket.delete(key);
+    // A concurrent request may also have won the key with a different object.
+    const saved = await replay();
+    if (saved) return saved;
     throw error;
   }
   return { ...(coding?{codingSuggestions:await targetSuggestions(db,'receipt',id),codingContext:{version:coding.version,merchant:upload.merchant,values:coding.values}}:{}),receipt: summary({ id, owner_email: actor.email, name: upload.name, media_type: upload.mediaType,

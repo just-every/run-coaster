@@ -51,6 +51,9 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
     const empty = rows(await records(join(second, 'exports/empty.rer')))
     await writeFile(join(second, 'exports/inconsistent.rer'), await tampered(archive, 'c_capture_receipts', row => { row.size += 1 }), { mode: 0o600 })
     assert.match(await command(second, ['import', '--input', 'exports/inconsistent.rer', '--yes'], { expected: 4 }), /coaster_capture_bytes/)
+    await writeFile(join(second, 'exports/invalid-upload-key.rer'), await tampered(archive, 'c_capture_receipts',
+      row => { row.upload_key = 'z'.repeat(64) }, row => Boolean(row.upload_key)), { mode: 0o600 })
+    assert.match(await command(second, ['import', '--input', 'exports/invalid-upload-key.rer', '--yes'], { expected: 4 }), /coaster_capture_upload_key/)
     await command(second, ['export', '--output', 'exports/after-refusal.rer'])
     assert.deepEqual(rows(await records(join(second, 'exports/after-refusal.rer'))), empty, 'inconsistent R2/D1 receipt archive writes nothing')
     await rejectCaptureLifecycleArchives(second, archive, {part,of})

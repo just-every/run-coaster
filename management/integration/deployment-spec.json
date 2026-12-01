@@ -595,6 +595,12 @@
     },
     {
       "binding": "DB",
+      "name": "0094_receipt_upload_keys.sql",
+      "sha256": "0a9f6fb01ff78119d88d5db9892eac8c1eff00120f796874bd1d17f699050467",
+      "sql": "-- Retries of a browser-queued upload resolve to the same immutable original.\nALTER TABLE c_capture_receipts ADD COLUMN upload_key TEXT CHECK (length(upload_key) = 64);\nCREATE UNIQUE INDEX c_capture_receipts_upload_key ON c_capture_receipts(upload_key);\nCREATE TRIGGER c_capture_receipts_keep_upload_key BEFORE UPDATE OF upload_key ON c_capture_receipts\nBEGIN SELECT RAISE(ABORT,'receipt evidence is permanent'); END;\n"
+    },
+    {
+      "binding": "DB",
       "name": "0095_expense_alert_revision.sql",
       "sha256": "9ed87dd02d9564e848bf40229d2a30063ae0ff7841003e6c39e8b053cb139f71",
       "sql": "-- A submission alert belongs to one immutable claim revision, even when the\n-- same reviewer receives the claim again after a retraction.\nALTER TABLE c_expense_alerts ADD COLUMN claim_revision INTEGER CHECK(claim_revision > 0);\n\nUPDATE c_expense_alerts\nSET claim_revision = (\n  SELECT MAX(r.revision) FROM c_revisions r\n  WHERE r.claim_id = c_expense_alerts.claim_id AND r.submitted_at <= c_expense_alerts.created_at\n)\nWHERE kind = 'submitted';\n"

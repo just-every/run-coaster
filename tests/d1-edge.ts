@@ -44,7 +44,12 @@ export function databaseAtEdge(env: any): D1Database {
           await env.DB_GATE.fetch('https://d1-edge.test/before-close-review');
         if (statements.some(item => /INSERT INTO c_account_corrections\b/.test(item.sql)))
           await env.DB_GATE.fetch('https://d1-edge.test/before-account-correction');
-        return target.batch(prepared);
+        const result = await target.batch(prepared);
+        if (env.TEST_RECEIPT_COMMIT_ACK && statements.some(item => item.sql.startsWith('INSERT INTO c_capture_receipts('))) {
+          const acknowledgment = await env.DB_GATE.fetch('https://d1-edge.test/after-receipt-commit');
+          if (!acknowledgment.ok) throw new Error('Receipt commit acknowledgment lost');
+        }
+        return result;
       };
       const value = Reflect.get(target, key, target);
       return typeof value === 'function' ? value.bind(target) : value;
