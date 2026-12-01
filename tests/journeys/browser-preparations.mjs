@@ -13,13 +13,15 @@ import { assertAccessible } from '../browser-accessibility.mjs'
 async function preparePhotoTrip(employee, origin, width, file, shot) {
   const { page, context } = employee
   const from=width===1440?'2026-10-06':'2026-10-16', to=width===1440?'2026-10-08':'2026-10-18'
-  const title=`Denver trip, ${from} to ${to}`
+  const title=`Denver / Aurora trip, ${from} to ${to}`
   const assistant=page.locator('details').filter({has:page.getByText('Ask Coaster',{exact:true})}).first()
   await assistant.getByText('Ask Coaster',{exact:true}).click()
   await assistant.getByText('Prepare a trip from receipt photos',{exact:true}).click()
-  await assistant.getByLabel('Destination city',{exact:true}).fill('Denver')
+  const destination = assistant.getByLabel('Published destination',{exact:true})
+  await destination.selectOption(await destination.locator('option').filter({hasText:/^Denver \/ Aurora ·/}).getAttribute('value'))
   await assistant.getByLabel('Travel start date',{exact:true}).fill(from)
   await assistant.getByLabel('Travel end date',{exact:true}).fill(to)
+  await assistant.getByLabel('Meal allowance category',{exact:true}).selectOption({label:'Meals'})
   await assistant.getByLabel('Allowance exchange rate',{exact:true}).fill('1.50')
   const photos=Array.from({length:4},(_,i)=>({
     name:`synthetic-coaster-${i}.png`,mimeType:'image/png',
@@ -39,13 +41,19 @@ async function preparePhotoTrip(employee, origin, width, file, shot) {
   const strip=page.getByRole('region',{name:'Prepared for you'})
   await strip.getByText(/What is the business purpose/).waitFor()
   await strip.getByText('Review receipts and meal allowance',{exact:true}).click()
-  for(const merchant of merchants) await strip.getByText(new RegExp(merchant)).waitFor()
+  for(const [i, merchant] of merchants.entries()) {
+    const link = strip.getByRole('link',{name:`Open receipt for ${merchant}`,exact:true})
+    const original = await context.request.get(origin + await link.getAttribute('href'))
+    assert.equal(original.status(),200)
+    assert.deepEqual(await original.body(),photos[i].buffer)
+  }
   await strip.getByText(/GSA meals and incidentals.*AUD 345\.00/).waitFor()
   assert.ok(!(await api(context,origin,'state')).claims.some(c=>c.title===title),'a proposal does not create a claim')
   await shot(page,'conversation-proposal',width)
   await strip.getByRole('button',{name:'Accept as draft',exact:true}).click()
   await page.getByRole('heading',{name:title,exact:true}).waitFor()
   await page.locator('.detail .badge',{hasText:'Draft'}).waitFor()
+  await page.getByRole('button',{name:`Change ${merchants[0]}`,exact:true}).waitFor()
   for(const photo of photos) {
     const receipt=await page.getByRole('link',{name:`Open receipt ${photo.name}`,exact:true}).getAttribute('href')
     const original=await context.request.get(origin+receipt)
@@ -62,6 +70,9 @@ async function preparePhotoTrip(employee, origin, width, file, shot) {
   const allowance=detail.items.at(-1)
   assert.equal(allowance.per_diem.totalMinor,23000)
   assert.deepEqual([allowance.per_diem.startDate,allowance.per_diem.endDate],[from,to])
+  assert.match(allowance.per_diem.location,/^Denver \/ Aurora ·/)
+  assert.equal(allowance.allocations[0].category_name,'Meals')
+  return { id, title, photos }
 }
 
 async function askAboutSpend(browser, owner, root, origin, tag, shot) {
@@ -76,7 +87,11 @@ async function askAboutSpend(browser, owner, root, origin, tag, shot) {
   const travel=(await ownerDoor('state')).categories.find(c=>c.name==='Travel').id
   const budgetName=`Travel ${tag}`
   await ownerDoor('budgets',{name:budgetName,scope:'department',scopeKey:sales.id,category:travel,period:'monthly',amount:'500.00',owner:PEOPLE.manager})
+  const memberBudgetName=`Individual travel ${tag}`
+  await ownerDoor('budgets',{name:memberBudgetName,scope:'department',scopeKey:sales.id,category:travel,period:'monthly',amount:'200.00',owner:PEOPLE.manager,perMember:true})
   const budgetMonth='2025-07'
+  const { timezone } = (await ownerDoor('state')).business
+  const currentMonth = new Intl.DateTimeFormat('sv-SE',{timeZone:timezone,year:'numeric',month:'2-digit'}).format(new Date())
   const employee=await session(browser,root,origin,'employee',1440), finance=await session(browser,root,origin,'finance',1440)
   async function submitted(context, title, date, amount) {
     const door=(path,body)=>api(context,origin,path,body)
@@ -127,6 +142,13 @@ async function askAboutSpend(browser, owner, root, origin, tag, shot) {
       const row=(await api(context,origin,budgetPath)).find(b=>b.name===budgetName)
       assert.deepEqual([row.budgetMinor,row.actualMinor,row.remainingMinor],[50000,12025,37975])
       await shot(page,'conversation-budget',width)
+      await ask(`How much of the ${memberBudgetName} budget is left this month?`)
+      await budget.getByText(`Monthly budgets for ${currentMonth}`,{exact:true}).waitFor()
+      await budget.getByText('Budget AUD 200.00 · Actual AUD 0.00 · Remaining AUD 200.00 per member',{exact:true}).waitFor()
+      const currentBudget = await api(context,origin,`budgets?day=${currentMonth}-01`)
+      const memberRow = currentBudget.find(b=>b.name===memberBudgetName)
+      assert.equal(memberRow.amount_minor,20000)
+      assert.deepEqual(memberRow.members,[])
       await ask(`What did ${operationsName} spend on Travel in Q3 compared with Q2 2025?`)
       await page.getByRole('alert').filter({hasText:'That department is outside your reporting scope'}).waitFor()
       assert.equal(await page.getByRole('region',{name:'Spend answer'}).count(),0)
@@ -141,7 +163,7 @@ export async function runPreparationJourney() {
 const evidence = resolve(process.env.COASTER_EVIDENCE ?? '.cache/agent-preparation-proof')
 await mkdir(evidence,{recursive:true})
 let root=process.env.COASTER_AGENT_ROOT, origin=process.env.COASTER_AGENT_ORIGIN, server, browser
-const results=[], tag=Date.now(), month=process.env.COASTER_AGENT_MONTH ?? '2026-05'
+const results=[], photoTrips=[], tag=Date.now(), month=process.env.COASTER_AGENT_MONTH ?? '2026-05'
 async function shot(page,name,width) {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`no overflow: ${name} ${width}`)
   await assertAccessible(page,`${name} ${width}`)
@@ -266,7 +288,7 @@ try {
         assert.equal(await dismiss.evaluate(el=>getComputedStyle(el,'::after').visibility),'visible')
         await shot(page,'native-control-tooltip',width)
         await dismiss.click()
-        await preparePhotoTrip(employee,origin,width,file,shot)
+        photoTrips.push(await preparePhotoTrip(employee,origin,width,file,shot))
         results.push({width,trip:trip.id,items:8,submitted:true,closeAccepted:true})
       } finally {await employee.context.close()}
     }
@@ -279,6 +301,21 @@ try {
     const archive=join(root,'exports/close-evidence.rer'), exported=await records(archive)
     const table=name=>rows(exported).filter(r=>r.table===name).map(r=>r.row)
     assert.ok(table('c_proposals').some(p=>JSON.parse(p.payload).cardEvidence?.statements.some(s=>s.verified)))
+    for (const { id, title, photos } of photoTrips) {
+      const proposal = table('c_proposals').find(p=>p.result_id===id)
+      assert.equal(proposal.status,'accepted')
+      const payload = JSON.parse(proposal.payload)
+      assert.equal(payload.title,title)
+      assert.equal(payload.nativeConversation,true)
+      assert.equal(payload.items.length,5)
+      for (const [i, photo] of photos.entries()) {
+        const file = table('c_receipts').find(r=>r.id===payload.items[i].receiptId)
+        assert.equal(file.claim_id,id)
+        assert.equal(file.proposal_id,proposal.id)
+        assert.equal(file.name,photo.name)
+        assert.deepEqual(Buffer.from(file.bytes.blob,'base64'),photo.buffer)
+      }
+    }
     assert.ok(table('c_card_statement_resolutions').length>0)
     assert.ok(table('c_card_ledger').length>0)
     assert.ok(table('c_events').some(e=>e.action==='proposal-accepted'))

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { call, claimNumber, day, money, moment, plural, type D } from './api';
+import { apiHref, call, claimNumber, day, money, moment, plural, type D } from './api';
 import { Field, Form } from './parts';
 import { go } from './app';
 
@@ -21,12 +21,13 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
     {proposals.length ? proposals.map(p => {
       const batched = p.kind === 'batch' ? claims.filter(c => p.payload.claims.includes(c.id)) : [];
       const preparation = p.payload.preparation;
+      const proposalCurrency = p.payload.nativeConversation ? p.payload.currency ?? currency : currency;
       const total = p.kind === 'claim' ? p.payload.items.reduce((n: number, i: D) => n + i.amountMinor, 0) : batched.reduce((n, c) => n + c.total_minor, 0);
       const count = p.kind === 'claim' ? p.payload.items.length : p.payload.claims.length;
       return <div className="agent-row" key={p.id}>
         <img className="agent-mark" src="/brand/mark.svg" alt="" />
         <div className="agent-text"><p><strong>{p.agent_label}:</strong> {preparation ? <>prepared “{p.payload.title}” for your review.</> : p.kind === 'claim'
-          ? <>prepared “{p.payload.title}”, {plural(count, 'expense')} for {money(total, currency)}, for you to check.</>
+          ? <>prepared “{p.payload.title}”, {plural(count, 'expense')} for {money(total, proposalCurrency)}, for you to check.</>
           : <>proposed a batch of {plural(count, 'approved claim')} ({batched.map(c => claimNumber(c.number)).join(', ')}) for {money(total, currency)}.</>}
           {' '}<span className="muted">{p.payload.note ? `“${p.payload.note}” · ` : ''}{moment(p.created_at)}</span></p>
           {preparation && <details><summary>Review proposal and citations</summary>
@@ -52,8 +53,8 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
             <summary>Review receipts and meal allowance</summary>
             <ul>{p.payload.items.map((item: D, i: number) => <li key={i}>
               {item.kind === 'per_diem' ? <>GSA meals and incidentals · {day(item.date)} to {day(item.perDiem.endDate)}</> : <>{item.merchant} · {day(item.date)}</>}
-              {' · '}{money(item.amountMinor, currency)} · {categories.find(c => c.id === item.category)?.name ?? item.category}
-              {item.receiptId && ' · Receipt attached'}
+              {' · '}{money(item.amountMinor, proposalCurrency)} · {categories.find(c => c.id === item.category)?.name ?? item.category}
+              {item.receiptId && <> · <a href={apiHref(`receipts/${item.receiptId}?inline=1`)} target="_blank" rel="noreferrer">Open receipt for {item.merchant}</a></>}
             </li>)}</ul>
             <p>Review the business purpose and any furnished meals before submitting the draft.</p>
           </details>}

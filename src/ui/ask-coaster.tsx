@@ -26,6 +26,8 @@ function TripProposal({ state, reload }: { state: D; reload: () => Promise<D> })
   const [photos, setPhotos] = useState<File[]>([]);
   const [selection, setSelection] = useState(0);
   const [notice, setNotice] = useState('');
+  const [locations, setLocations] = useState<{ id: string; label: string }[]>([]);
+  const [locationError, setLocationError] = useState('');
   const trip = useRef<HTMLDetailsElement>(null);
   const currency = state.business.currency;
   const categories = state.categories.filter((c: D) => c.active).map((c: D) => ({ value: c.id, label: c.name }));
@@ -34,8 +36,14 @@ function TripProposal({ state, reload }: { state: D; reload: () => Promise<D> })
     setSelection(n => n + 1);
   }
   return <>
-    <details className="disclosure" ref={trip}>
+    <details className="disclosure" ref={trip} onToggle={async e => {
+      if (!e.currentTarget.open || locations.length) return;
+      setLocationError('');
+      try { setLocations((await call('per-diem/locations?method=gsa')).locations); }
+      catch (error) { setLocationError((error as Error).message); }
+    }}>
       <summary>Prepare a trip from receipt photos</summary>
+      {locationError && <p role="alert">{locationError} Close and reopen this section to retry.</p>}
       <Form label="Prepare photo proposal" onSubmit={async (v, form) => {
         setNotice('');
         if (photos.length < 1 || photos.length > 20) throw new Error('Choose between 1 and 20 receipt photos.');
@@ -47,7 +55,7 @@ function TripProposal({ state, reload }: { state: D; reload: () => Promise<D> })
           receipt: { name: photo.name, base64: await fileBase64(photo) },
         })));
         await call('conversation', {
-          trip: { destination: v.destination, from: v.from, to: v.to },
+          trip: { locationId: v.destination, from: v.from, to: v.to, allowanceCategory: v.allowanceCategory },
           receipts, purpose: v.purpose.trim() || undefined, manualRate: v.manualRate || undefined,
         });
         form.reset();
@@ -59,9 +67,10 @@ function TripProposal({ state, reload }: { state: D; reload: () => Promise<D> })
           trip.current.querySelector('summary')?.focus();
         }
       }}>
-        <Field label="Destination city" name="destination" placeholder="Denver" maxLength={80} hint="Use a US city with a published GSA meal allowance." />
+        <Field label="Published destination" name="destination" options={locations.map(l => ({ value: l.id, label: l.label }))} />
         <Field label="Travel start date" name="from" type="date" />
         <Field label="Travel end date" name="to" type="date" />
+        <Field label="Meal allowance category" name="allowanceCategory" options={categories} defaultValue={categories.find((c: { value: string; label: string }) => c.label.toLowerCase() === 'travel')?.value} />
         <Field label="Business purpose" name="purpose" required={false} maxLength={500} />
         {currency !== 'USD' && <Field label="Allowance exchange rate" name="manualRate" inputMode="decimal" required={false}
           hint={`Enter the value of 1 USD in ${currency} for the GSA meal allowance. ${state.business.fx_enabled ? 'Leave blank to use the ECB rate.' : 'Enter the rate by hand.'}`} />}
@@ -102,9 +111,11 @@ function BudgetAnswer({ answer }: { answer: D }) {
     <p role="status">Monthly budgets for {answer.month}</p>
     <ul className="ruled-list">{answer.budgets.map((budget: D) => <li key={budget.id}>
       <a href={budget.link} target="_blank" rel="noreferrer">{budget.name} budget report</a>
-      {budget.members ? budget.members.length > 0 ? <ul>{budget.members.map((member: D) => <li key={member.member}>
-        {member.member} · {figures(member)}
-      </li>)}</ul> : <p>No spend yet</p> : <p>{figures(budget)}</p>}
+      {budget.members ? <>
+        {budget.members.length ? <ul>{budget.members.map((member: D) => <li key={member.member}>
+          {member.member} · {figures(member)}
+        </li>)}</ul> : <p>{figures({ budgetMinor: budget.budgetMinor, actualMinor: 0, remainingMinor: budget.budgetMinor })} per member</p>}
+      </> : <p>{figures(budget)}</p>}
     </li>)}</ul>
   </section>;
 }
