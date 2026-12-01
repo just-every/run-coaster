@@ -57,7 +57,7 @@ export async function readingScreens(browser, root, origin, evidence, edge) {
       await row.getByRole('button', { name: 'Show total on page 1', exact: true }).click()
       const image = row.getByRole('img', { name: 'Original receipt showing Total', exact: true })
       await image.waitFor(); await image.evaluate(img => img.complete ? Promise.resolve() : new Promise(resolve => img.onload = resolve))
-      await shot(employee.page, row.getByRole('region', { name: 'Receipt field evidence' }), evidence, 'reading-region', width)
+      await shot(employee.page, row.getByRole('group', { name: 'Receipt field evidence' }), evidence, 'reading-region', width)
       await row.getByRole('button', { name: 'Close field evidence', exact: true }).click()
       await row.getByText('Correct receipt values', { exact: true }).click()
       await row.getByLabel('Correct total', { exact: true }).fill('60.00')

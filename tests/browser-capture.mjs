@@ -57,7 +57,7 @@ export async function assertHotelFolioUpload(browser,root,origin) {
       await row.getByText(`Read ${name}`,{exact:true}).click()
       await row.getByText('Hotel folio read on upload.',{exact:!ambiguous}).waitFor()
       await row.getByRole('button',{name:'Show total on page 2',exact:true}).click()
-      const evidence = row.getByRole('region',{name:'Receipt field evidence'})
+      const evidence = row.getByRole('group',{name:'Receipt field evidence'})
       await evidence.getByText('Folio total $412.80',{exact:true}).waitFor()
       if (ambiguous) {
         await row.getByText('The folio shows conflicting stay totals',{exact:true}).waitFor()

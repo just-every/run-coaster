@@ -5080,7 +5080,7 @@
       "executable": false
     },
     "src/ui/receipt-reading-fields.tsx": {
-      "sha256": "8d5ceffd72b9ef829ca5fcea3c39a601b3164b83cd2424d1a20414577ab4b206",
+      "sha256": "7f1ac3dde0b98389b932bb28563a91ebe5abfa9def8a47acebd906587997025d",
       "executable": false
     },
     "src/ui/receipt-reading.tsx": {
@@ -5196,7 +5196,7 @@
       "executable": false
     },
     "tests/browser-capture.mjs": {
-      "sha256": "4f30fc0012fd503cff909f77f0b826efd17bb7e7a9572780390b7cb9a7fa7673",
+      "sha256": "8987435c985174861d24c6e8772f2e0073476be81d7d235821a93d8118fcee37",
       "executable": false
     },
     "tests/browser-individual-liability.mjs": {
@@ -7672,7 +7672,7 @@
       "executable": false
     },
     "tests/journeys/screens-reading.mjs": {
-      "sha256": "ccedceeec6d96274c280c26e67e77eebf10cffdacf5479f89fd5cdc5d20817d0",
+      "sha256": "fcf5c92140c559878c727cec618576db1fa4518d42a864a10f85fd16f2a4ffc4",
       "executable": false
     },
     "tests/journeys/screens-receipt-custody.mjs": {
