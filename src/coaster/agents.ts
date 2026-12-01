@@ -137,7 +137,7 @@ export async function acceptProposal(db: D1Database, actor: Actor, id: string) {
 export async function declineProposal(db: D1Database, actor: Actor, id: string, b: Data) {
   const p = await mine(db, actor, id);
   if (p.payload.preparation) requireThat(!actor.delegate, 'Review this work in your own native session', 403);
-  await commit(db, all(authority(actor), open(id)), [
+  await commit(db, all(authority(actor, p.payload.preparation === 'travelperk' ? 'employee' : undefined), open(id)), [
     db.prepare("UPDATE c_proposals SET status='declined',decided_by=?,decided_at=? WHERE id=?").bind(actor.email, now(), id),
     event(db, actor, 'proposal-declined', {}, { proposal: id, agent: p.agent_label, reason: optionalText(b.reason, 'Reason', 500) }),
   ]);
@@ -151,7 +151,7 @@ export async function agentContext(db: D1Database, actor: Actor) {
     for: { email: actor.email, name: actor.name, roles: actor.roles }, agent: actor.agentLabel,
     business: await business(db), categories: (await categories(db)).filter(x => x.active === 1),
     approvedClaims: actor.roles.finance ? (await db.prepare("SELECT id,number,employee_email,title,total_minor,currency FROM c_claims WHERE status='approved' ORDER BY number").all()).results : [],
-    proposals: (await db.prepare('SELECT id,kind,status,created_at,decided_at,result_id FROM c_proposals WHERE for_email=? ORDER BY created_at DESC LIMIT 50').bind(actor.email).all()).results,
+    proposals: (await db.prepare("SELECT id,kind,status,created_at,decided_at,result_id FROM c_proposals WHERE for_email=? AND json_extract(payload,'$.preparation') IS NOT 'travelperk' ORDER BY created_at DESC LIMIT 50").bind(actor.email).all()).results,
   };
 }
 

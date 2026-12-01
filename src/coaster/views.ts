@@ -27,7 +27,7 @@ import { escalationChains } from './escalation-chains';
 import { codingCatalog } from './coding/catalog';
 import { correctionsFor } from './accounting/expense-corrections';
 import { annotateLines, recordAttributions, type Line } from './agents/attribution';
-import { acceptedTravelPerk, travelPerkReview } from './agents/preparations';
+import { acceptedTravelPerk, travelPerkCategory, travelPerkReview } from './agents/preparations';
 
 /** Everything one person's workspace shows, already narrowed to what they may see. */
 export async function workspace(db: D1Database, actor: Actor) {
@@ -48,10 +48,11 @@ export async function workspace(db: D1Database, actor: Actor) {
   const waiting = (c: Claim & { submitted_at?: string }) => settings && c.status === 'submitted' && c.submitted_at ? businessDaysBetween(localDate(c.submitted_at, settings.timezone), today!) : null;
   const proposalsForActor = (proposals.results as Data[]).map(p => ({ ...p, payload: JSON.parse(p.payload) }) as Data)
     .filter(p => p.payload.preparation !== 'travelperk' || (actor.roles.employee && !actor.delegate && !actor.publicCredential));
+  const knownCategories = await categories(db);
   return {
     actor: { email: actor.email, name: actor.name, roles: actor.roles, delegate: actor.delegate ?? null },
     business: await business(db),
-    categories: await categories(db),
+    categories: knownCategories,
     coding: await codingCatalog(db),
     policyFields: policy?.rules.filter(r => r.kind === 'required-field').map(r => ({ category: r.category, field: r.field })) ?? [],
     claims: seen.map(c => ({ ...c, open_questions: questions[c.id] ?? 0, waiting_business_days: waiting(c), over_service_level: settings ? (waiting(c) ?? 0) > settings.service_level_days : false, employee_name: names[c.employee_email] ?? c.employee_email, approver_name: c.approver_email ? names[c.approver_email] ?? c.approver_email : null })),
@@ -62,7 +63,8 @@ export async function workspace(db: D1Database, actor: Actor) {
     departments: await departments(db),
     escalationChains: can(actor, 'policy') ? await escalationChains(db) : [],
     proposals: await Promise.all(proposalsForActor.map(async p => p.payload.preparation === 'travelperk' && p.status === 'proposed'
-      ? { ...p, payload: { ...p.payload, cardExpenses: await travelPerkReview(db, actor.email, p.payload) } } : p)),
+      ? { ...p, payload: { ...p.payload, cardExpenses: await travelPerkReview(db, actor.email, p.payload),
+        prefillCategory: travelPerkCategory(settings?.currency, knownCategories)?.name ?? null } } : p)),
     agentKeys: actor.delegate ? [] : keys.results,
     batches: can(actor, 'readAll') ? batches.results : [],
     exportTemplates: can(actor, 'exportFiles') ? await exportTemplates(db) : [],

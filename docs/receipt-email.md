@@ -6,11 +6,11 @@ A member forwards from their registered address. Additional sender addresses req
 
 ## TravelPerk trip confirmations
 
-Forward a TravelPerk or Perk confirmation inline to the same receipts address. Open **Claims**, then **Review itinerary** under **Prepared for you**. Coaster reads an explicit Trip ID, one destination such as Denver, CO, and start and end dates in YYYY-MM-DD. It also accepts a Trip dates field with both full dates. If those fields are absent or ambiguous, use the receipt inbox and enter the trip details yourself.
+Forward a TravelPerk or Perk confirmation inline to the same receipts address, including its original From line. Open **Claims**, then **Review itinerary** under **Prepared for you**. Coaster reads an explicit Trip ID, one destination such as Denver, CO, and start and end dates in YYYY-MM-DD. It also accepts a Trip dates field with both full dates. If those fields are absent or ambiguous, use the receipt inbox and enter the trip details yourself. The full original email remains downloadable, including fields Coaster does not use to prepare the trip.
 
 Review the dates, download the forwarded original, and follow the links to matching card expenses. These are your imported expenses whose transaction date (or posted date when no transaction date is supplied) falls within the trip and whose statement descriptor or memo names the destination city. Later statement imports can appear when you reopen the trip. The card links keep each expense on its statement report.
 
-The proposal shows published GSA meals and incidentals for a matching locality with rates covering the travel dates. First and last days use 75% of the daily rate. **Accept as draft** creates an editable claim and fills the allowance if your business uses USD and has an active Travel category. Review furnished meals before submission. Reforwarding the same Trip ID from your account or a confirmed alias keeps the existing proposal, even after you accept or decline it.
+The proposal shows published GSA meals and incidentals for a matching locality with rates covering the travel dates. First and last days use 75% of the daily rate. **Accept as draft** creates an editable claim and fills the allowance if your business uses USD and has an active Travel category. Review furnished meals before submission. Reforwarding the same Trip ID from your account or a confirmed alias keeps the existing proposal, even after you accept or decline it. A distinct forward still enters the receipt inbox with its attachments.
 
 ## Receipt originals
 

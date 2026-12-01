@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cb237f0df219907cfc3fb7c8f79d87b504ed055b6ccfa8f060bd3c760022ebd8",
+      "sha256": "f9cf3d255c5578f4c522d1cae1257081833032991e6777284a18966cce37a72f",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "efe171238d78d40b02f199233a572c10fd676e236d2adfd677ae0b7f5f738e28",
+      "sha256": "457d1c983d9e020ef4c654229e96a3a4f409a22a13ddcbfffc276c380395fa46",
       "executable": false
     },
     "DEMO.md": {
@@ -388,7 +388,7 @@
       "executable": false
     },
     "docs/receipt-email.md": {
-      "sha256": "8967973bc54cf2a358b9d262b7160d38a7fad2953f822a619a49208165943434",
+      "sha256": "7a5cbd516ebddc1d44d047dad0a4e8d14cca572a59a0ca30861346e0010a61c2",
       "executable": false
     },
     "docs/setup.md": {
@@ -1212,7 +1212,7 @@
       "executable": false
     },
     "scripts/installer/mail-archive.mjs": {
-      "sha256": "cec6ae3af29f1c85d3e200e63acedc391efc9c259d45c50f607c30ef5af2268c",
+      "sha256": "d7091b7671cae07f0fef52b6a376bf3cb6e4480b171261aca4d7631c6817fbac",
       "executable": false
     },
     "scripts/installer/payroll-archive.mjs": {
@@ -1488,7 +1488,7 @@
       "executable": false
     },
     "src/coaster/agents.ts": {
-      "sha256": "164bb489c2298bb144fcf61f38d7f039588b39edfd7442361fd8dc016519e9cf",
+      "sha256": "cd0ee9903c5d2f0c49be2685a2463157c874f065b038d1c701d807f1b21b18eb",
       "executable": false
     },
     "src/coaster/agents/attribution.ts": {
@@ -1504,7 +1504,7 @@
       "executable": false
     },
     "src/coaster/agents/preparations.ts": {
-      "sha256": "0ea2e4c6ecf716e16a0383cefd66bebda7f29b3014a65105779f334f363f6b1f",
+      "sha256": "e7189edf2378033deffd0c34901837d7f49642863928ffeaafbca76f790789b5",
       "executable": false
     },
     "src/coaster/allowances.ts": {
@@ -1736,7 +1736,7 @@
       "executable": false
     },
     "src/coaster/events.ts": {
-      "sha256": "ab11ca95a1aeab98f80a172f8c3b7fe30428a96a7bbeb7b48aca5b58a2a324f5",
+      "sha256": "8fd140c134ffadfc388a0b101777b01edbbd20b72232bdff31a872b0af40e254",
       "executable": false
     },
     "src/coaster/exceptions.ts": {
@@ -2088,7 +2088,7 @@
       "executable": false
     },
     "src/coaster/receipts/mail-intake.ts": {
-      "sha256": "e2f8239f360b4a41d5c5e17a1a0521077a18e8e0a66bb92a119debd6bec1a954",
+      "sha256": "1939c481217cd15e9e97e37cced516a73a5ec41041fc9ec43cc60fd268c61034",
       "executable": false
     },
     "src/coaster/receipts/mail-parser.d.mts": {
@@ -2172,7 +2172,7 @@
       "executable": false
     },
     "src/coaster/receipts/travelperk.ts": {
-      "sha256": "d02885b44f5fc26cca9449d44903c26346a423608f020f0a7d25b0964e36dc05",
+      "sha256": "dd18bc2453ad26497391e2648d9b2a3f174bbf205f7b7e277ff7129389e86b47",
       "executable": false
     },
     "src/coaster/receipts/upload.ts": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/coaster/views.ts": {
-      "sha256": "4ad714102b4796c8dc8f52591a0cea99f598b09b32372fe0a5888a9127d4ae90",
+      "sha256": "d314598a9b0782bb6d709a34c8e43096e4adfa21823a13605ee40722b9823cab",
       "executable": false
     },
     "src/coaster/workflow-configuration.ts": {
@@ -5040,7 +5040,7 @@
       "executable": false
     },
     "src/ui/proposals.tsx": {
-      "sha256": "61859f085fc9514d3ea3d612133bfb5b0e353e96eae9d4d74da9b1df654ee722",
+      "sha256": "5fe7ea29c9fe5509eaf2cfe8ec4c4eb79c139a93af64c57e15fa952a449576be",
       "executable": false
     },
     "src/ui/provider-costs.tsx": {
@@ -5388,7 +5388,7 @@
       "executable": false
     },
     "tests/coaster-travelperk.test.mjs": {
-      "sha256": "4ddccc92cb80a9e5ccf251383a9e39cb45ccc5a71deb27b59e874d084f645169",
+      "sha256": "a112a950dc941713931ef54cab4cc8f9da3232c13c047bf78757e8b5880a5340",
       "executable": false
     },
     "tests/coaster-worker.ts": {
@@ -7457,6 +7457,10 @@
     },
     "tests/fixtures/statements/synthetic-card.qfx": {
       "sha256": "67adffe3376f010da7bb5b4dd80f99190d48f285ebad94511197743cf055fbfe",
+      "executable": false
+    },
+    "tests/fixtures/travelperk.mjs": {
+      "sha256": "785db564a0f91044eb18956579746ca8d8bb9ee85a1c172462d013d7f9ddf488",
       "executable": false
     },
     "tests/gusto-sandbox-company.mjs": {

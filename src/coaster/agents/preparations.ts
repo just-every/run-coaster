@@ -20,23 +20,25 @@ function native(actor: Actor) {
 const itineraryKind = 'travelperk';
 const itineraryLabel = 'TravelPerk trip';
 type Itinerary = Omit<TravelPerkTrip, 'reference'>;
-const itineraryKeySql = "SELECT 1 FROM c_proposals WHERE for_email=? AND json_extract(payload,'$.preparation')='travelperk' AND json_extract(payload,'$.bookingKey')=?";
+
+export function travelPerkCategory(currency: string | undefined, known: Awaited<ReturnType<typeof categories>>) {
+  return currency === 'USD' ? known.find(c => c.active === 1 && c.name.toLowerCase() === 'travel') : undefined;
+}
 
 /** Build statements for the guarded mail batch, so one confirmation and its source commit together. */
 export async function prepareTravelPerk(db: D1Database, employee: string, trip: TravelPerkTrip, sourceReceipt: string) {
   const bookingKey = await sha256Hex(`travelperk:${trip.reference}`);
-  const params = [employee, bookingKey];
-  const exists = () => db.prepare(itineraryKeySql).bind(...params).first();
-  const unique = { sql: `NOT EXISTS(${itineraryKeySql})`, params };
   const { destination, from, to } = trip;
   const id = uid(), perDiem = gsaTrip(destination, from, to);
   const payload = { preparation: itineraryKind, title: `${destination} trip`, destination, from, to, bookingKey, sourceReceipt, perDiem, items: [] };
-  const writes = [
-    db.prepare("INSERT INTO c_proposals(id,kind,agent_label,for_email,payload,status,created_at) VALUES(?,'claim',?,?,?,'proposed',?)")
-      .bind(id, itineraryLabel, employee, JSON.stringify(payload), now()),
-    ruleEvent(db, 'automation: email intake', 'native-work-proposed', {}, { proposal: id, preparation: itineraryKind, channel: 'app' }),
+  return [
+    db.prepare(`INSERT INTO c_proposals(id,kind,agent_label,for_email,payload,status,created_at)
+      SELECT ?,'claim',?,?,?,'proposed',?
+      WHERE NOT EXISTS(SELECT 1 FROM c_proposals WHERE for_email=? AND json_extract(payload,'$.preparation')=? AND json_extract(payload,'$.bookingKey')=?)`)
+      .bind(id, itineraryLabel, employee, JSON.stringify(payload), now(), employee, itineraryKind, bookingKey),
+    ruleEvent(db, 'automation: email intake', 'native-work-proposed', {}, { proposal: id, preparation: itineraryKind, channel: 'app' },
+      { sql: 'EXISTS(SELECT 1 FROM c_proposals WHERE id=?)', params: [id] }),
   ];
-  return { exists, unique, writes };
 }
 
 const words = (value: string) => value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -49,7 +51,8 @@ export async function travelPerkReview(db: D1Database, employee: string, trip: I
     JOIN c_claims r ON r.id=i.claim_id AND r.employee_email=c.employee_email
     WHERE c.employee_email=? AND i.spent_on BETWEEN ? AND ? AND i.card_personal=0
     ORDER BY i.spent_on,i.id`).bind(employee, trip.from, trip.to).all<{ id: string; date: string; merchant: string; memo: string; amountMinor: number; currency: string; claimId: string }>()).results;
-  const cardExpenses = charges.filter(c => ` ${words(`${c.merchant} ${c.memo}`)} `.includes(` ${city} `))
+  const namesCity = (value: string | null) => value !== null && ` ${words(value)} `.includes(` ${city} `);
+  const cardExpenses = charges.filter(c => namesCity(c.merchant) || namesCity(c.memo))
     .map(({ memo, claimId, ...charge }) => ({ ...charge, citation: `/app#/claims/${claimId}` }));
   return cardExpenses;
 }
@@ -190,11 +193,11 @@ export async function acceptPreparation(db: D1Database, actor: Actor, p: Data) {
   } else if (b.preparation === itineraryKind) {
     need(actor, 'employee');
     const settings = await requireBusiness(db), known = await categories(db);
-    const category = known.find(c => c.active === 1 && c.name.toLowerCase() === 'travel');
+    const category = travelPerkCategory(settings.currency, known);
     result = uid();
     writes.push(insertClaim(db, result, actor.email, b.title, settings.currency, p.agent_label));
     guards.push({ sql: 'EXISTS(SELECT 1 FROM c_business WHERE id=1 AND currency=?)', params: [settings.currency] });
-    if (b.perDiem && settings.currency === 'USD' && category) {
+    if (b.perDiem && category) {
       const { locationId, endDate, totalMinor } = b.perDiem;
       const item = await pricedItem({ kind: 'per_diem', date: b.from, category: category.id,
         perDiem: { method: 'gsa', locationId, endDate, component: 'mie' } }, settings, known);

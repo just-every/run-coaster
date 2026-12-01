@@ -1,30 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { agency, harness } from './harness.mjs'
 import { deliverMail, receiptAddress, receiptMail } from './fixtures/receipt-email.mjs'
+import { confirmation, travelStatement } from './fixtures/travelperk.mjs'
 
 const sam = 'sam@harbourfinch.example'
 const alex = 'alex@harbourfinch.example'
 
-function confirmation({ subject = 'Fwd: Your trip is confirmed', reference = 'TP-1842', start = '2026-10-06' } = {}) {
-  return receiptMail({ subject, html: `<p>From: Perk &lt;bookings@perk.com&gt;</p>
-    <h1>Trip confirmed</h1><table>
-    <tr><th>Trip ID</th><td>${reference}</td></tr>
-    <tr><th>Destination</th><td>Denver, CO</td></tr>
-    <tr><th>Trip start date</th><td>${start}</td></tr>
-    <tr><th>Trip end date</th><td>2026-10-08</td></tr>
-    </table>` })
-}
-
 async function importStatement(h, t, last4, employee, lines) {
-  const issuer = 'Synthetic Travel Card'
-  await h.post('statements/cards', { issuer, last4, employee })
-  const statement = {
-    format: 'csv', name: `travel-${last4}.csv`, issuer, category: t.c.travel,
-    content: ['Posted,Transaction,Merchant,Amount,Id', ...lines].join('\n'),
-    mapping: { dateFormat: 'YYYY-MM-DD', sign: 'purchases-positive', postedDate: 'Posted', transactionDate: 'Transaction',
-      description: 'Merchant', amount: 'Amount', transactionId: 'Id', wholeFileLast4: last4 },
-  }
+  const statement = travelStatement(t.c.travel, last4, lines)
+  await h.post('statements/cards', { issuer: statement.issuer, last4, employee })
   const preview = await h.post('statements/preview', statement, t.morgan)
   return h.post('statements/commit', { ...statement, fingerprint: preview.fingerprint }, t.morgan)
 }
@@ -37,22 +23,32 @@ test('INTEG-001 a forwarded TravelPerk confirmation opens one private Denver tri
     await h.post('settings/receipt-email', { address: receiptAddress, consent: true })
     await h.post('delegates', { delegate: alex, level: 'full' }, t.sam)
     const proposals = async (cookie = t.sam) => (await h.get('state', cookie)).proposals.filter(p => p.payload.preparation === 'travelperk')
+    const inbox = async () => (await h.get('receipt-inbox', t.sam)).receipts
+    const readOriginal = async (url, cookie = t.sam) => h.mf.dispatchFetch(h.origin + url, { headers: { cookie } })
     const requestsBefore = h.outbound.length
 
     await deliverMail(h, confirmation({ reference: 'TP-FOREIGN' }), 'unknown@example.test')
     await deliverMail(h, confirmation({ reference: 'TP-INVALID', start: '2026-13-06' }))
+    await deliverMail(h, confirmation({ reference: 'TP-FAKE', sender: 'bookings@perk.com.example', subject: 'Fwd: TravelPerk confirmation' }))
+    await deliverMail(h, confirmation({ reference: 'TP-CONFLICT',
+      extra: '<tr><th>Trip dates</th><td>2026-10-07 to 2026-10-08</td></tr>' }))
+    await deliverMail(h, confirmation({ reference: 'TP-AMBIGUOUS',
+      extra: '<tr><th>Trip start date</th><td>2026-10-07</td></tr><tr><th>Trip dates</th><td>2026-10-06 to 2026-10-08</td></tr>' }))
     assert.deepEqual(await proposals(), [])
+    assert.equal((await inbox()).length, 4, 'unrecognized confirmations remain ordinary inbox receipts')
 
     const original = confirmation()
-    const reforward = confirmation({ subject: 'FW: Fwd: Your trip is confirmed', reference: 'tp-1842' })
+    const attachment = await readFile('tests/fixtures/receipts/bistro.png')
+    const reforward = confirmation({ subject: 'FW: Fwd: Your trip is confirmed', reference: 'tp-1842', attachment })
     await Promise.all([deliverMail(h, original), deliverMail(h, reforward)])
-    await deliverMail(h, original)
+    await Promise.all([deliverMail(h, original), deliverMail(h, reforward)])
     const [proposal] = await proposals()
     assert.equal((await proposals()).length, 1)
     assert.deepEqual([proposal.payload.from, proposal.payload.to, proposal.payload.destination], ['2026-10-06', '2026-10-08', 'Denver, CO'])
     assert.equal(proposal.status, 'proposed')
     assert.equal((await h.get('state', t.sam)).claims.length, 0)
     assert.deepEqual(proposal.payload.cardExpenses, [])
+    assert.equal(proposal.payload.prefillCategory, 'Travel')
     assert.match(proposal.payload.perDiem.location, /^Denver \/ Aurora/)
     assert.deepEqual(proposal.payload.perDiem.days.map(d => [d.date, d.mieRateMinor, d.mieMinor]), [
       ['2026-10-06', 9200, 6900], ['2026-10-07', 9200, 9200], ['2026-10-08', 9200, 6900],
@@ -64,10 +60,23 @@ test('INTEG-001 a forwarded TravelPerk confirmation opens one private Denver tri
     assert.equal((await h.send('/api/coaster/state', undefined, t.alex, actingFor)).value.proposals.length, 0)
     assert.equal((await h.send(`/api/coaster/proposals/${proposal.id}/decline`, {}, t.alex, actingFor)).status, 403)
     await h.post(`proposals/${proposal.id}/accept`, {}, t.alex, 403)
-    const raw = await h.mf.dispatchFetch(`${h.origin}/api/coaster/receipt-inbox/${proposal.payload.sourceReceipt}/source`, { headers: { cookie: t.sam } })
+    const receipts = await inbox()
+    assert.equal(receipts.length, 7, 'both distinct messages and the new image are retained once')
+    const photo = receipts.find(r => r.name === 'hotel.png')
+    assert.ok(photo)
+    assert.deepEqual(Buffer.from(await (await readOriginal(`/api/coaster/receipt-inbox/${photo.id}`)).arrayBuffer()), attachment)
+    assert.deepEqual(Buffer.from(await (await readOriginal(photo.emailSource.sourceUrl)).arrayBuffer()), reforward)
+    assert.equal((await h.db.prepare('SELECT origin FROM c_receipt_mail_sources WHERE receipt_id=?').bind(proposal.payload.sourceReceipt).first()).origin, 'body')
+    const raw = await readOriginal(`/api/coaster/receipt-inbox/${proposal.payload.sourceReceipt}/source`)
     assert.equal(raw.status, 200)
     const retained = Buffer.from(await raw.arrayBuffer())
     assert.ok(original.equals(retained) || reforward.equals(retained))
+    assert.equal((await readOriginal(`/api/coaster/receipt-inbox/${proposal.payload.sourceReceipt}/source`, t.alex)).status, 404)
+    assert.equal((await h.db.prepare("SELECT COUNT(*) AS n FROM c_events WHERE action='native-work-proposed'").first()).n, 1)
+    const key = await h.post('agent-keys', { label: 'Synthetic personal agent' }, t.sam)
+    const agent = { authorization: `Bearer ${key.token}` }
+    assert.deepEqual((await h.send('/api/coaster/agent/context', undefined, '', agent)).value.proposals, [])
+    assert.equal((await h.send(`/api/coaster/agent/proposals/${proposal.id}`, undefined, '', agent)).status, 404)
 
     const source = await importStatement(h, t, '1842', sam, [
       '2026-10-09,2026-10-06,Denver Hotel,128.00,hotel',
@@ -89,6 +98,7 @@ test('INTEG-001 a forwarded TravelPerk confirmation opens one private Denver tri
     assert.deepEqual([draft.claim.status, draft.claim.total_minor, draft.revisions.length], ['draft', 23000, 0])
     assert.deepEqual(draft.items.map(i => [i.kind, i.amount_minor, i.allocations[0].category_id]), [['per_diem', 23000, t.c.travel]])
     assert.deepEqual(lines(draft.trip.cardExpenses), expected)
+    assert.equal((await h.send(`/api/coaster/claims/${draft.claim.id}`, undefined, t.alex, actingFor)).value.trip, undefined)
     assert.equal((await h.get(`claims/${source.claims[0]}`, t.sam)).items.length, 5)
 
     await deliverMail(h, confirmation({ subject: 'Fwd: Fwd: Your trip is confirmed' }))
@@ -96,5 +106,12 @@ test('INTEG-001 a forwarded TravelPerk confirmation opens one private Denver tri
     assert.deepEqual((await proposals()).map(p => [p.id, p.status]), [[proposal.id, 'accepted']])
     assert.deepEqual((await h.get('state', t.sam)).claims.filter(c => c.prepared_by === 'TravelPerk trip').map(c => c.id), [draft.claim.id])
     assert.equal(h.outbound.length, requestsBefore)
+
+    await deliverMail(h, confirmation({ from: alex }), alex)
+    assert.equal((await proposals(t.alex)).length, 1, 'another employee may independently forward the same Trip ID')
+    await deliverMail(h, receiptMail({ subject: 'Fwd: Booking confirmation', html: `<p>From: TravelPerk &lt;trips@travelperk.com&gt;</p>
+      <p>Trip ID: TP-RANGE</p><p>Destination: Denver, CO</p><p>Trip dates: 2026-10-06 to 2026-10-08</p>` }))
+    const range = (await proposals()).find(p => p.status === 'proposed')
+    assert.deepEqual([range.payload.from, range.payload.to], ['2026-10-06', '2026-10-08'])
   } finally { await h.close() }
 })

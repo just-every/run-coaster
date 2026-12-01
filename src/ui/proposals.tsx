@@ -46,7 +46,9 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
             {p.payload.perDiem ? <>
               <p><strong>GSA meals and incidentals</strong> · {money(p.payload.perDiem.totalMinor, 'USD')} USD</p>
               <PerDiemBreakdown trip={p.payload.perDiem} />
-              <p>Review furnished meals in the draft. Coaster fills the allowance on USD claims with an active Travel category.</p>
+              <p>{p.payload.prefillCategory
+                ? <>Accepting adds the allowance under {p.payload.prefillCategory}. Review furnished meals in the draft.</>
+                : 'Add the allowance by hand in the draft. Prefill requires a USD business with an active Travel category.'}</p>
             </> : <p>No published GSA rate was found for this destination and dates.</p>}
           </details> : preparation && <details><summary>Review proposal and citations</summary>
             {preparation === 'close' && <p>Proposed pending accrual: {money(p.payload.accrualMinor, p.payload.currency)}. Owner acceptance records review only.</p>}

@@ -43,8 +43,8 @@ export async function receiveEmail(message:ForwardableEmailMessage,env:Bindings)
  const employee=reason?null:owner!.email,id=uid(),at=now(),key=`receipt-mail/${id}/${hash}`;
  const receiptIds=employee?files.map(()=>uid()):[];
  const trip=employee&&parsed?travelPerkTrip(parsed):null;
- const preparation=trip&&employee?await prepareTravelPerk(db,employee,trip,receiptIds[0]):null;
- if(await preparation?.exists())return;
+ const bodyIndex=files.findIndex(file=>file.origin==='body');
+ const preparation=trip&&employee?await prepareTravelPerk(db,employee,trip,receiptIds[Math.max(0,bodyIndex)]):[];
  const uploaded:string[]=[],writes:D1PreparedStatement[]=[];
  const configuration:Sql={sql:'EXISTS(SELECT 1 FROM c_receipt_mail_settings WHERE id=1 AND address=? AND version=?)',params:[settings.address,settings.version]};
  const identity:Sql=employee?{sql:`(SELECT COUNT(*) FROM (${ownerQuery}))=1 AND EXISTS(${ownerQuery} AND m.email=?)`,params:[sender,sender,sender,sender,employee]}:{sql:'1',params:[]};
@@ -61,11 +61,11 @@ export async function receiveEmail(message:ForwardableEmailMessage,env:Bindings)
   }
   const authority=all(configuration,identity);
   const fresh:Sql={sql:'NOT EXISTS(SELECT 1 FROM c_receipt_mail_messages WHERE sha256=?)',params:[hash]};
-  await commit(db,all(authority,fresh,...(preparation?[preparation.unique]:[])),[...writes,...(preparation?.writes??[])]);
+  await commit(db,all(authority,fresh),[...writes,...preparation]);
  } catch(error){
   const saved=await db.prepare('SELECT id FROM c_receipt_mail_messages WHERE sha256=?').bind(hash).first<{id:string}>();
   if(saved?.id!==id)await Promise.all(uploaded.map(objectKey=>bucket.delete(objectKey)));
-  if(!saved&&!(await preparation?.exists()))throw error;
+  if(!saved)throw error;
  }
 }
 export async function receiptEmailSource(db:D1Database,bucket:R2Bucket|undefined,a:Actor,id:string,held=false) {
