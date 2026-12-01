@@ -25,7 +25,7 @@ function Receipt({ item }: { item: D }) {
   </a>;
 }
 
-function split(item: D, currency: string) {
+export function expenseSplits(item: D, currency: string) {
   return item.allocations.map((a: D) => <span key={a.position} className="split-line">{a.description ? `${a.description} · ` : ''}{a.category_name}{a.cost_centre ? ` · ${a.cost_centre}` : ''}{item.allocations.length > 1 ? ` · ${money(a.amount_minor, currency)}` : ''}</span>);
 }
 
@@ -40,7 +40,7 @@ function matchBasis(item: D) {
   return `Attached automatically to this card charge · rule v${basis.ruleVersion} · ${basis.basis} · entered ${money(basis.enteredTotalMinor,basis.enteredCurrency)} on ${basis.enteredDate} · difference ${money(basis.differenceMinor,basis.differenceCurrency)}${conversion}`;
 }
 
-function merchantLine(item: D, currency: string) {
+export function merchantLine(item: D, currency: string) {
   if (item.card_charge_id && item.card_liability === 'individual') return `${item.merchant} · individual liability ····${item.card_last4} · ${item.card_personal ? 'personal, excluded from reimbursement' : 'business, reimbursable to employee'}`;
   if (item.card_charge_id) return `${item.merchant} · company card ····${item.card_last4} · paid by the company, not reimbursed`;
   if (item.kind === 'mileage') return `${item.merchant} · ${item.distance_hundredths / 100} mi at ${rate(item.rate_thousandths, currency)}`;
@@ -117,7 +117,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
         const flags = exceptions.filter((x: D) => x.item === item.id);
         return <li className="line" key={item.id}>
           <Receipt item={item} />
-          <div className="line-main"><strong>{merchantLine(item, currency)}</strong><span className="muted">{day(item.spent_on)}{item.description ? ` · ${item.description}` : ''}</span>{split(item, currency)}{matchBasis(item) && <p className="muted">{matchBasis(item)}</p>}{item.receipt_resolution&&<p className="muted">Receipt answer confirmed: {JSON.parse(item.receipt_resolution).receiptTotal} {JSON.parse(item.receipt_resolution).receiptCurrency}. Posted card amount unchanged.</p>}
+          <div className="line-main"><strong>{merchantLine(item, currency)}</strong><span className="muted">{day(item.spent_on)}{item.description ? ` · ${item.description}` : ''}</span>{expenseSplits(item, currency)}{matchBasis(item) && <p className="muted">{matchBasis(item)}</p>}{item.receipt_resolution&&<p className="muted">Receipt answer confirmed: {JSON.parse(item.receipt_resolution).receiptTotal} {JSON.parse(item.receipt_resolution).receiptCurrency}. Posted card amount unchanged.</p>}
             {detail.events.some((e: D) => e.action === 'receipt-added' && e.detail.receipt === item.receipt_id && e.detail.afterSubmission) && <span className="split-line">Receipt added after submission; earlier revisions unchanged.</span>}
             {mine && !editable && item.card_charge_id && !item.receipt_id && <Form label="Attach card receipt" className="record-form-inline" onSubmit={async v => {
               const file = v.receiptFile as File;

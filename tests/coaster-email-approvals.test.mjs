@@ -118,7 +118,9 @@ test('APPROVE-003 expired, superseded and reassigned email reminders write no de
 
 test('APPROVE-003 email decisions keep the assigned workflow step and its live role', () => fixture(async (h, t) => {
   await h.post('settings/approval-workflow', { version: 0, rules: [
-    { label: 'Finance reviews exceptions', condition: { kind: 'exception', value: '' }, stages: [[{ kind: 'finance', email: morgan }]] },
+    { label: 'Parallel exception review', condition: { kind: 'exception', value: '' }, stages: [[
+      { kind: 'finance', email: morgan }, { kind: 'named', email: jordan },
+    ]] },
   ] })
   const claim = await submit(h, t, 'Finance review')
   const managerLink = await reminder(h, claim, priya)
@@ -128,12 +130,44 @@ test('APPROVE-003 email decisions keep the assigned workflow step and its live r
   assert.equal((await h.send(endpoint, input(claim), t.priya, headers(managerLink))).status, 409)
   const waiting = (await detail(h, t, claim)).claim
   const financeLink = await reminder(h, waiting, morgan, Date.now() + 7 * day)
+  const secondLink = await reminder(h, waiting, jordan, Date.now() + 7 * day)
   assert.equal((await h.send(endpoint, undefined, t.priya, headers(financeLink))).status, 403)
-  assert.equal((await h.send(endpoint, undefined, t.morgan, headers(financeLink))).status, 200)
-  const rejected = await h.send(endpoint, input(waiting, { decision: 'rejected', reason: 'Charge belongs on another claim' }), t.morgan, headers(financeLink))
+  assert.equal((await h.send(endpoint, undefined, t.jordan, headers(secondLink))).status, 200)
+  await h.post('settings/members', { email: morgan, name: 'Morgan', employee: true, approver: priya })
+  assert.equal((await h.send(endpoint, undefined, t.morgan, headers(financeLink))).status, 403)
+  assert.equal((await h.send(endpoint, input(waiting), t.morgan, headers(financeLink))).status, 403)
+  await h.post('settings/members', { email: morgan, name: 'Morgan', employee: true, finance: true, approver: priya })
+  assert.equal((await h.send(endpoint, input(waiting), t.morgan, headers(financeLink))).status, 200)
+  assert.equal((await h.send(endpoint, undefined, t.morgan, headers(financeLink))).status, 409)
+  assert.equal((await h.send(endpoint, input(waiting), t.jordan, headers(secondLink))).status, 409)
+  const stillWaiting = await h.send(endpoint, undefined, t.jordan, headers(secondLink))
+  assert.equal(stillWaiting.status, 200)
+  assert.equal(stillWaiting.value.claim.revision, claim.revision)
+  assert.equal(stillWaiting.value.claim.version, waiting.version + 1)
+  const rejected = await h.send(endpoint, input(stillWaiting.value.claim, { decision: 'rejected', reason: 'Charge belongs on another claim' }), t.jordan, headers(secondLink))
   assert.equal(rejected.status, 200)
   assert.equal(rejected.value.status, 'rejected')
   const saved = await detail(h, t, claim)
-  assert.deepEqual(saved.decisions.map(d => [d.actor_email, d.revision, d.decision_step, d.decision]), [[priya, claim.revision, 0, 'approved'], [morgan, claim.revision, 1, 'rejected']])
-  assert.deepEqual(saved.events.filter(e => e.detail.channel === 'email').map(e => [e.detail.revision, e.detail.slot, e.action]), [[claim.revision, 0, 'claim-step-approved'], [claim.revision, 1, 'claim-rejected']])
+  assert.deepEqual(saved.decisions.map(d => [d.actor_email, d.revision, d.decision_step, d.decision]), [
+    [priya, claim.revision, 0, 'approved'], [morgan, claim.revision, 1, 'approved'], [jordan, claim.revision, 2, 'rejected'],
+  ])
+  assert.deepEqual(saved.events.filter(e => e.detail.channel === 'email').map(e => [e.detail.revision, e.detail.slot, e.action]), [
+    [claim.revision, 0, 'claim-step-approved'], [claim.revision, 1, 'claim-step-approved'], [claim.revision, 2, 'claim-rejected'],
+  ])
+}))
+
+test('APPROVE-003 an approval link is bound to its installation even for the same reviewer', () => fixture(async (h, t) => {
+  const claim = await submit(h, t, 'Client dinner at the first company')
+  const link = await reminder(h, claim, priya)
+  await fixture(async (other, people) => {
+    const otherClaim = await submit(other, people, 'Client dinner at the second company')
+    assert.notEqual(other.origin, h.origin)
+    for (const body of [undefined, input(claim)]) {
+      const result = await other.send(endpoint, body, people.priya, headers(link))
+      assert.equal(result.status, 403)
+      assert.equal(result.value.error, 'This approval link is invalid for your account')
+    }
+    assert.equal((await detail(other, people, otherClaim)).decisions.length, 0)
+  })
+  assert.equal((await detail(h, t, claim)).decisions.length, 0)
 }))

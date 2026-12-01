@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { call, day, money, RequestError, type D } from './api';
-import { Decision } from './claim-panel';
+import { Decision, expenseSplits, merchantLine } from './claim-panel';
 import { PageHead, Warning } from './parts';
 import { Rail, Work } from './shell';
 
@@ -37,9 +37,9 @@ export function EmailApproval({ token }: { token: string }) {
         <section className="panel-block" aria-label="Submitted expenses">
           <h3>Submitted expenses</h3>
           <ul className="ruled-list">{review.items.map((item: D) => <li key={item.id}>
-            <strong>{item.merchant} · {money(item.amount_minor, review.claim.currency)}</strong>
+            <strong>{merchantLine(item, review.claim.currency)} · {money(item.amount_minor, review.claim.currency)}</strong>
             <p>{day(item.spent_on)}{item.description && ` · ${item.description}`}</p>
-            {item.allocations?.map((part: D) => <p className="split-line" key={part.position}>{part.category_name}{part.cost_centre && ` · ${part.cost_centre}`} · {money(part.amount_minor, review.claim.currency)}</p>)}
+            {item.allocations && expenseSplits(item, review.claim.currency)}
             {item.receipt && <a href={`/api/coaster/receipts/${item.receipt.id}`} target="_blank" rel="noreferrer">{item.receipt.name}</a>}
           </li>)}</ul>
           <div className="total"><span>Claim total</span><span>{money(review.claim.total_minor, review.claim.currency)}</span></div>

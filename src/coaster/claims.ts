@@ -29,7 +29,7 @@ export type Claim = { id: string; number: number; employee_email: string; approv
 export const claimNumber = (n: number) => `CL-${String(n).padStart(4, '0')}`;
 export const RECEIPT_LIMIT = 1_500_000;
 
-export async function loadClaim(db: D1Database, id: unknown): Promise<Claim> {
+export async function loadClaim(db: D1Database, id: unknown) {
   requireThat(typeof id === 'string' && id.length <= 64, 'Claim not found', 404);
   const claim = await db.prepare('SELECT * FROM c_claims WHERE id=?').bind(id).first<Claim>();
   requireThat(claim, 'Claim not found', 404);

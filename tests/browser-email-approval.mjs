@@ -27,7 +27,7 @@ export async function runEmailApprovalJourney() {
     let claim = await api(employee.context, origin, 'claims', { title })
     claim = await api(employee.context, origin, `claims/${claim.id}/items`, {
       version: claim.version, kind: 'receipt', merchant: 'Sydney Bistro', date: '2026-06-17',
-      amount: '130.00', allocations: [{ category: category.id }], explanation,
+      amount: '130.00', allocations: [{ category: category.id, description: 'Client meal', costCentre: 'Field Sales' }], explanation,
     })
     claim = await api(employee.context, origin, `claims/${claim.id}/submit`, { version: claim.version })
     const find = () => messages.findLast(message => message.to.includes(PEOPLE.manager) && message.subject.startsWith('Reminder: Decide '))
@@ -64,6 +64,7 @@ export async function runEmailApprovalJourney() {
     await page.getByRole('heading', { name: title }).waitFor()
     await page.getByText(`Revision ${claim.revision}`, { exact: false }).waitFor()
     await page.getByRole('region', { name: 'Submitted expenses' }).getByText(/Sydney Bistro/).waitFor()
+    await page.getByRole('region', { name: 'Submitted expenses' }).getByText('Client meal · Meals · Field Sales').waitFor()
     const overLimit = page.getByRole('region', { name: 'Policy exceptions' }).getByRole('listitem').filter({ hasText: 'Over the Meals limit' })
     await overLimit.getByText(explanation, { exact: false }).waitFor()
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false)
@@ -74,6 +75,8 @@ export async function runEmailApprovalJourney() {
     const saved = await api(employee.context, origin, `claims/${claim.id}`)
     assert.deepEqual(saved.decisions.map(d => [d.decision, d.reason, d.revision]), [['returned', 'Please confirm the headcount', claim.revision]])
     assert.deepEqual(saved.events.filter(e => e.action === 'claim-returned').map(e => e.detail.channel), ['email'])
+    await employee.page.goto(`${origin}/app#/claims/${claim.id}`)
+    await employee.page.getByRole('region', { name: 'History' }).getByText(`email link · revision ${claim.revision}`, { exact: false }).waitFor()
     await page.reload()
     await page.getByRole('alert').filter({ hasText: 'already used' }).waitFor()
     console.log('Email approval browser journey passed at 390 px')

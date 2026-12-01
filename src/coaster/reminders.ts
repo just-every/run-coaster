@@ -8,26 +8,31 @@ import { localDate } from './reports';
 import { businessDaysBetween, isBusinessDay } from './business-days';
 import { operatorMail } from '../mail.server.mjs';
 import { escalate } from './escalations';
-import { emailApprovalLink } from './email-approvals';
+import { emailApprovalLink, type ApprovalAssignment } from './email-approvals';
 import type { Bindings } from '../auth.server';
 import { now, requireThat, type Actor, type Data } from './types';
 
 /** One open item a person owes, keyed so that a new revision, approver or edit starts its own reminder sequence. */
-type Open = { key: string; person: string; claim: string; number: number; title: string; action: string; postedOn?: string; approval?: { revision: number; version: number; slot: number | null } };
+type Open = { key: string; person: string; claim: string; number: number; title: string; action: string; postedOn?: string; approval?: ApprovalAssignment };
 
 /** Everything someone owes today: receipts a draft still needs, unsubmitted claims, held claims (APPROVE-005), open
  * questions (APPROVE-006) and claims waiting for their approver. Anything resolved simply stops being open. */
 export async function openItems(db: D1Database, settings: Business): Promise<Open[]> {
-  const [receipts, unsubmitted, held, questions, decisions] = await db.batch([
+  const [receipts, unsubmitted, held, questions, decisions, tasks] = await db.batch([
     db.prepare("SELECT i.id,i.merchant,c.id AS claim,c.number,c.title,c.employee_email FROM c_items i JOIN c_claims c ON c.id=i.claim_id WHERE c.status IN ('draft','returned') AND i.kind='receipt' AND i.card_charge_id IS NULL AND i.receipt_id IS NULL AND (i.amount_minor>? OR EXISTS(SELECT 1 FROM c_allocations a JOIN c_categories g ON g.id=a.category_id WHERE a.item_id=i.id AND g.receipt_always=1))").bind(settings.receipt_threshold_minor),
     db.prepare("SELECT id,number,title,employee_email,revision FROM c_claims c WHERE status IN ('draft','returned') AND NOT (held_from IS NOT NULL AND revision=0) AND EXISTS(SELECT 1 FROM c_items i WHERE i.claim_id=c.id)"),
     db.prepare("SELECT id,number,title,employee_email FROM c_claims WHERE held_from IS NOT NULL AND status='returned' AND revision=0"),
     db.prepare('SELECT q.id,q.asks_email,c.id AS claim,c.number,c.title FROM c_comments q JOIN c_claims c ON c.id=q.claim_id WHERE q.asks_email IS NOT NULL AND NOT EXISTS(SELECT 1 FROM c_comments r WHERE r.parent_id=q.id AND (r.author_email=q.asks_email OR r.on_behalf_of=q.asks_email))'),
     db.prepare("SELECT id,number,title,approver_email,revision,version FROM c_claims WHERE status='submitted' AND approver_email IS NOT NULL"),
+    db.prepare(`SELECT t.*, c.number, c.title, c.version,
+      (SELECT COUNT(*) FROM c_workflow_tasks a WHERE a.kind=t.kind AND a.record_id=t.record_id
+        AND a.revision=t.revision AND a.status='approved') AS approved_tasks
+      FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision
+      WHERE c.status='submitted' AND t.status='waiting'`),
   ]);
-  const tasks=await db.prepare("SELECT t.*,c.number,c.title,c.version FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision WHERE c.status='submitted' AND t.status='waiting'").all<Data>();
   const agentQuestions=await receiptQuestions(db);
   const rows = (r: D1Result) => r.results as Data[];
+  const waitingTasks = rows(tasks);
   return [
     ...await cardEvidenceChases(db, settings),
     ...agentQuestions.map(q=>({key:`receipt-question:${q.id}`,person:q.employee,claim:q.claimId,number:q.claimNumber,title:q.title,action:'Answer your private receipt question'})),
@@ -35,8 +40,12 @@ export async function openItems(db: D1Database, settings: Business): Promise<Ope
     ...rows(unsubmitted).map(r => ({ key: `unsubmitted:${r.id}:${r.revision}`, person: r.employee_email, claim: r.id, number: r.number, title: r.title, action: `Submit ${claimNumber(r.number)}` })),
     ...rows(held).map(r => ({ key: `held:${r.id}`, person: r.employee_email, claim: r.id, number: r.number, title: r.title, action: `Answer the hold on ${claimNumber(r.number)}` })),
     ...rows(questions).map(r => ({ key: `question:${r.id}`, person: r.asks_email, claim: r.claim, number: r.number, title: r.title, action: `Answer the question on ${claimNumber(r.number)}` })),
-    ...tasks.results.map(t=>({key:`decision:${t.record_id}:${t.revision}:task${t.slot}:${t.email}`,person:t.email,claim:t.record_id,number:t.number,title:t.title,action:`Decide ${claimNumber(t.number)}`,approval:{revision:t.revision,version:t.version,slot:t.slot}})),
-    ...rows(decisions).filter(r=>!tasks.results.some(t=>t.record_id===r.id)).map(r => ({ key: `decision:${r.id}:${r.revision}:${r.approver_email}`, person: r.approver_email, claim: r.id, number: r.number, title: r.title, action: `Decide ${claimNumber(r.number)}`, approval: { revision: r.revision, version: r.version, slot: null } })),
+    ...waitingTasks.map(t => ({
+      key: `decision:${t.record_id}:${t.revision}:task${t.slot}:${t.email}`, person: t.email, claim: t.record_id,
+      number: t.number, title: t.title, action: `Decide ${claimNumber(t.number)}`,
+      approval: { revision: t.revision, version: t.version, slot: t.slot, approvedTasks: t.approved_tasks },
+    })),
+    ...rows(decisions).filter(r=>!waitingTasks.some(t=>t.record_id===r.id)).map(r => ({ key: `decision:${r.id}:${r.revision}:${r.approver_email}`, person: r.approver_email, claim: r.id, number: r.number, title: r.title, action: `Decide ${claimNumber(r.number)}`, approval: { revision: r.revision, version: r.version, slot: null } })),
   ];
 }
 
