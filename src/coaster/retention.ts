@@ -104,7 +104,7 @@ export async function confirmExpiry(db: D1Database, actor: Actor, id: string) {
     const unchanged = current.length === ids.length && unit.claims.every(c => current.some(x => x.id === c.id && x.updated_at === c.updated_at));
     const hold = unchanged ? await holdOn(db, current as Unit['claims'], holds) : null;
     if (!unchanged || hold) { skipped.push(...unit.claims.map(c => ({ claim: claimNumber(c.number), reason: hold ? `legal hold: ${hold.reason}` : 'changed since it was proposed' }))); continue; }
-    const items = (await db.prepare('SELECT i.claim_id,i.spent_on,r.sha256 FROM c_items i LEFT JOIN c_receipts r ON r.id=i.receipt_id WHERE i.claim_id IN (SELECT value FROM json_each(?))').bind(list).all<Data>()).results;
+    const items = (await db.prepare('SELECT i.claim_id,i.spent_on,i.card_charge_id,r.sha256 FROM c_items i LEFT JOIN c_receipts r ON r.id=i.receipt_id WHERE i.claim_id IN (SELECT value FROM json_each(?))').bind(list).all<Data>()).results;
     const keys = (await db.prepare('SELECT k.key,c.number FROM c_reimbursement_keys k JOIN c_claims c ON c.id=k.claim_id WHERE k.claim_id IN (SELECT value FROM json_each(?))').bind(list).all<{ key: string; number: number }>()).results;
     const targets = unit.batch ? [...ids, unit.batch] : ids, inClaims = 'IN (SELECT value FROM json_each(?))';
     writes.push(
@@ -128,7 +128,8 @@ export async function confirmExpiry(db: D1Database, actor: Actor, id: string) {
       const own = items.filter(i => i.claim_id === c.id), dates = own.map(i => i.spent_on).sort();
       const line = { claim: claimNumber(c.number), status: c.status, totalMinor: c.total_minor, expenseDates: dates.length ? { from: dates[0], to: dates.at(-1) } : null, receiptSha256: own.map(i => i.sha256).filter(Boolean) };
       expired.push(line);
-      writes.push(ruleEvent(db, RETENTION, 'claim-expired', { claim: c.id }, { ...line, proposal: id, confirmedBy: actor.email, retentionYears: proposal.retention_years }));
+      const charges = own.map(i => i.card_charge_id).filter(Boolean);
+      writes.push(ruleEvent(db, RETENTION, 'claim-expired', { claim: c.id }, { ...line, ...(charges.length ? { cardCharges: charges } : {}), proposal: id, confirmedBy: actor.email, retentionYears: proposal.retention_years }));
     }
   }
   const receipt = { proposal: id, confirmedBy: actor.email, confirmedAt: at, retentionYears: proposal.retention_years, expired, skipped };

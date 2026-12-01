@@ -76,13 +76,15 @@ export async function validateCoasterArchive(read, manifest) {
   for(const card of cards) check(/^\d{4}$/.test(card.last4),'card_last_four');
   const undone=await read('c_card_charge_undo_history');
   check(new Set([...charges,...undone].map(c=>c.id)).size===charges.length+undone.length,'card_charge');
+  const expired = events.filter(e => e.action === 'claim-expired');
+  const expiredCharges = new Set(expired.flatMap(e => JSON.parse(e.detail).cardCharges ?? []));
   for(const charge of [...charges,...undone]) {
     check(cards.some(c=>c.id===charge.card_id)&&files.some(f=>f.id===charge.file_id),'card_charge');
     const item=items.find(i=>i.id===charge.item_id), claim=item&&claims.find(c=>c.id===item.claim_id);
     if(undone.some(c=>c.id===charge.id)) check(!item&&files.some(f=>f.id===charge.file_id&&f.undone_at),'card_charge');
     else if(item) check(claim&&item.card_charge_id===charge.id&&claim.employee_email===charge.employee_email&&item.amount_minor===charge.amount_minor
       && item.merchant===charge.descriptor&&item.spent_on===(charge.transaction_on??charge.posted_on),'card_charge');
-    else check(typeof charge.claim_id==='string'&&charge.claim_id.length>0&&events.some(e=>e.action==='claim-expired'&&e.claim_id===charge.claim_id),'card_charge');
+    else check(expiredCharges.has(charge.id) || typeof charge.claim_id==='string'&&charge.claim_id.length>0&&expired.some(e=>e.claim_id===charge.claim_id),'card_charge');
   }
   for(const item of items.filter(i=>i.card_charge_id)) check(charges.some(c=>c.id===item.card_charge_id&&c.item_id===item.id),'card_charge');
   // FEED-005: a closed statement carries its ledger, and the card account equals the statement balance at every close.

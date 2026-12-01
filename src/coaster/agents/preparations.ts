@@ -1,8 +1,8 @@
 import { all, authority, commit, need, sha256Hex, type Sql } from '../session';
-import { claimItems, claimState, claimTotal, insertClaim, loadClaim } from '../claims';
+import { claimItems, claimState, claimTotal, insertClaim, insertItem, loadClaim } from '../claims';
 import { event } from '../events';
 import { requireBusiness } from '../settings';
-import { categories } from '../items';
+import { categories, pricedItem, type ItemInput } from '../items';
 import { findExceptions } from '../exceptions';
 import { flatten, itemFields } from '../coding/automatic/model';
 import { proposeCoding, proposalView } from '../coding/automatic/engine';
@@ -11,7 +11,7 @@ import { closeStatements, closeStatementStamp } from './close-statements';
 import { isoDate, now, requireThat, text, uid, type Actor, type Data } from '../types';
 
 function native(actor: Actor) {
-  requireThat(actor.kind === 'person' && !actor.delegate, 'Prepare and review this work in your own native session', 403);
+  requireThat(actor.kind === 'person' && !actor.delegate && !actor.publicCredential, 'Prepare and review this work in your own native session', 403);
 }
 const stampSql = `SELECT json_array(
  (SELECT updated_at FROM c_business WHERE id=1),
@@ -23,7 +23,7 @@ const stampSql = `SELECT json_array(
  (SELECT group_concat(s) FROM (SELECT id||':'||name AS s FROM c_departments ORDER BY id))) AS stamp`;
 const stampGuard = (stamp: string): Sql => ({ sql: `(${stampSql})=?`, params: [stamp] });
 async function save(db: D1Database, actor: Actor, kind: string, payload: Data, guard: Sql) {
-  const id = uid(), label = `${payload.preparation === 'close' ? 'Month-end' : payload.preparation === 'trip' ? 'Trip' : 'Expense'} preparation agent`;
+  const id = uid(), label = `${payload.preparation === 'close' ? 'Month-end' : payload.preparation === 'expense' ? 'Expense' : 'Trip'} preparation agent`;
   const condition = all(authority(actor, payload.preparation === 'close' ? 'owner' : 'employee'), guard);
   if (payload.preparation === 'close') condition.after = all(authority(actor, 'owner'), guard);
   await commit(db, condition, [
@@ -76,11 +76,13 @@ async function ownDraft(db: D1Database, actor: Actor, id: string) {
   return claim;
 }
 
-/** Group existing manual draft expenses without copying evidence or creating a second reimbursable expense. */
+/** Both trip forms use the employee's own session and leave the sources in place until acceptance. */
 export async function prepareTrip(db: D1Database, actor: Actor, b: Data) {
   native(actor); need(actor, 'employee');
-  const from = isoDate(b.from, 'Trip start'), to = isoDate(b.to, 'Trip end'), title = text(b.title, 'Trip title', 200);
+  const from = isoDate(b.from, 'Trip start'), to = isoDate(b.to, 'Trip end');
   requireThat(from <= to, 'Trip ends before it starts');
+  if (b.destination !== undefined) return prepareCardTrip(db, actor, b, from, to);
+  const title = text(b.title, 'Trip title', 200);
   requireThat(Array.isArray(b.claims) && b.claims.length > 0 && b.claims.length <= 20 && new Set(b.claims).size === b.claims.length, 'Choose distinct source draft claims (at most 20)');
   const sources: Data[] = [], items: Data[] = [], guards: Sql[] = [];
   for (const id of b.claims) {
@@ -101,7 +103,50 @@ export async function prepareTrip(db: D1Database, actor: Actor, b: Data) {
     sources.push({ id, version: claim.version }); guards.push(claimState(id, claim.version, ['draft']));
   }
   requireThat(items.length > 0 && items.length <= 50, 'Choose a trip with 1 to 50 expenses');
-  return save(db, actor, 'claim', { preparation: 'trip', title, from, to, sources, items, currency: (await requireBusiness(db)).currency, note: 'Existing native expenses only. Travel bookings, calendar, new GSA days and airport routing remain unavailable.' }, all(authority(actor, 'employee'), ...guards));
+  return save(db, actor, 'claim', { preparation: 'trip', title, from, to, sources, items, currency: (await requireBusiness(db)).currency }, all(authority(actor, 'employee'), ...guards));
+}
+
+type TripSource = { id: string; version: number };
+type TripCharge = {
+  id: string; sourceClaim: string; version: number; date: string; merchant: string; amountMinor: number;
+  chargeId: string; liability: 'company' | 'individual'; receiptId: string | null; receiptName: string | null;
+  receiptHash: string | null; originalId: string | null; sharedReceipt: number;
+};
+
+const cardTripSource = `c.employee_email=? AND c.status='draft' AND c.revision=0 AND c.auto_key IS NOT NULL
+  AND NOT EXISTS(SELECT 1 FROM c_advances a WHERE a.claim_id=c.id)`;
+function cardTripState(actor: Actor, sources: TripSource[], currency: string, category: string): Sql {
+  return { sql: `EXISTS(SELECT 1 FROM c_business WHERE id=1 AND currency=?)
+    AND EXISTS(SELECT 1 FROM c_categories WHERE id=? AND active=1)
+    AND NOT EXISTS(SELECT 1 FROM json_each(?) s WHERE NOT EXISTS(
+      SELECT 1 FROM c_claims c WHERE c.id=json_extract(s.value,'$.id') AND c.version=json_extract(s.value,'$.version')
+        AND c.currency=? AND ${cardTripSource}))`, params: [currency, category, JSON.stringify(sources), currency, actor.email] };
+}
+
+async function prepareCardTrip(db: D1Database, actor: Actor, b: Data, from: string, to: string) {
+  const settings = await requireBusiness(db), known = await categories(db);
+  const category = b.category === undefined ? known.find(c => c.active && c.name.toLowerCase() === 'travel')?.id : b.category;
+  const allowance = await pricedItem({ kind: 'per_diem', date: from, category, manualRate: b.manualRate,
+    perDiem: { method: 'gsa', locationId: b.destination, endDate: to, component: 'mie', providedMeals: b.providedMeals } }, settings, known);
+  const title = b.title === undefined ? `Trip to ${allowance.merchant}` : text(b.title, 'Trip title', 200);
+  const rows = (await db.prepare(`SELECT i.id,c.id AS sourceClaim,c.version,i.spent_on AS date,i.merchant,i.amount_minor AS amountMinor,
+      ch.id AS chargeId,i.card_liability AS liability,r.id AS receiptId,r.name AS receiptName,r.sha256 AS receiptHash,r.capture_receipt_id AS originalId,
+      EXISTS(SELECT 1 FROM c_items linked WHERE linked.receipt_id=r.id AND linked.id<>i.id) AS sharedReceipt
+    FROM c_card_charges ch JOIN c_items i ON i.id=ch.item_id AND i.card_charge_id=ch.id
+    JOIN c_claims c ON c.id=i.claim_id LEFT JOIN c_receipts r ON r.id=i.receipt_id AND r.claim_id=c.id AND r.owner_email=c.employee_email
+    WHERE ${cardTripSource} AND c.currency=? AND ch.employee_email=? AND i.spent_on BETWEEN ? AND ?
+      AND i.card_personal=0 AND i.allowance_id IS NULL AND (i.receipt_id IS NULL OR r.id IS NOT NULL)
+    ORDER BY i.spent_on,c.number,i.position LIMIT 51`).bind(actor.email, settings.currency, actor.email, from, to).all<TripCharge>()).results;
+  requireThat(rows.length > 0, 'No eligible card expenses in these trip dates', 409);
+  requireThat(rows.length <= 50, 'Choose dates with at most 50 eligible card expenses');
+  requireThat(!rows.some(row => row.sharedReceipt), 'A receipt is linked to more than one expense; review its source report first', 409);
+  const sources = [...new Map(rows.map(row => [row.sourceClaim, { id: row.sourceClaim, version: row.version }])).values()];
+  const items = rows.map(({ id, sourceClaim, date, merchant, amountMinor, chargeId, liability, receiptId, receiptName, receiptHash, originalId }) => ({
+    id, sourceClaim, date, merchant, amountMinor, chargeId, liability,
+    receipt: receiptId ? { id: receiptId, name: receiptName, sha256: receiptHash, originalId } : null, citation: `/app#/claims/${sourceClaim}`,
+  }));
+  return save(db, actor, 'claim', { preparation: 'card-trip', title, from, to, sources, items, allowance, currency: settings.currency },
+    cardTripState(actor, sources, settings.currency, allowance.allocations[0].category_id));
 }
 
 /** An expense close plan cites the current coding and evidence; disputes require human correction. */
@@ -139,12 +184,20 @@ export async function acceptPreparation(db: D1Database, actor: Actor, p: Data) {
     guards.push(claimState(claim.id, b.sourceVersion, ['draft','returned'])); result = claim.id;
   } else {
     need(actor, 'employee');
-    const settings = await requireBusiness(db); result = uid();
-    writes.push(insertClaim(db, result, actor.email, b.title, settings.currency, p.agent_label));
-    for (const source of b.sources) {
-      const claim = await ownDraft(db, actor, source.id);
-      requireThat(claim.version === source.version && claim.revision === 0 && claim.status === 'draft', 'A source changed; prepare the trip again', 409);
-      guards.push(claimState(source.id, source.version, ['draft']));
+    const cardTrip = b.preparation === 'card-trip';
+    const currency = cardTrip ? b.currency : (await requireBusiness(db)).currency;
+    result = uid();
+    writes.push(insertClaim(db, result, actor.email, b.title, currency, p.agent_label));
+    if (cardTrip) {
+      const allowance: ItemInput = b.allowance;
+      guards.push(cardTripState(actor, b.sources, b.currency, allowance.allocations[0].category_id));
+      writes.push(...insertItem(db, result, uid(), b.items.length, allowance, null));
+    } else {
+      for (const source of b.sources) {
+        const claim = await ownDraft(db, actor, source.id);
+        requireThat(claim.version === source.version && claim.revision === 0 && claim.status === 'draft', 'A source changed; prepare the trip again', 409);
+        guards.push(claimState(source.id, source.version, ['draft']));
+      }
     }
     for (const [position, item] of b.items.entries()) {
       writes.push(db.prepare('UPDATE c_items SET claim_id=?,position=? WHERE id=? AND claim_id=?').bind(result, position, item.id, item.sourceClaim));

@@ -30,6 +30,28 @@ export async function validateCaptureArchive(read, manifest) {
   const byId = new Map(receipts.map(receipt => [receipt.id, receipt]));
   const lifecycle = await read('c_capture_lifecycle'), members = await read('c_members'), ended = new Map();
   const items = await read('c_items'), aliases = await read('c_receipts');
+  const claimsById = new Map(claims.map(claim => [claim.id, claim]));
+  const tripMoves = new Map();
+  for (const proposal of await read('c_proposals')) {
+    if (proposal.status !== 'accepted' || !proposal.result_id || proposal.decided_by !== proposal.for_email) continue;
+    const payload = JSON.parse(proposal.payload);
+    if (payload.preparation !== 'card-trip') continue;
+    for (const item of payload.items) {
+      if (!item.receipt?.originalId) continue;
+      tripMoves.set(item.receipt.originalId, [...(tripMoves.get(item.receipt.originalId) ?? []), {
+        item: item.id, source: item.sourceClaim, destination: proposal.result_id, owner: proposal.for_email, sha256: item.receipt.sha256,
+      }]);
+    }
+  }
+  // A trip moves an existing alias to its new claim, keeping the historical attachment on the source report.
+  function attachmentClaim(alias, attachment) {
+    const lineage = new Set();
+    let id = alias.claim_id;
+    while (id && !lineage.has(id)) { lineage.add(id); id = claimsById.get(id)?.held_from; }
+    return lineage.has(attachment.claim_id) || tripMoves.get(attachment.receipt_id)?.some(move =>
+      move.item === attachment.item_id && move.source === attachment.claim_id && lineage.has(move.destination)
+      && move.owner === alias.owner_email && move.sha256 === alias.sha256);
+  }
   const merchantValid = value => {
     if(typeof value!=='string'||value!==value.trim()||!value.length||value.length>4400)return false;
     const subjects=tokenSubjects(members);
@@ -70,7 +92,7 @@ export async function validateCaptureArchive(read, manifest) {
         check(rules.some(r=>r.version===data?.ruleVersion),'match_basis');
         check(data && Number.isSafeInteger(data.ruleVersion)&&['exact','tip','fx'].includes(data.basis)&&data.enteredTotalMinor>0,'match_basis');
         check(charge && charge.employee_email===receipt.owner_email,'match_basis');
-        const matchingAliases=aliases.filter(a=>a.capture_receipt_id===receipt.id&&a.card_match_basis===event.match_data&&(a.claim_id===event.claim_id||items.some(i=>i.id===event.item_id&&i.receipt_id===a.id)));
+        const matchingAliases=aliases.filter(a=>a.capture_receipt_id===receipt.id&&a.card_match_basis===event.match_data&&(attachmentClaim(a,event)||items.some(i=>i.id===event.item_id&&i.receipt_id===a.id)));
         check(!items.some(i=>i.id===event.item_id)||matchingAliases.length>0,'match_basis');
         const choice=ordered.filter(e=>e.receipt_id===receipt.id&&e.sequence<event.sequence&&['match-details','match-withdrawn'].includes(e.kind)).at(-1);
         check(choice?.kind==='match-details','match_basis');
@@ -146,9 +168,7 @@ export async function validateCaptureArchive(read, manifest) {
   // A receipt alias and every submitted revision carry the same frozen basis as the private automation line.
   // Neither an alias nor a snapshot may invent a match or extend its shared fields.
   for(const alias of aliases.filter(a=>a.card_match_basis!==null)) {
-    const lineage=new Set();let id=alias.claim_id;
-    while(id&&!lineage.has(id)) {lineage.add(id);id=claims.find(c=>c.id===id)?.held_from;}
-    check(lifecycle.some(e=>e.receipt_id===alias.capture_receipt_id&&lineage.has(e.claim_id)&&e.channel==='schedule'&&e.match_data===alias.card_match_basis),'match_basis');
+    check(lifecycle.some(e=>e.receipt_id===alias.capture_receipt_id&&e.channel==='schedule'&&e.match_data===alias.card_match_basis&&attachmentClaim(alias,e)),'match_basis');
   }
   for(const revision of await read('c_revisions')) for(const item of JSON.parse(revision.snapshot).items) {
     const alias=aliases.find(a=>a.id===(item.receipt?.id??item.receipt_id));
