@@ -69,6 +69,9 @@ export async function offlineCaptureJourney(browser, root, origin) {
       await camera.setInputFiles(photo)
       await expect(status).toContainText(`${index + 1} receipt${index ? 's' : ''} queued on this device`)
     }
+    await camera.setInputFiles({ name: 'oversized-photo.png', mimeType: 'image/png', buffer: Buffer.alloc(10_000_001) })
+    await expect(inbox.getByRole('alert').filter({ hasText: 'oversized-photo.png' })).toContainText('Each receipt can be at most 10 MB')
+    await expect(status).toContainText('3 receipts queued on this device')
     assert.equal(attempts.size, 0)
 
     // Leave and remount the view without a connection to prove storage outlives it.

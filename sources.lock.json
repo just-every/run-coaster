@@ -5096,7 +5096,7 @@
       "executable": false
     },
     "src/ui/receipt-uploads.tsx": {
-      "sha256": "ce8ebcdd9fe4e03a080458e0049067771eba6d54c12090f815660ef91a6a220e",
+      "sha256": "5b0e62d82eb95ecd4d7224762bca67881f071c37269a6f4091cdf03dd449b5cc",
       "executable": false
     },
     "src/ui/reports.tsx": {
@@ -5204,7 +5204,7 @@
       "executable": false
     },
     "tests/browser-capture.mjs": {
-      "sha256": "e00513f225fd3b15484fdbf77abee3d3adb18c3fe591a014520112c42c2a1be1",
+      "sha256": "38a10195ad556ee1bc796024f3e29783b7d16439c89046ebc92ea68753f807e6",
       "executable": false
     },
     "tests/browser-individual-liability.mjs": {

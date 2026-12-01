@@ -27,17 +27,17 @@ export function ReceiptUploads({ account, actingFor, onUploaded }: { account: st
       try {
         const items = await queuedUploads(account);
         signal.throwIfAborted();
-        setPending(items.length);
-        if (!items.length || !navigator.onLine) return;
-        setBusy(true); setError('');
-        let saved = 0, settled = 0, blocked = false;
-        const refused: string[] = [];
+        let remaining = items.filter(item => item.file).length;
+        setPending(remaining);
+        if (!items.length) return;
+        setBusy(navigator.onLine); setError('');
+        let saved = 0, refused = 0, blocked = false;
         for (const [index, item] of items.entries()) {
-          if (!navigator.onLine) break;
-          setProgress(`Uploading ${index + 1} of ${items.length}: ${item.name}`);
           let failure = '';
           if (!item.file) failure = 'Each receipt can be at most 10 MB';
           else {
+            if (!navigator.onLine || blocked) continue;
+            setProgress(`Uploading ${index + 1} of ${items.length}: ${item.name}`);
             const body = new FormData(); body.set('file', item.file, item.name); body.set('source', item.source);
             let response: Response;
             try {
@@ -52,27 +52,25 @@ export function ReceiptUploads({ account, actingFor, onUploaded }: { account: st
               await removeUpload(item);
               signal.throwIfAborted();
               onUploaded(value.receipt);
-              saved++; settled++;
-              setPending(items.length - settled);
+              saved++;
+              setPending(--remaining);
               continue;
             }
             if (response.status === 401 || response.status === 403) {
               setError('Sign in with the account that queued these files, then retry the uploads.');
               blocked = true;
-              break;
+              continue;
             }
             if (![400, 413, 415, 422].includes(response.status)) continue;
             failure = value?.error || 'Upload refused; choose the file again';
           }
           await removeUpload(item);
           signal.throwIfAborted();
-          refused.push(`${item.name}: ${failure}`);
-          settled++;
-          setPending(items.length - settled);
+          refused++;
+          if (item.file) setPending(--remaining);
           setFailures(previous => [...previous, `${item.name}: ${failure}`]);
         }
-        const remaining = items.length - settled;
-        setProgress(remaining ? '' : `${saved} of ${items.length} receipts saved${refused.length ? `; ${refused.length} refused` : ''}.`);
+        setProgress(remaining ? '' : `${saved} of ${items.length} receipts saved${refused ? `; ${refused} refused` : ''}.`);
         if (remaining && navigator.onLine && !blocked) {
           timer = window.setTimeout(sync, retryDelay);
           retryDelay = Math.min(retryDelay * 2, 30_000);
