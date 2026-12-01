@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "0460183550b4f64964d16b8004f048ecde88ba434b96c9454b8ce5108168dce3",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "fe561200cbd5fb22a2cc70347c62328a745375e9b5f72f5e2fc742ecdb34dd69",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "693e7a688c9e2a2c67a61183f41e859b8c0ffd56dd1dc771a310e51144e91a6d",
       "executable": false
     },
     "DEMO.md": {
@@ -364,7 +364,7 @@
       "executable": false
     },
     "docs/claims.md": {
-      "sha256": "4acda49572b955d04990e4c9d981b7294d168530eff444acc69bb0507ea7035d",
+      "sha256": "f83afd4a4ae63142807fa40c2681a566f925aa9e075a7504a1882a88a32d5217",
       "executable": false
     },
     "docs/deploy.md": {
@@ -5196,7 +5196,7 @@
       "executable": false
     },
     "tests/coaster-individual-liability.test.mjs": {
-      "sha256": "7794ffab76fec9b3e2f6f9ede2dc79698cad8dda4307d274f41b2f4b2878b010",
+      "sha256": "7ef19f016891012cb6a191d5f89841243beb166c40ea7bf9ae9b13baaadc9686",
       "executable": false
     },
     "tests/coaster-mail-off.test.mjs": {

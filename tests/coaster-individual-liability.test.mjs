@@ -204,13 +204,24 @@ test('A named colleague classifies only the cardholder’s draft charges in the 
     await h.get(`claims/${f.claim.id}`, f.other, 403);
     await h.post(`claims/${f.claim.id}/submit`, { version: f.claim.version }, f.other, 403);
 
+    // A second holder's charge on the authorized program remains theirs.
+    await h.post('statements/cards', { issuer: f.config.issuer, last4: '2222', employee: 'synthetic-coaster-1201@example.test' });
+    f.issuer.files.clear();
+    f.issuer.files.set('synthetic-coaster-1264.csv', 'Date,Merchant,Amount,Card,Transaction,Sequence\n2031-06-10,Other holder,5.00,2222,other-holder-1,seq-holder');
+    await f.tick('2031-06-10T12:17:00Z');
+    const otherClaim = (await h.get('state', f.manager)).claims.find(c => c.status === 'draft' && c.employee_email === 'synthetic-coaster-1201@example.test');
+    const otherDraft = await h.get(`claims/${otherClaim.id}`, f.manager);
+    assert.equal(otherDraft.items.length, 1);
+    await h.post(`claims/${otherClaim.id}/items/classify`, { version: otherClaim.version, item: otherDraft.items[0].id, personal: true }, f.other, 403);
+    assert.deepEqual(await h.get(`claims/${otherClaim.id}`, f.manager), otherDraft);
+
     // The same draft can contain two individual programs. The second program
     // even uses the same issuer, card and colleague; only the feed ID differs.
     await h.post(`feeds/program/${f.feed.id}/disconnect`, { version: f.feed.version, consent: true }, f.finance);
     const second = await h.post('feeds/program', f.config, f.finance);
     f.issuer.files.clear();
     f.issuer.files.set('synthetic-coaster-1265.csv', 'Date,Merchant,Amount,Card,Transaction,Sequence\n2031-06-10,Second program,7.00,1111,second-1,seq-2');
-    await f.tick('2031-06-10T12:17:00Z');
+    await f.tick('2031-06-10T13:17:00Z');
     const d = await draft(), foreign = d.items.find(i => i.merchant === 'Second program');
     assert.ok(foreign);
     const rows = (await workspace(f.other)).charges;
@@ -247,6 +258,14 @@ test('A named colleague classifies only the cardholder’s draft charges in the 
     ]);
     await assert.rejects(h.db.prepare('UPDATE c_events SET actor_email=? WHERE seq=?').bind(f.address,lines[1].seq).run());
     await assert.rejects(h.db.prepare('DELETE FROM c_events WHERE seq=?').bind(lines[1].seq).run());
+    await h.post(grants, give, f.employee);
+    const submitted = await h.post(`claims/${f.claim.id}/submit`, {version:before.claim.version}, f.employee);
+    await h.post(path, {...body, version:submitted.version}, f.other, 409);
+    const returned = await h.post(`claims/${f.claim.id}/decision`, {
+      version:submitted.version, revision:submitted.revision, decision:'returned', reason:'Please review this expense',
+    }, f.manager);
+    await h.post(path, {...body, version:returned.version}, f.other, 409);
+    assert.deepEqual((await workspace(f.other)).charges, []);
     await h.post(`feeds/program/${second.id}/disconnect`, { version: second.version, consent: true }, f.finance);
   } finally { resume.resolve(); await h.close(); await f?.issuer.close(); }
 });
