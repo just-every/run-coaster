@@ -5332,7 +5332,7 @@
       "executable": false
     },
     "tests/browser-per-diem.mjs": {
-      "sha256": "5e1ece8b8018c6a445640b332fa5df0bb5618e5e0315ea15bdb0c3671444aae5",
+      "sha256": "b0782bc9cf7ff7073e89dc9e7452d8400a9b441fdec226e2bf9f158f539661f7",
       "executable": false
     },
     "tests/browser-policy-review.mjs": {
