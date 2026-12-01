@@ -63,6 +63,7 @@ const selected = process.env.COASTER_BROWSER_JOURNEY
 assert.ok(!selected || selected === 'core' || Object.hasOwn(phases,selected),'unknown browser journey')
 if(selected && selected !== 'core') { await phases[selected](); process.exit(0) }
 
+await import('./browser-ach-estimate.mjs')
 const evidence = resolve(process.env.COASTER_EVIDENCE ?? '.cache/coaster-browser-proof')
 await mkdir(evidence, { recursive: true })
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()

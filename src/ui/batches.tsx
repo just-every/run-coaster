@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { achSettlementDate } from '../coaster/business-days';
 import { batchNumber, batchStage, batchWords, call, claimNumber, day, exceptionWords, money, moment, plural, shortDay, today, type D } from './api';
 import { Badge, Empty, Field, Form, Initials, PageHead, Section, Tiles, Warning } from './parts';
 import { Icon } from './icons';
@@ -73,6 +74,21 @@ export function Batches({ state, reload, id, query }: ViewProps) {
   </Work>;
 }
 
+function AchEstimate() {
+  const [sendDate, setSendDate] = useState(today), [leadDays, setLeadDays] = useState(1);
+  const settlement = achSettlementDate(sendDate, leadDays);
+  return <section className="panel-block" aria-label="Standard ACH estimate">
+    <h3>Standard ACH estimate</h3>
+    <p className="muted">Processing starts on the planned send date or the next open bank day. Weekends and Federal Reserve holidays are skipped.</p>
+    <div className="record-form">
+      <Field label="Planned send date" type="date" value={sendDate} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSendDate(e.target.value)} />
+      <Field label="Bank-day lead time" defaultValue="1" options={[1, 2, 3].map(n => ({ value: String(n), label: plural(n, 'bank day') }))}
+        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setLeadDays(Number(e.target.value))} />
+      <output className="field-wide">{settlement ? <>Estimated settlement · <time dateTime={settlement}>{day(settlement)}</time></> : 'Enter a valid planned send date to see the estimate.'}</output>
+    </div>
+  </section>;
+}
+
 function BatchPanel({ id, reload, names, templates, owner }: { id: string; reload: () => Promise<D>; names: Record<string, string>; templates: D[]; owner: boolean }) {
   const [detail, setDetail] = useState<D>(), [error, setError] = useState('');
   const [payroll, setPayroll] = useState<D>(), [payrollError, setPayrollError] = useState('');
@@ -113,6 +129,7 @@ function BatchPanel({ id, reload, names, templates, owner }: { id: string; reloa
     {batch.status === 'draft' && <section className="panel-block" aria-label="Review"><Form label="Approve batch" className="record-form-inline" onSubmit={async v => { if (!v.confirm) throw new Error('Confirm the reconciled total first'); await call(`batches/${id}/approve`, { version: batch.version, expectedTotal: batch.total_minor }); await done(); }}>
       <Field label={`I checked the reimbursements, accounting lines and exceptions add up to ${money(batch.total_minor, c)}`} name="confirm" type="checkbox" />
     </Form></section>}
+    {batch.status === 'approved' && c === 'USD' && <AchEstimate />}
     {batch.status !== 'draft' && <BatchDownloads id={id} templates={templates} />}
     {batch.status === 'approved' && !batch.released_at && <section className="panel-block" aria-label="Release"><h3>Release for payment</h3>
       {batch.first_released_by && <p className="muted">Released once by {names[batch.first_released_by] ?? batch.first_released_by} on {moment(batch.first_released_at)}; a second, different person releases it.</p>}
