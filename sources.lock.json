@@ -7712,7 +7712,7 @@
       "executable": false
     },
     "tests/journeys/browser-receipt-custody.mjs": {
-      "sha256": "f72ddc11376fb19abdd4026204f147b26d6f60f1f2cd0cd06704187cdb2af80d",
+      "sha256": "621873ea3d35ccaf7c0e50c9c0e9d1f16dfbc36bf698e7e73fedc8f9c4e5bbf3",
       "executable": false
     },
     "tests/journeys/browser-signal-investigation.mjs": {

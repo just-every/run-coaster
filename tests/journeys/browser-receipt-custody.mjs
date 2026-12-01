@@ -69,7 +69,8 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
     await mkdir(join(second, 'exports'), { recursive: true })
     await command(second, ['export', '--output', 'exports/empty.rer'])
     const empty = rows(await records(join(second, 'exports/empty.rer')))
-    await writeFile(join(second, 'exports/inconsistent.rer'), await tampered(archive, 'c_capture_receipts', row => { row.size += 1 }), { mode: 0o600 })
+    await writeFile(join(second, 'exports/inconsistent.rer'), await tampered(archive, 'c_capture_receipts',
+      row => { row.size += 1 }, row => row.name === 'custody-1440-0.png'), { mode: 0o600 })
     assert.match(await command(second, ['import', '--input', 'exports/inconsistent.rer', '--yes'], { expected: 4 }), /coaster_capture_bytes/)
     await writeFile(join(second, 'exports/invalid-upload-key.rer'), await tampered(archive, 'c_capture_receipts',
       row => { row.upload_key = 'z'.repeat(64) }, row => Boolean(row.upload_key)), { mode: 0o600 })
