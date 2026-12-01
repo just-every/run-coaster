@@ -84,7 +84,7 @@ revoked key stops working at once.
 
 ## Month-end accrual journal (AGENT-008)
 
-From Batches, prepare a month-end checklist and open its proposal to download the accrual CSV. `POST preparations/close` takes inclusive `{from,to}` dates in one calendar month. The journal uses the last day of that month and the business currency. It groups eligible company-card expenses and submitted employee expenses by the employee's department. Private cash drafts, personal card expenses and expenses already recorded in the native card ledger or successfully posted to Desktop are excluded.
+From Batches, prepare a month-end checklist and open its proposal to download the accrual CSV. `POST preparations/close` takes inclusive `{from,to}` dates in one calendar month. The journal uses the last day of that month and the business currency. It groups company-card expenses in draft or returned claims and business expenses in submitted claims by the employee's department. Private cash drafts, personal card expenses and expenses already recorded in the native card ledger or successfully posted to Desktop are excluded.
 
 `GET proposals/:id/accrual.csv` downloads the proposed or accepted journal from the owner's own native session. Each department has a debit to Expenses and corresponding credits to Accrued card expenses and Accrued reimbursements as applicable. Finance maps those labels to its ledger accounts for manual posting. A stale journal returns 409 and asks the owner to prepare a fresh checklist. Downloading is read-only and checklist acceptance records review.
 

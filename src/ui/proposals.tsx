@@ -1,12 +1,32 @@
 import { useState, type ReactNode } from 'react';
-import { call, claimNumber, day, money, moment, plural, type D } from './api';
+import { apiHref, call, claimNumber, day, money, moment, plural, type D } from './api';
 import { Field, Form } from './parts';
 import { go } from './app';
 
 function JournalDownload({ proposal }: { proposal: D }) {
-  const journal = proposal.payload.accrualJournal;
-  if (!journal?.lines.length) return null;
-  return <a href={`/api/coaster/proposals/${encodeURIComponent(proposal.id)}/accrual.csv`}>Download accrual journal for {day(journal.date)} (CSV)</a>;
+  const [error, setError] = useState('');
+  const date = proposal.payload.accrualJournal.date as string;
+  async function download() {
+    setError('');
+    try {
+      const response = await fetch(apiHref(`proposals/${encodeURIComponent(proposal.id)}/accrual.csv`));
+      if (!response.ok) {
+        const refusal = await response.json<{ error?: string }>().catch(() => null);
+        throw new Error(refusal?.error || 'The accrual journal could not be downloaded');
+      }
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(await response.blob());
+      link.download = `coaster-accrual-${date}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  return <>
+    <button className="link-button" type="button" onClick={download}>Download accrual journal for {day(date)} (CSV)</button>
+    {error && <span className="form-error" role="alert"> {error}</span>}
+  </>;
 }
 
 /** The pick's agent strip: the mark, what each agent prepared for this person in one sentence, and the person's two
@@ -79,7 +99,7 @@ export function PrepareNativeWork({ state, reload, close = false }: { state: D; 
       <Form label="Prepare checklist" onSubmit={v => prepared(['preparations','close'].join('/'), v)}>
         <Field label="Close period start" name="from" type="date" /><Field label="Close period end" name="to" type="date" />
       </Form>
-      {reviewed && <p>Reviewed checklist · <JournalDownload proposal={reviewed} /></p>}
+      {reviewed && <p>Reviewed checklist for {day(reviewed.payload.from)} to {day(reviewed.payload.to)} · <JournalDownload key={reviewed.id} proposal={reviewed} /></p>}
     </> : <>
       <Form label="Prepare trip proposal" onSubmit={async (v, form) => { await prepared(['preparations','trip'].join('/'), { title: v.title, from: v.from, to: v.to, claims: new FormData(form).getAll('sources') }); }}>
         <Field label="Proposed trip title" name="title" /><Field label="Trip start" name="from" type="date" /><Field label="Trip end" name="to" type="date" />

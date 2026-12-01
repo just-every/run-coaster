@@ -113,7 +113,7 @@ test('Month-end close downloads exact balanced departmental accruals without mak
       }
       return submit ? h.post(`claims/${claim.id}/submit`, { version: claim.version }, cookie) : claim
     }
-    await cashClaim(t.sam, 'Sales pending claim', [['2026-05-30', '9.99'], ['2026-05-31', '51.00']])
+    const salesClaim = await cashClaim(t.sam, 'Sales pending claim', [['2026-05-30', '9.99'], ['2026-05-31', '51.00']])
     await cashClaim(t.alex, 'Operations pending claim', [['2026-05-01', '20.07']])
     await cashClaim(t.morgan, 'Unassigned pending claim', [['2026-05-14', '3.01']])
     await cashClaim(t.sam, 'Private cash draft', [['2026-05-01', '91.00']], false)
@@ -153,6 +153,9 @@ test('Month-end close downloads exact balanced departmental accruals without mak
     assert.equal(download.text, expected)
     assert.equal((await h.send(path, undefined, t.morgan)).status, 403)
     assert.equal((await h.send(path, undefined, t.sam, { 'x-coaster-acting-for': owner })).status, 403)
+    const delegated = await h.send('/api/coaster/state', undefined, t.sam, { 'x-coaster-acting-for': owner })
+    assert.equal(delegated.status, 200)
+    assert.equal(delegated.value.proposals.some(proposal => proposal.id === p.id), false)
     assert.equal((await h.send(path, undefined, '', { authorization: `Bearer ${key.token}` })).status, 401)
     assert.deepEqual([await proposalRows(h), await history(h)], downloadsBefore)
     await h.post(`proposals/${p.id}/accept`, {})
@@ -172,6 +175,23 @@ test('Month-end close downloads exact balanced departmental accruals without mak
     assert.deepEqual(refreshed.payload.accrualJournal.lines.filter(l => l.department === 'Sales'), [
       { department: 'Sales', account: 'Expenses', debitMinor: 999, creditMinor: 0 },
       { department: 'Sales', account: 'Accrued reimbursements', debitMinor: 0, creditMinor: 999 },
+    ])
+
+    // A successful Desktop bill identifies the posted item even after its claim
+    // returns to review. The other expense in the same claim still accrues.
+    const salesItems = (await h.get(`claims/${salesClaim.id}`, t.sam)).items
+    const billedItem = salesItems.find(item => item.spent_on === '2026-05-30')
+    await h.db.prepare("INSERT INTO c_qbd_requests(id,source,kind,payload,status,txn_id,created_at) VALUES(?,?,'BillAdd',?,'succeeded',?,?)")
+      .bind('fixture-bill', `bill:fixture-batch:${sam}`, JSON.stringify({
+        batch: 'fixture-batch', employee: sam,
+        expenses: [{ claim: salesClaim.id, item: billedItem.id, revision: salesClaim.revision }],
+      }), 'fixture-bill-transaction', '2026-06-01T00:00:00Z').run()
+    assert.equal((await h.send(`/api/coaster/proposals/${refreshed.id}/accrual.csv`, undefined, h.owner)).status, 409)
+    const fullMonth = await h.post('preparations/close', { ...period, to: '2026-05-31' })
+    assert.equal(fullMonth.payload.accrualMinor, 8642)
+    assert.deepEqual(fullMonth.payload.accrualJournal.lines.filter(l => l.department === 'Sales'), [
+      { department: 'Sales', account: 'Expenses', debitMinor: 5100, creditMinor: 0 },
+      { department: 'Sales', account: 'Accrued reimbursements', debitMinor: 0, creditMinor: 5100 },
     ])
   } finally { await h.close() }
 })
