@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "bd12710057e899693c3cb56e42ada2a54c9aeb0eb63317b5ca5747637702298a",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "40ba948950ab06bb448799491c3f50dcdaf4807bc7ab91dadae97136315574af",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "576b80543cd9c2198ce661fd786854ab4467629c3d0e76d7a84839cc0a4c445e",
       "executable": false
     },
     "DEMO.md": {
@@ -420,7 +420,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "0ec40560f0d7b680ba5ea9bdde8606d98d9b45eb103b70f6a4b3cc593820b0ca",
+      "sha256": "d8d377a5fa12cdb16ef995dccd3a3df24a618574db6fdcaf0330d0c87acae8e8",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -799,6 +799,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0094_gauge_handoffs.sql": {
+      "sha256": "6b1df2ea42c8413ebaa1be8011b26f5f45cd7c48b0b91c55a8e69a8ac7dca3e0",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "cdb625fba564e87de4cc0242f29bcf427620e30e3e7958ad366d94c1ed8b1eae",
       "executable": false
@@ -816,7 +820,7 @@
       "executable": false
     },
     "packaging.json": {
-      "sha256": "d0bae38bbe3a606284a1f56cd48cf9011c7fbab76267cd6f89cdcd1e4141a21d",
+      "sha256": "3603662a2e5807e0103cfe3facdf73aec5f90cadc871d7aa5ed41cac05573e97",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -1288,11 +1292,11 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "7efa9efe3fc5cc6cb28ce9e4dfa04c1051ccde2494d18e075a120fb4e082d385",
+      "sha256": "4c1433f898fbe6e3a236b8b5ea0ec1e46c2b23bb99bc1397b484b7ddde92bdc6",
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "d18b18ad07590c611457e880147d3df78bef360ea583336d5a56946a447f3d10",
+      "sha256": "2d7c89aafb446cd187c686ac4f2ca713ae4a6e32a9056ad41c8a337b9b238f7a",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1512,7 +1516,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "96dc7d3645c102361d1a629ce7e8c7d19a489297a695a3a775beff1627490d67",
+      "sha256": "7fac4cf32c93335dc66300fb3a1932d2ee61975830933a384eaff8adb141c7f9",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -1801,6 +1805,10 @@
     },
     "src/coaster/fx.ts": {
       "sha256": "13cc7211915e8a67b8612f9314366642f5361ca578ef52d7ff5a45a8dd4434d5",
+      "executable": false
+    },
+    "src/coaster/gauge.ts": {
+      "sha256": "69b265d1501b3d2bad2f35eaf329147d24d4b09fab2da43db14a20eb817d0c48",
       "executable": false
     },
     "src/coaster/handoff.ts": {
@@ -4920,7 +4928,7 @@
       "executable": false
     },
     "src/ui/claim-panel.tsx": {
-      "sha256": "df904889076f91893bb3541649d5c608041b52610291942ca8fcfce8a62e337a",
+      "sha256": "d5449784e9b5b62d5c9ad84c539bfed95faa41fe7c93c6247d533dc52c3bcba7",
       "executable": false
     },
     "src/ui/claims-table.tsx": {
@@ -4984,7 +4992,7 @@
       "executable": false
     },
     "src/ui/history.ts": {
-      "sha256": "e3ef2d0834df3e69ce64f9b9e7898db2af40f753dfc66b4999c6edfd5a584638",
+      "sha256": "28eba88b00aecfbb6e4aa8ef5a27112c3189ab26895777a705607d311afff584",
       "executable": false
     },
     "src/ui/icons.tsx": {
@@ -5329,6 +5337,10 @@
     },
     "tests/coaster-fx.test.mjs": {
       "sha256": "f9d409949845ec9ae987598378663294b98d11f5ea5db69dbce5ae219a2d9d8a",
+      "executable": false
+    },
+    "tests/coaster-gauge.test.mjs": {
+      "sha256": "a1d7f1f0bd89dcee7c9f00e9d4e773dd3d1317b7b57db4a5bdcf01256b4f3b10",
       "executable": false
     },
     "tests/coaster-individual-liability.test.mjs": {
@@ -7460,7 +7472,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "fd7e1bab3e7f195609ecaded57c4776d448896354b3b6d786bacad8aa6fd2d85",
+      "sha256": "7a0b0f3e2194cf5d4737a9e13fd5208d1b048754718e4821486729fc5b2f0e4b",
       "executable": false
     },
     "tests/identity-provider.mjs": {

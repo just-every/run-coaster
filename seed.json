@@ -138,6 +138,18 @@
       "adapters": []
     },
     {
+      "id": "gauge-expense-handoff",
+      "required": false,
+      "requiredWhen": "The installation operator configures a company-scoped Gauge receiver and a native finance person explicitly sends approved billable expenses",
+      "why": "Optional CLAIM-006 handoff to a self-hosted receiver implementing the documented protocol. Coaster makes no scheduled requests and refuses redirects.",
+      "data": [
+        "A private receiver bearer credential in the authorization header, an opaque Coaster expense id and the mapped Gauge project id",
+        "Approved date, merchant, description, currency, amount and sales tax in minor units, plus the billable flag",
+        "When present, the original receipt bytes, original filename, media type, size and SHA-256"
+      ],
+      "adapters": []
+    },
+    {
       "id": "public-api-webhooks",
       "required": false,
       "requiredWhen": "The owner explicitly consents to an exact public HTTPS IPv4 destination and selected event types",

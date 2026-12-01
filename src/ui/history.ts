@@ -42,6 +42,8 @@ export function describe(e: D, names: Record<string, string> = {}) {
     'payroll-prepare-requested': `${who} requested the next Gusto payroll for this batch`,
     'payroll-handoff-reserved': `${who} authorized this batch’s Gusto handoff · ${money(d.totalMinor ?? 0)}`,
     'payroll-handoff-sent': `${who} checked the reimbursement and taxable pay lines in Gusto`,
+    'gauge-handoff-sent': `${who} sent a billable expense from revision ${d.revision} to Gauge`,
+    'gauge-handoff-failed': `${who} tried to send a billable expense from revision ${d.revision} to Gauge. Delivery needs review.`,
     'bank-provider-connected': `${who} connected ${d.provider} for employee bank verification`, 'bank-provider-disconnected': `${who} disconnected ${d.provider}`,
     'bank-account-pending': `${who} started adding a bank account by micro-deposits`, 'bank-account-abandoned': `${who} ended the pending bank account · ${d.reason}`,
     'bank-account-added': `${who} added a bank account · ${d.method === 'instant' ? 'verified instantly' : 'verified by micro-deposits'}`,

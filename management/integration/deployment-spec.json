@@ -574,6 +574,12 @@
       "name": "0093_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0094_gauge_handoffs.sql",
+      "sha256": "6b1df2ea42c8413ebaa1be8011b26f5f45cd7c48b0b91c55a8e69a8ac7dca3e0",
+      "sql": "CREATE TABLE c_gauge_handoffs (\n  item_id TEXT PRIMARY KEY,\n  claim_id TEXT NOT NULL REFERENCES c_claims(id) ON DELETE CASCADE,\n  revision INTEGER NOT NULL,\n  destination_hash TEXT NOT NULL,\n  project_id TEXT NOT NULL,\n  payload_hash TEXT NOT NULL,\n  status TEXT NOT NULL CHECK (status IN ('pending','failed','sent')),\n  attempt INTEGER NOT NULL,\n  attempted_at INTEGER NOT NULL,\n  remote_id TEXT,\n  error TEXT\n);\nCREATE INDEX c_gauge_handoffs_claim ON c_gauge_handoffs(claim_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -603,6 +609,9 @@
     "MAIL_API_KEY",
     "QBO_CLIENT_ID",
     "QBO_CLIENT_SECRET",
+    "GAUGE_HANDOFF_URL",
+    "GAUGE_HANDOFF_TOKEN",
+    "GAUGE_HANDOFF_PROJECTS",
     "AI_API_KEY",
     "INSTALLATION_KEY_PREVIOUS",
     "RER_BUSINESS_TRUST"
@@ -620,7 +629,8 @@
     "accounting-metadata",
     "receipt-email-intake",
     "reference-rates",
-    "expensify-export"
+    "expensify-export",
+    "gauge-expense-handoff"
   ],
   "surfaces": {
     "app": {

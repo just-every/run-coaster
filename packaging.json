@@ -54,6 +54,9 @@
         "MAIL_API_KEY",
         "QBO_CLIENT_ID",
         "QBO_CLIENT_SECRET",
+        "GAUGE_HANDOFF_URL",
+        "GAUGE_HANDOFF_TOKEN",
+        "GAUGE_HANDOFF_PROJECTS",
         "AI_API_KEY",
         "INSTALLATION_KEY_PREVIOUS",
         "RER_BUSINESS_TRUST"
@@ -67,7 +70,8 @@
         "accounting-metadata",
         "receipt-email-intake",
         "reference-rates",
-        "expensify-export"
+        "expensify-export",
+        "gauge-expense-handoff"
       ],
       "surfaces": {
         "app": {

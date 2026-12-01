@@ -56,6 +56,10 @@ export interface Bindings {
  QBO_CLIENT_ID?: string
  QBO_CLIENT_SECRET?: string
  QBO_ENVIRONMENT?: 'sandbox' | 'production'
+ /** Optional company-scoped Gauge receiver, configured by the installation operator. */
+ GAUGE_HANDOFF_URL?: string
+ GAUGE_HANDOFF_TOKEN?: string
+ GAUGE_HANDOFF_PROJECTS?: string
 }
 
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env

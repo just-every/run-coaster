@@ -25,7 +25,7 @@ export async function harness(options = {}) {
 }
 
 const workerBundles = new Map()
-async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge, qboEdge, aiEdge, gustoEdge, plaidEdge, stripeEdge, clock, existingDatabase = false, persistencePath, databaseId, hosted = false, bindings = {} } = {}) {
+async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge, qboEdge, aiEdge, gustoEdge, plaidEdge, stripeEdge, gaugeReceiver, clock, existingDatabase = false, persistencePath, databaseId, hosted = false, bindings = {} } = {}) {
   const port = await freePort(), origin = `http${hosted ? 's' : ''}://127.0.0.1:${port}`, dir = persistencePath ?? await mkdtemp(join(tmpdir(), 'coaster-test-'))
   let bundle = workerBundles.get(clock)
   if (!bundle) { bundle = await build({ entryPoints: ['tests/coaster-worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', mainFields: ['module', 'main'], conditions: ['workerd', 'worker', 'browser'], ...(clock === undefined ? {} : { banner: { js: `const NativeDate=globalThis.Date; globalThis.Date=class extends NativeDate { constructor(...args) { if(args.length)super(...args); else super(${clock}); } static now() { return ${clock}; } };` } }), external: ['node:*', 'cloudflare:*'], target: 'es2023', plugins: [heifEsbuildPlugin()] }); workerBundles.set(clock, bundle) }
@@ -43,6 +43,7 @@ async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge,
     if (stripeEdge && new URL(request.url).hostname === 'api.stripe.com') return stripeEdge(new Request(request.url, { method: request.method, headers: request.headers, ...(['GET', 'HEAD'].includes(request.method) ? {} : { body }), redirect: 'manual' }))
     if (gustoEdge && new URL(request.url).hostname === 'api.gusto-demo.com') return gustoEdge(new Request(request.url, { method: request.method, headers: request.headers, ...(['GET', 'HEAD'].includes(request.method) ? {} : { body }), redirect: 'manual' }))
     if (qboEdge && new URL(request.url).hostname.endsWith('.intuit.com')) return qboEdge(new Request(request.url, { method: request.method, headers: request.headers, ...(['GET', 'HEAD'].includes(request.method) ? {} : { body }), redirect: 'manual' }))
+    if (gaugeReceiver && request.url === gaugeReceiver) return fetch(request.url, { method: request.method, headers: { authorization: request.headers.get('authorization'), 'content-type': request.headers.get('content-type'), 'idempotency-key': request.headers.get('idempotency-key') }, body, redirect: 'manual' })
     if (webhookEdge && /^https:\/\/\d+\.\d+\.\d+\.\d+\//.test(request.url)) return webhookEdge(new Request(request.url, { method: request.method, headers: request.headers, body, redirect: 'manual' }))
     assert.equal(request.url, 'https://api.resend.com/emails')
     assert.equal(request.method, 'POST')

@@ -96,7 +96,47 @@ The existing import preview/commit doors accept `{source: "certify"|"chromeriver
 
 ## Claim and batch PDFs (REPORT-005)
 
-`GET claims/:id/pdf` uses the claim’s usual read permission; `GET batches/:id/pdf` uses the batch’s usual read permission. Both return an attachment PDF with summaries, coded expense lines, approvals, payment references, comments and rendered receipt pages stamped with the expense id and original SHA-256. The originals are attached byte for byte. Optional `?customer=NAME` and/or `?project=NAME` includes only expenses whose native `billable` flag is true and whose supplied customer/project filters both match exactly. No match refuses with 404; an unreadable/encrypted receipt or a HEIC image above the 24-megapixel rendering safety limit refuses with 422, with the original still downloadable. Item save/agent preparation accepts `billable: boolean`, `customer: string` and `project: string` (customer/project are optional native text coding, each at most 200 characters); billable requires a nonblank customer. Coding stays in submitted revisions, and PDFs use that frozen coding. Accounting CSV/XLSX exports and their templates carry `billable`, `customer` and `project` on every split and sales-tax line. This prepares a file; it sends nothing externally. CLAIM-006 remains partial: QuickBooks/Xero billable sync, ledger customer/project choices and Gauge handoff require their provider connections.
+`GET claims/:id/pdf` uses the claim’s usual read permission; `GET batches/:id/pdf` uses the batch’s usual read permission. Both return an attachment PDF with summaries, coded expense lines, approvals, payment references, comments and rendered receipt pages stamped with the expense id and original SHA-256. The originals are attached byte for byte. Optional `?customer=NAME` and/or `?project=NAME` includes only expenses whose native `billable` flag is true and whose supplied customer/project filters both match exactly. No match refuses with 404; an unreadable/encrypted receipt or a HEIC image above the 24-megapixel rendering safety limit refuses with 422, with the original still downloadable. Item save/agent preparation accepts `billable: boolean`, `customer: string` and `project: string` (customer/project are optional native text coding, each at most 200 characters); billable requires a nonblank customer. Coding stays in submitted revisions, and PDFs use that frozen coding. Accounting CSV/XLSX exports and their templates carry `billable`, `customer` and `project` on every split and sales-tax line. This prepares a file; it sends nothing externally. The Gauge finance action below has its own receiver configuration. QuickBooks and Xero billable sync and ledger customer/project choices remain open under CLAIM-006.
+
+## Gauge billing handoff (CLAIM-006)
+
+An installation operator can configure an optional company-scoped receiver with
+the private Worker bindings `GAUGE_HANDOFF_URL`, `GAUGE_HANDOFF_TOKEN` and
+`GAUGE_HANDOFF_PROJECTS`. For a local Worker, use its private `.dev.vars`.
+The URL is the full HTTPS intake endpoint. Local Coaster also accepts HTTP
+on loopback. The URL cannot contain credentials, a query or a fragment.
+The projects value is a JSON array such as
+`[{"customer":"Acme","project":"Discovery","projectId":"gauge-project-12"}]`.
+Match the approved customer and project names exactly, including case. Use
+`"project":""` to map an expense with customer-only coding. The receiver
+credential must be restricted to the intended Gauge company and projects.
+
+Finance and owners can preview and send from the claim panel in their own
+native sessions. `GET claims/:id/gauge` returns the destination origin and
+per-expense mapping and delivery state for an approved, batched or reimbursed
+claim with billable expenses. `POST claims/:id/gauge` with `{version}` sends
+its outstanding lines from the approved revision. The action refuses unmapped
+lines before sending, skips confirmed lines on retry and records a delivery
+error on the line needing attention. Receipts are verified against the frozen
+SHA-256. A retry must use the same endpoint and expense evidence as the
+original attempt. After an interrupted attempt, wait up to 30 seconds for
+Coaster to allow a retry. The claim's approval and payment state are retained.
+
+The configured intake must support this receiver protocol. The public Gauge
+documentation does not describe a stock intake endpoint for this flow. Coaster
+POSTs one JSON object per expense with the bearer credential and an
+`Idempotency-Key` equal to its stable `sourceId`. The body contains
+`sourceId`, `projectId`, `date`, `merchant`, `description`, `currency`,
+`amountMinor`, `salesTaxMinor`, `billable: true` and `receipt`. The receipt
+is either null or `{name, mediaType, size, sha256, base64}`, with the exact
+original bytes encoded as base64. Amounts use the approved claim currency.
+The receiver must verify the company and project, receipt hash and byte count,
+and atomically store the billable expense and receipt once per source ID.
+Return 201 for the first write and 200 for an exact replay, each with
+`{sourceId, projectId, expenseId, receiptSha256}`. The hash is null when
+there is no receipt. Refuse reuse of a source ID with changed data. The
+local integration test uses a separate HTTP receiver that implements this
+contract, including a replay after losing the first confirmation.
 
 ## SAP Concur move-in (MOVE-002)
 

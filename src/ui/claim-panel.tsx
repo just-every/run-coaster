@@ -151,6 +151,8 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
           </div>)}
     </section>
     <AccountingCorrections detail={detail} done={done} />
+    {state.actor.roles.finance && !state.actor.delegate && ['approved', 'batched', 'reimbursed'].includes(claim.status) && submitted?.snapshot.items.some((i: D) => i.billable && !i.card_personal) &&
+      <GaugeHandoff key={claim.id} claim={claim} onDone={done} />}
     {mine && claim.status === 'submitted' && <section className="panel-block" aria-label="Retract">
       <h3>Retract</h3>
       <p className="muted">Take the claim back before anyone decides it, for example to add a forgotten receipt. Submitting again makes the next revision.</p>
@@ -198,6 +200,42 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
 }
 
 const choices: Record<string, string> = { approved: 'Approve', returned: 'Return for correction', rejected: 'Reject' };
+
+function GaugeHandoff({ claim, onDone }: { claim: D; onDone: () => Promise<void> }) {
+  const [handoff, setHandoff] = useState<D | null>(null), [error, setError] = useState('');
+  const path = `claims/${claim.id}/gauge`;
+  const load = useCallback(async () => {
+    try { setHandoff(await call(path)); setError(''); }
+    catch (e) { setError((e as Error).message); }
+  }, [path]);
+  useEffect(() => { void load(); }, [load, claim.version]);
+  if (!handoff && !error) return null;
+  const outstanding = (handoff?.expenses ?? []).filter((expense: D) => expense.status !== 'sent');
+  return <section className="panel-block" aria-label="Gauge billing">
+    <h3>Gauge billing</h3>
+    {error && <p role="alert">{error}</p>}
+    {!!handoff && <>
+      <ul className="ruled-list">{handoff.expenses.map((expense: D) => <li key={expense.id}>
+        <strong>{expense.merchant}</strong> · {expense.customer}{expense.project && ` · ${expense.project}`}
+        {expense.projectId ? ` · Gauge project ${expense.projectId}` : ' · Gauge project mapping needed'}
+        {expense.status === 'sent' && <span className="split-line">Sent to Gauge</span>}
+        {expense.status === 'failed' && <span className="split-line">{expense.error}</span>}
+        {expense.status === 'pending' && <span className="split-line">Waiting for Gauge confirmation</span>}
+      </li>)}</ul>
+      {outstanding.length > 0 && (!handoff.destination
+        ? <p className="muted">Ask the owner to configure the Gauge receiver and project mappings.</p>
+        : outstanding.every((expense: D) => expense.projectId) && <Form
+          label={outstanding.some((expense: D) => expense.status !== 'ready') ? 'Retry Gauge handoff' : 'Send billable expenses to Gauge'}
+          className="record-form-inline"
+          onSubmit={async () => {
+            try { await call(path, { version: handoff.version }); }
+            finally { await Promise.all([load(), onDone()]); }
+          }}>
+          <p className="muted">Send the listed billable expenses and their original receipts to {handoff.destination}.</p>
+        </Form>)}
+    </>}
+  </section>;
+}
 
 /** The approver's decision, asked as the pick asks it: one question, three choices, one button that does the chosen
     thing. Deciding later changes nothing. */
