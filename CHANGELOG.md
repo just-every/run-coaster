@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 (1 Dec 2026)
+
+Use the setup name on signed-in pages and in staff email.
+
 ## 0.1.2 (30 Nov 2026)
 
 Release carries the site bundle for the Run Edit Run catalogue.

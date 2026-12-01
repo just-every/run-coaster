@@ -1,3 +1,4 @@
+import branding from '../branding.json';
 import { cardEvidenceChases } from './card-evidence-chases';
 import { receiptQuestions } from './receipts/questions';
 import { authority, commit } from './session';
@@ -94,7 +95,7 @@ async function remind(env: Bindings, mail: ReturnType<typeof operatorMail>, item
   const claimed = await db.prepare('INSERT INTO c_reminders(key,step,person,sent_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING key').bind(item.key, step, item.person, at.toISOString()).first();
   if (!claimed) return;
   const link = `${env.AUTH_ORIGIN}/app#/claims/${item.claim}`;
-  const words = `${item.action} “${item.title}”: it has waited ${age} business ${age === 1 ? 'day' : 'days'}. Open it in Coaster: ${link}`;
+  const words = `${item.action} “${item.title}”: it has waited ${age} business ${age === 1 ? 'day' : 'days'}. Open it in ${branding.name}: ${link}`;
   const sent = mail ? await mail.send({ deliveryId: `reminder-${item.key}-${step}`, from: env.MAIL_FROM ?? '', to: [item.person], subject: `Reminder: ${item.action}`, text: words, html: `<p>${words.replace(link, '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)}<a href="${link}">${link}</a></p>`, headers: {} }) : null;
   await ruleEvent(db, 'reminder', 'reminder-sent', { claim: item.claim }, { item: item.key.startsWith('receipt-question:')?'private-employee-task':item.key, step, to: item.person, businessDays: age, ...(item.postedOn ? { postedOn: item.postedOn, channel: 'email' } : {}), mail: sent?.status ?? 'mail not set up' }).run();
 }

@@ -6,7 +6,8 @@ import { all, commit, rolesFrom, sha256Hex, type Sql } from './session';
 import { Fault, now, text, uid, type Actor, type Data } from './types';
 import { htmlText, type MailReceiptMessage } from './receipts/mail-content';
 
-const marker = /\[Coaster answer ([a-f0-9]{64})\]/gi;
+// Accept the original marker in replies to questions already sent.
+const marker = /\[(?:Expense|Coaster) answer ([a-f0-9]{64})\]/gi;
 const flags = ['is_employee', 'is_manager', 'is_finance', 'is_auditor', 'is_admin', 'is_card_admin', 'is_bookkeeper'];
 const owner = "EXISTS(SELECT 1 FROM oa_operators o WHERE lower(o.email)=m.email AND o.role='owner' AND o.status='active')";
 const activeAccount = "NOT EXISTS(SELECT 1 FROM oa_operators o WHERE lower(o.email)=m.email AND o.status<>'active')";
@@ -14,7 +15,7 @@ const activeAccount = "NOT EXISTS(SELECT 1 FROM oa_operators o WHERE lower(o.ema
 // names another member must never be silently attributed to either of them.
 const identities = 'SELECT m.* FROM c_members m WHERE (m.email=? OR EXISTS(SELECT 1 FROM c_receipt_mail_aliases a WHERE a.email=? AND a.owner_email=m.email AND a.confirmed_at IS NOT NULL))';
 
-export const isCommentReply = (message: MailReceiptMessage) => /\[Coaster answer\b/i.test(message.subject ?? '');
+export const isCommentReply = (message: MailReceiptMessage) => /\[(?:Expense|Coaster) answer\b/i.test(message.subject ?? '');
 
 /** A private, question-specific credential, sent only to its named person's mailbox. */
 export async function questionReplyMail(db: D1Database, env: Bindings, question: string, address: string) {
@@ -26,7 +27,7 @@ export async function questionReplyMail(db: D1Database, env: Bindings, question:
   if (!destination || !member) return null;
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
   return {
-    destination: destination.address, subject: `[Coaster answer ${token}]`,
+    destination: destination.address, subject: `[Expense answer ${token}]`,
     statement: db.prepare('INSERT INTO c_comment_email_tokens(question_id,token_hash,member_id,destination,created_at) VALUES(?,?,?,?,?)').bind(question, await sha256Hex(token), member.member_id, destination.address, now()),
   };
 }

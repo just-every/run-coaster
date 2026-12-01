@@ -1,3 +1,4 @@
+import branding from '../../branding.json';
 import type { Bindings } from '../../auth.server';
 import { operatorMail } from '../../mail.server.mjs';
 import { seal, unseal } from '../public-api/crypto';
@@ -187,10 +188,10 @@ async function notifyPreviousContact(env: Bindings, actor: Actor, member: Member
   const current: Sql = { sql: 'EXISTS(SELECT 1 FROM c_bank_accounts WHERE id=? AND member_email=?) AND EXISTS(SELECT 1 FROM c_members WHERE member_id=? AND email=? AND active=1)', params: [account, member.email, member.member_id, member.email] };
   if (!await env.DB.prepare(`SELECT (${current.sql}) AS ok`).bind(...current.params).first<{ ok: number }>().then(r => r?.ok)) return 'not sent: access changed';
   const mail = operatorMail(env), link = `${env.AUTH_ORIGIN}/app#/settings`;
-  const body = `Your bank account for Coaster reimbursements was changed. The new account ends ${draft.last4} (${draft.label}); the one it replaced ended ${previous.last4}. As a safety measure no payment will be made to you until ${holdUntil.slice(0, 16).replace('T', ' ')} UTC. If you did not make this change, tell the owner or finance now and sign in to review it: ${link}`;
+  const body = `Your bank account for ${branding.name} reimbursements was changed. The new account ends ${draft.last4} (${draft.label}); the one it replaced ended ${previous.last4}. As a safety measure no payment will be made to you until ${holdUntil.slice(0, 16).replace('T', ' ')} UTC. If you did not make this change, tell the owner or finance now and sign in to review it: ${link}`;
   let status = 'mail not set up';
   if (mail) {
-    try { status = (await mail.send({ deliveryId: account, from: env.MAIL_FROM ?? '', to: [member.email], subject: 'Your Coaster bank account was changed', text: body, html: `<p>${escape(body.replace(link, ''))}<a href="${link}">${link}</a></p>`, headers: {} })).status; }
+    try { status = (await mail.send({ deliveryId: account, from: env.MAIL_FROM ?? '', to: [member.email], subject: `Your ${branding.name} bank account was changed`, text: body, html: `<p>${escape(body.replace(link, ''))}<a href="${link}">${link}</a></p>`, headers: {} })).status; }
     catch { status = 'failed'; }
   }
   await commit(env.DB, current, [event(env.DB, actor, 'bank-notice-sent', {}, { account, to: member.email, status })]);

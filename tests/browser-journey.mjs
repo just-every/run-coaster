@@ -12,7 +12,7 @@ import { signIn } from './browser-runtime.mjs'
 export const PEOPLE = { employee: 'employee@dev.localhost', manager: 'manager@dev.localhost', finance: 'finance@dev.localhost' }
 
 /** A signed-in browser context for a dev persona or the owner; the owner finishes first-run setup once. */
-export async function session(browser, root, origin, as, width) {
+export async function session(browser, root, origin, as, width, brand = 'Coaster') {
   const context = await browser.newContext({ viewport: { width, height: 1000 }, acceptDownloads: true })
   await signIn(context, origin, as === 'owner' ? 'owner@harbourfinch.example' : PEOPLE[as], {invitation:as!=='owner'})
   const page = await context.newPage()
@@ -22,7 +22,7 @@ export async function session(browser, root, origin, as, width) {
     await page.getByRole('button', { name: 'Finish setup' }).click()
     await page.waitForURL(/\/app/)
   }
-  await page.getByRole('navigation', { name: 'Coaster' }).waitFor()
+  await page.getByRole('navigation', { name: brand }).waitFor()
   return { context, page }
 }
 

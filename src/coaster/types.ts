@@ -1,3 +1,5 @@
+export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
+
 export type Data = Record<string, any>;
 
 /** A refusal with the HTTP status the API answers. */

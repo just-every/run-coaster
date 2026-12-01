@@ -1,3 +1,4 @@
+import branding from '../branding.json';
 import { ruleEvent } from './events';
 import { chainFor, stepRecipients } from './escalation-chains';
 import type { Business } from './settings';
@@ -30,7 +31,7 @@ export async function escalate(env: Bindings, settings: Business, mail: MailSend
   const claimed = await db.prepare('INSERT INTO c_escalations(key,level,recipients,sent_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING key').bind(item.key, level, JSON.stringify(to), at.toISOString()).first();
   if (!claimed) return;
   const link = `${env.AUTH_ORIGIN}/app#/claims/${item.claim}`;
-  const words = `${item.person} has not done this for ${age} business days: ${item.action} “${item.title}”. Open it in Coaster: ${link}`;
+  const words = `${item.person} has not done this for ${age} business days: ${item.action} “${item.title}”. Open it in ${branding.name}: ${link}`;
   const sent = to.length && mail ? await mail.send({ deliveryId: `escalation-${item.key}-${level}`, from: env.MAIL_FROM ?? '', to, subject: `Escalated: ${item.action}`, text: words, html: `<p>${words.replace(link, '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)}<a href="${link}">${link}</a></p>`, headers: {} }) : null;
   await ruleEvent(db, 'escalation', 'escalated', { claim: item.claim }, { item: item.key.startsWith('receipt-question:')?'private-employee-task':item.key, level, to, ...(chain ? { chain: { department: chain.department_id || null, version: chain.version, step: step!.kind } } : {}), owedBy: item.person, businessDays: age, mail: !to.length ? 'nobody to escalate to' : sent?.status ?? 'mail not set up' }).run();
 }

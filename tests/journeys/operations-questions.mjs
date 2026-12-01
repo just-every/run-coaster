@@ -63,7 +63,7 @@ async function answerNamedExpenseQuestions(h, t) {
   const history = (await h.get(`claims/${c.id}`, t.sam)).events.filter(e => ['question-asked', 'comment-edited', 'comment-added', 'question-answered'].includes(e.action))
   assert.deepEqual(history.map(e => [e.action, e.actor_email]), [['question-asked', PRIYA], ['comment-edited', PRIYA], ['comment-added', 'jordan@harbourfinch.example'], ['comment-added', 'audrey@harbourfinch.example'], ['question-answered', SAM]])
   assert.equal(history[1].detail.previous, 'Which client was thsi for?', 'the earlier wording stays in history')
-  assert.ok(!JSON.stringify(history).includes(mail.subject.match(/\[Coaster answer ([a-f0-9]+)\]/)[1]), 'reply credential never enters claim history')
+  assert.ok(!JSON.stringify(history).includes(mail.subject.match(/\[Expense answer ([a-f0-9]+)\]/)[1]), 'reply credential never enters claim history')
 
   // App answers still work; confirmed aliases use the same named person's authority.
   const appQuestion = await h.post(`claims/${c.id}/comments`, { body: 'Who attended?', asks: SAM }, t.priya)
@@ -86,7 +86,8 @@ async function answerNamedExpenseQuestions(h, t) {
   const AUDREY = 'audrey@harbourfinch.example'
   const auditQuestion = await h.post(`claims/${c.id}/comments`, { body: 'Which audit period?', asks: AUDREY }, t.priya)
   const auditMail = h.messages.findLast(m => m.to.includes(AUDREY))
-  const auditOriginal = reply(auditMail, AUDREY, 'October audit sample')
+  const auditOriginal = reply(auditMail, AUDREY, 'October audit sample',
+    `Re: ${auditMail.subject.replace('[Expense answer ', '[Coaster answer ')}`)
   await deliverMail(h, auditOriginal, AUDREY)
   const auditAnswer = (await h.get(`claims/${c.id}`, t.priya)).comments.find(x => x.parent_id === auditQuestion.comment)
   assert.equal(auditAnswer.author_email, AUDREY)
