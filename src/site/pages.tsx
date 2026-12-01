@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { contractPageHtml } from '../base/contract-page';
 import { runPageHtml, siteNotFoundHtml, type SiteBuild, type SiteContext } from '../base/run-site';
 import { fontLinks } from '../base/font-head';
-import { identity } from '../identity';
+import { siteIdentity } from '../identity';
 import { DocsArticle } from './docs/DocsArticle';
 import { DocsIndex } from './docs/DocsIndex';
 import { docsLead, docsPages } from './docs/pages';
@@ -15,7 +15,7 @@ import { run } from './run';
 // whose shown code carries a prompt or comment names the exact command in data-copy.
 const COPY = "document.querySelectorAll('.docs-copy').forEach(b=>{b.hidden=false;b.addEventListener('click',async()=>{const c=b.closest('[data-copy]');try{await navigator.clipboard.writeText(c?c.dataset.copy:b.closest('.docs-code').querySelector('code').textContent);b.textContent='Copied';setTimeout(()=>{b.textContent='Copy'},1600)}catch{}})})";
 
-const SHARE_IMAGE = `${identity.runSite}/site/share.jpg`;
+const SHARE_IMAGE = `${siteIdentity.runSite}/site/share.jpg`;
 
 /**
  * The run site (run-coaster.com), written by `rer build --site`: the homepage, whose Run Coaster opens the Run page at
@@ -44,7 +44,7 @@ export function sitePages({ styles, contract }: SiteContext): SiteBuild {
         <link rel="icon" type="image/svg+xml" href="/favicon-32.svg" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         {fontLinks.map(link => <link key={link.href} {...link} />)}
-        <link rel="stylesheet" href={identity.theme} />
+        <link rel="stylesheet" href={siteIdentity.theme} />
         {styles.map(href => <link key={href} rel="stylesheet" href={href} />)}
       </head>
       <body>{body}{script ? <script dangerouslySetInnerHTML={{ __html: script }} /> : null}</body>
@@ -53,11 +53,11 @@ export function sitePages({ styles, contract }: SiteContext): SiteBuild {
   return {
     pages: [
       { path: '/', html: keepWhole(document('Coaster: snap the receipt, Coaster does the rest', 'Free, open source expense management: receipts read, cards matched, approvals chased, employees paid by ACH and the books synced. An alternative to Expensify, SAP Concur and Emburse.', <Landing />, COPY)) },
-      { path: '/run', html: runPageHtml(identity, run, contract) },
-      ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, run, contract) }] : []),
+      { path: '/run', html: runPageHtml(siteIdentity, run, contract) },
+      ...(contract ? [{ path: '/contract', html: contractPageHtml(siteIdentity, run, contract) }] : []),
       { path: '/docs', html: document('Docs · Coaster', docsLead, <DocsIndex />) },
       ...docsPages.map(page => ({ path: `/docs/${page.slug}`, html: document(`${page.title} · Coaster docs`, page.summary, <DocsArticle slug={page.slug} />, COPY) })),
-      { path: '/404', html: siteNotFoundHtml(identity, run, contract) },
+      { path: '/404', html: siteNotFoundHtml(siteIdentity, run, contract) },
     ],
     assets: ['rer-theme.css', 'fonts', 'brand', 'site', 'favicon.ico', 'favicon-32.svg', 'favicon-32.png', 'apple-touch-icon.png'],
   };

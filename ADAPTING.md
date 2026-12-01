@@ -10,13 +10,18 @@ Set `name` and `primaryColor` in [src/branding.json](src/branding.json) before
 the first launch. Setup can also supply `APP_NAME` and `PRIMARY_COLOR`. Local
 setup uses the file as its starting point. Use a six-digit CSS hex colour.
 The installed Lobby, sign-in and workspace use the name, and the workspace
-uses the colour for actions, navigation and focus. Optional `newClaimHelp`
-sets the help text shown above the name of a new claim. Setup preserves this
-copy. Restart `rer dev` after changing installation branding.
+uses the colour for actions, navigation and focus. Set `newClaimHelp` for the
+guidance above the new claim title, and `claimTitlePlaceholder` for the example
+inside the title field. Both are optional, and setup preserves them. Restart
+`rer dev` after changing installation branding. The public run site keeps the
+Coaster identity.
 
 The business name in **Settings → Business** is a separate setting used for
 claim and policy records. Set the business currency before filing claims and
 choose **Other IANA time zone** if the desired zone isn't in the list.
+The installation archive carries these settings and expense records. When
+moving to a different checkout, also carry over `src/branding.json` to retain
+the installation name, accent and claim help text.
 
 ## Add the business's expense coding
 

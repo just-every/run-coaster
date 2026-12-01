@@ -79,7 +79,8 @@ async function everything(context, origin) {
   // SQLite rowids are installation-local; compare the complete job records by their portable identity.
   imported.jobs.sort((a, b) => a.id.localeCompare(b.id))
   const cutover = await api(context, origin, 'import/cutover'); cutover.imports.sort((a,b)=>a.id.localeCompare(b.id));
-  return { claims, batches, imported, cutover, members: state.members, categories: state.categories, business: state.business }
+  const claimCategories = state.claims.map(({ id, category_names }) => ({ id, category_names }))
+  return { claims, claimCategories, batches, imported, cutover, members: state.members, categories: state.categories, business: state.business }
 }
 try {
   root = await fresh({clone:true})

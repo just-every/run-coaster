@@ -1,12 +1,11 @@
-// This edition's identity: what its installed Lobby and its run site say.
-// The name and colour are the ones setup saves in src/branding.json.
+// The public run site uses the seed identity. Setup saves the local installation's branding separately.
 import type { EditionIdentity } from './base/identity'
 import branding from './branding.json'
 import site from '../deploy-site.json'
 
-export const identity: EditionIdentity = {
-  product: branding.name,
-  deployment: branding.name,
+export const siteIdentity: EditionIdentity = {
+  product: 'Coaster',
+  deployment: 'Coaster',
   purpose: '{deployment} runs expense claims and reimbursement: receipts, approvals, reimbursement batches and the accounting export.',
   tagline: 'Expenses and reimbursement you run yourself.',
   signInPath: '/signin',
@@ -19,5 +18,12 @@ export const identity: EditionIdentity = {
   // --rer-* names, Coaster's own tokens and the rules that dress the Lobby and the Run, contract and not-found pages).
   fonts: '/fonts/fonts.css',
   mark: '/brand/mark.svg',
+  accentColor: '#1E9E3A',
+}
+
+export const identity: EditionIdentity = {
+  ...siteIdentity,
+  product: branding.name,
+  deployment: branding.name,
   accentColor: branding.primaryColor,
 }

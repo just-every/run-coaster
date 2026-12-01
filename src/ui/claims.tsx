@@ -28,7 +28,7 @@ function NewClaim({ reload, onClose }: { reload: () => Promise<D>; onClose: () =
     <div className="panel-head"><h2>New claim</h2><button type="button" className="panel-close button-reset" onClick={onClose} data-tooltip="Close new claim" aria-label="Close new claim"><Icon name="cross" /></button></div>
     <p className="panel-date">{branding.newClaimHelp ?? 'Name it for the trip or project, then add each expense with its receipt.'}</p>
     <Form label="Start claim" className="record-form-inline" onSubmit={async v => { const claim = await call('claims', { title: v.title }); await reload(); onClose(); go('claims', claim.id); }} secondary={<button type="button" className="button" onClick={onClose}>Cancel</button>}>
-      <Field label="Claim title" name="title" placeholder="Denver client trip" autoFocus />
+      <Field label="Claim title" name="title" placeholder={branding.claimTitlePlaceholder ?? 'Denver client trip'} autoFocus />
     </Form>
   </Side>;
 }

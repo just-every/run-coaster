@@ -1,5 +1,6 @@
 {
   "name": "Juniper Legal",
   "primaryColor": "#245A58",
-  "newClaimHelp": "Use an internal matter reference or a short firm expense title. Leave client names and case details out of the title, then add each expense with its receipt."
+  "newClaimHelp": "Use an internal matter reference or a short firm expense title. Leave client names and case details out of the title, then add each expense with its receipt.",
+  "claimTitlePlaceholder": "JL-1042 tribunal filing"
 }

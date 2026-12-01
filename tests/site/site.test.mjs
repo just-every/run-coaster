@@ -26,3 +26,11 @@ test('a visitor can reach /run and every public site link and file resolves', ()
     }
   }
 })
+
+test('the run, contract and not-found pages use the public Coaster wordmark and accent', () => {
+  for (const path of ['run', 'contract', '404']) {
+    const html = readFileSync(join(site, `${path}.html`), 'utf8')
+    assert.match(html, /class="brand"[^>]*><img[^>]*><span>Coaster<\/span>/, path)
+    assert.match(html, /--rer-brand-accent:#1E9E3A;/, path)
+  }
+})
