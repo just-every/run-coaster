@@ -10,7 +10,7 @@ import { ConcurImport } from './concur-import';
 
 const HISTORY = [['open', 'Open (not submitted)'], ['submitted', 'Submitted'], ['approved', 'Approved'], ['reimbursed', 'Reimbursed'], ['closed', 'Closed']];
 const JOB_WORDS: Record<string, string> = { completed: 'Imported', undone: 'Undone', queued: 'Waiting to import', applying: 'Importing', failed: 'Stopped part way', undoing: 'Undoing' };
-const SOURCE_NAMES: Record<string, string> = { expensify: 'Expensify', ramp: 'Ramp', brex: 'Brex', navan: 'Navan', certify: 'Certify', chromeriver: 'Chrome River', abacus: 'Abacus', nexonia: 'Nexonia', concur: 'SAP Concur' };
+const SOURCE_NAMES: Record<string, string> = { sage: 'Sage Expense Management', expensify: 'Expensify', ramp: 'Ramp', brex: 'Brex', navan: 'Navan', certify: 'Certify', chromeriver: 'Chrome River', abacus: 'Abacus', nexonia: 'Nexonia', concur: 'SAP Concur' };
 const GUESS: Record<string, string> = { open: 'open', processing: 'submitted', approved: 'approved', reimbursed: 'reimbursed', closed: 'closed', archived: 'closed', paid: 'reimbursed' };
 
 /** The Expensify move-in kit: preview writes nothing, import applies exactly what was previewed, undo reverses it. */
@@ -29,6 +29,21 @@ export function MoveIn({ state, reload }: ViewProps) {
       { mapping: { date, statuses }, ...(receipts.length ? { receipts } : {}) }),
   });
   async function run(work: () => Promise<void>) { setBusy(true); setError(''); setNotice(''); try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }
+  async function downloadSageCsv(job: D) {
+    const { originals } = await call('import/status', { source: job.source, id: job.id, mappingVersion: job.mappingVersion });
+    const artifact = originals.find((original: D) => original.kind === 'artifact');
+    if (artifact?.original.status !== 'retained') throw new Error('The original CSV is no longer available.');
+    const bytes = Uint8Array.from(atob(artifact.original.base64), character => character.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = artifact.name; link.click();
+    URL.revokeObjectURL(url);
+  }
+  async function undoImport(j: D) {
+    const { job } = await call('import/undo', { source: j.source, id: j.id, mappingVersion: j.mappingVersion });
+    setNotice(job.state === 'undone' ? 'Import undone.' : 'Undo is in progress. Continue undo in Imports.');
+    await refresh();
+  }
   async function look(mapping = statuses) {
     if (currentView) {
       setPreview(await call('import/preview', input()));
@@ -51,7 +66,7 @@ export function MoveIn({ state, reload }: ViewProps) {
     await refresh();
   }
   return <Work className="move-in">
-    <PageHead title="Move in from Expensify" line="Past Expensify reports come in as read-only history: never claims to approve or pay, but Coaster uses them to flag an expense someone claims again." />
+    <PageHead title="Move in" line="Bring in expense history from your previous tool. Coaster keeps it read-only and uses it to flag possible duplicate claims." />
     <div className="cards">
       <div className="cards-2">
         <Section title="Import a file" label="Import a file">
@@ -100,12 +115,9 @@ export function MoveIn({ state, reload }: ViewProps) {
           {jobs?.jobs.length ? <ul className="ruled-list">{jobs.jobs.map((j: D) => <li key={j.id} className="job">
             <span>{SOURCE_NAMES[j.source] ?? j.source} · {JOB_WORDS[j.state] ?? 'Import'} · {['completed', 'undoing', 'undone'].includes(j.state) ? `${j.total} records` : `${j.checkpoint} of ${j.total} records`}</span>
             <span className="actions">{j.source === 'nexonia' && <a className="button small" href={apiHref(`import/nexonia/${j.id}/original.csv`)} download>Download original CSV</a>}
+              {j.source === 'sage' && j.state === 'completed' && <button className="button small" disabled={busy} onClick={() => run(() => downloadSageCsv(j))}>Download original CSV</button>}
               {['queued', 'applying', 'failed'].includes(j.state) && <button className="button small" disabled={busy} onClick={() => run(async () => { await call('import/resume', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); await refresh(); })}>Resume</button>}
-              {['completed', 'undoing'].includes(j.state) && <button className="button small" disabled={busy} onClick={() => run(async () => {
-                const { job } = await call('import/undo', { source: j.source, id: j.id, mappingVersion: j.mappingVersion });
-                setNotice(job.state === 'undone' ? 'Import undone.' : 'Undo in progress. Continue undo to finish.');
-                await refresh();
-              })}>{j.state === 'undoing' ? 'Continue undo' : 'Undo import'}</button>}</span>
+              {['completed', 'undoing'].includes(j.state) && <button className="button small" disabled={busy} onClick={() => run(() => undoImport(j))}>{j.state === 'undoing' ? 'Continue undo' : 'Undo import'}</button>}</span>
           </li>)}</ul> : <Empty title="Nothing imported yet">Each import is listed here with its records, and can be undone.</Empty>}
         </Section>
       </div>
@@ -123,6 +135,7 @@ export function MoveIn({ state, reload }: ViewProps) {
       <EmburseConfiguration state={state} onImported={refresh} />
       <CardHistory kind="emburse" history={jobs?.history ?? []} currency={currency} onImported={refresh} />
       <ConcurImport state={state} history={jobs?.history??[]} onImported={refresh}/>
+      <CardHistory kind="sage" history={jobs?.history ?? []} currency={currency} onImported={refresh} />
     </div>
   </Work>;
 }

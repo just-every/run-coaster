@@ -1,0 +1,16 @@
+Expense ID,Date of Spend,Employee Email,Merchant,Amount,Currency,Purpose,Category,Report Number,State
+E/2026/11/T/31,11/02/2026,INES@harbourfinch.example,"Café ""Le Nord"", Terminal 2",42.08,USD,"Breakfast, airport meeting",Meals,C/2026/11/R/4,PAID
+E/2026/11/T/32,11/02/2026,ines@harbourfinch.example,Union Station Parking,19.00,USD,,Ground transport,C/2026/11/R/4,PAID
+E/2026/11/T/33,11/03/2026,ines@harbourfinch.example,,64.12,USD,Client site round trip,Mileage,C/2026/11/R/4,PAID
+E/2026/11/T/34,11/03/2026,leo@harbourfinch.example,長崎茶房,17.25,USD,Partner visit,Meals,C/2026/11/R/5,APPROVED
+E/2026/11/T/35,11/04/2026,leo@harbourfinch.example,Meridian Hotel,219.50,USD,"Room for conference
+Second night on a separate folio",Lodging,C/2026/11/R/5,APPROVED
+E/2026/11/T/36,11/04/2026,leo@harbourfinch.example,CityLink,3.75,USD,Conference shuttle,Ground transport,C/2026/11/R/5,APPROVED
+E/2026/11/T/37,11/05/2026,aisha@harbourfinch.example,Bridge & Rail,129.00,USD,Advance rail ticket,Travel,C/2026/11/R/6,PAYMENT_PROCESSING
+E/2026/11/T/38,11/07/2026,aisha@harbourfinch.example,Bridge & Rail,-29.00,USD,Partial fare refund,Travel,C/2026/11/R/6,PAYMENT_PROCESSING
+E/2026/11/T/39,11/08/2026,aisha@harbourfinch.example,Northstar Print,27.41,USD,Printed proofs,Office supplies,,DRAFT
+E/2026/11/T/40,11/09/2026,leo@harbourfinch.example,Pioneer Office,19.99,USD,Charging cable,Equipment,,DRAFT
+E/2026/11/T/41,11/10/2026,ines@harbourfinch.example,Maple Network,68.00,USD,November mobile bill,Telecom,C/2026/11/R/7,APPROVER_PENDING
+E/2026/11/T/42,11/11/2026,ines@harbourfinch.example,Central Storage,114.25,USD,Records storage,Operations,C/2026/11/R/7,APPROVER_PENDING
+E/2026/11/T/31,11/02/2026,INES@harbourfinch.example,"Café ""Le Nord"", Terminal 2",42.08,USD,"Breakfast, airport meeting",Meals,C/2026/11/R/4,PAID
+E/2026/11/T/43,02/30/2026,,Bad Date Taxi,15.00,USD,Invalid legacy row,Ground transport,,DRAFT

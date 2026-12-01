@@ -229,6 +229,42 @@ retires the erased person's import records, so undo and reimport cannot restore
 their identity. Configuration: at most 500 rows of each kind, 20 managers per
 chain, within the 8 MB request limit.
 
+# Expense history from Sage Expense Management
+
+In Sage Expense Management (formerly Fyle), an admin selects the expenses in
+**Business Expenses**, then chooses **Export → CSV → Custom export
+configuration**. Include column headers and use one row per expense with dates
+formatted as `MM/DD/YYYY`. Select the fields below and set their column
+headers to these names in the export configuration. Download the CSV from the
+export email and upload it directly. [Sage's export instructions](https://www.fylehq.com/help/en/articles/1918176-exporting-expenses-from-sage-expense-management)
+
+| Required header | Sage field |
+| --- | --- |
+| `Expense ID` | The individual expense ID |
+| `Date of Spend` | The transaction date (Spent On) |
+| `Employee Email` | The expense owner's email |
+| `Merchant` | The expense merchant. Values may be blank for mileage or per diem. |
+| `Amount`, `Currency` | The expense amount and its matching currency code. Use a decimal amount and a three-letter currency code. |
+
+You can also include `Purpose`, `Category`, `Report Number` and `State`.
+Preview names additional columns that are kept in the original CSV but are
+unavailable as Coaster history fields. Omit banking fields and full card numbers.
+
+In Coaster, open **Move in → Expense history from Sage Expense Management**.
+Choose the file, select the date format, and click **Preview Sage export**.
+Resolve any row errors, then click **Import**. Overlapping exports reuse
+unchanged rows with the same Sage expense ID. If a previously imported row
+has changed, preview asks you to remove that row from the new file or undo
+the earlier import before replacing it. **Imports** lets you download the
+original CSV byte for byte and undo the import. For a large file, use **Resume**
+to finish an import or **Continue undo** to finish reversing one. Member erasure withdraws
+affected originals and prevents the erased expense IDs from returning.
+
+Expenses are retained as read-only history. Receipt links stay in the original
+CSV and are never fetched. The import creates no claims, payments or receipt
+attachments. For foreign expenses, enable ECB conversion in Settings. Each
+UTF-8 CSV can hold up to 2 MB and 2,000 expenses. The test export is synthetic.
+
 # Statement file import (OFX, QFX and CSV credit-card statements)
 
 Statement file import brings a credit-card statement you downloaded into Coaster

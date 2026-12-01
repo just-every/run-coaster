@@ -9,6 +9,7 @@ import { holdOn } from './retention';
 import { erasureContext } from './imports/jobs';
 import { HISTORY_SOURCES } from './imports/cards';
 import { NEXONIA_SOURCE } from './imports/nexonia';
+import { SAGE_EXPENSE_PROFILE } from './imports/sage';
 import { email, Fault, now, requireThat, uid, type Actor, type Data } from './types';
 
 /** Personal-data erasure with financial-record retention (ERASURE-001). */
@@ -220,6 +221,7 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
       const data = record.payload as Data;
       if (record.namespace === 'concur' && (data.employee === address || data.approver === address)) return true;
       if (record.namespace === 'nexonia' && String(data[NEXONIA_SOURCE.employee] ?? '').trim().toLowerCase() === address) return true;
+      if (record.namespace === 'sage' && String(data[SAGE_EXPENSE_PROFILE.employee] ?? '').trim().toLowerCase() === address) return true;
       const matchesMember = (key: string) => memberSources.some(s => s.namespace === record.namespace && s.key === key);
       return (record.kind === 'approval-chain' || record.kind === 'card') &&
         (matchesMember(data.employee) || (record.kind === 'approval-chain' && (data.steps ?? []).some(matchesMember)));
