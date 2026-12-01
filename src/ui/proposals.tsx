@@ -1,7 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { call, claimNumber, money, moment, plural, type D } from './api';
+import { call, claimNumber, day, money, moment, plural, type D } from './api';
 import { Field, Form } from './parts';
 import { go } from './app';
+
+function JournalDownload({ proposal }: { proposal: D }) {
+  const journal = proposal.payload.accrualJournal;
+  if (!journal?.lines.length) return null;
+  return <a href={`/api/coaster/proposals/${encodeURIComponent(proposal.id)}/accrual.csv`}>Download accrual journal for {day(journal.date)} (CSV)</a>;
+}
 
 /** The pick's agent strip: the mark, what each agent prepared for this person in one sentence, and the person's two
     choices. Nothing happens until they accept; agents never submit, approve or pay. */
@@ -30,7 +36,12 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
           : <>proposed a batch of {plural(count, 'approved claim')} ({batched.map(c => claimNumber(c.number)).join(', ')}) for {money(total, currency)}.</>}
           {' '}<span className="muted">{p.payload.note ? `“${p.payload.note}” · ` : ''}{moment(p.created_at)}</span></p>
           {preparation && <details><summary>Review proposal and citations</summary>
-            {preparation === 'close' && <p>Proposed pending accrual: {money(p.payload.accrualMinor, p.payload.currency)}. Owner acceptance records review only.</p>}
+            {preparation === 'close' && <>
+              <p>Proposed pending accrual: {money(p.payload.accrualMinor, p.payload.currency)}. Owner acceptance records review only.</p>
+              {p.payload.accrualJournal && (p.payload.accrualJournal.lines.length
+                ? <p><JournalDownload proposal={p} /></p>
+                : <p>No eligible expenses for the selected period.</p>)}
+            </>}
             <ul>{(p.payload.checklist ?? p.payload.items).map((item: D, i: number) => <li key={i}>
               <a href={item.citation}>{item.label ?? `${item.date} · ${item.merchant} · ${money(item.amountMinor, p.payload.currency ?? currency)}`}</a>
               {typeof item.amountMinor === 'number' && preparation === 'close' && <> · {money(item.amountMinor, p.payload.currency)}</>}
@@ -61,11 +72,15 @@ export function PrepareNativeWork({ state, reload, close = false }: { state: D; 
   const own = state.claims.filter((c: D) => c.employee_email === state.actor.email && ['draft','returned'].includes(c.status));
   const [notice, setNotice] = useState('');
   if (state.actor.delegate || (close ? !state.actor.roles.owner : !state.actor.roles.employee)) return null;
+  const reviewed = close && state.proposals.find((p: D) => p.status === 'accepted' && p.payload.accrualJournal?.lines.length);
   const prepared = async (path: string, body: D) => { await call(path, body); await reload(); setNotice('Proposal prepared for your review.'); };
   return <details className="panel-block"><summary>{close ? 'Prepare month-end checklist' : 'Prepare a trip or expense review'}</summary>
-    {close ? <Form label="Prepare checklist" onSubmit={v => prepared(['preparations','close'].join('/'), v)}>
-      <Field label="Close period start" name="from" type="date" /><Field label="Close period end" name="to" type="date" />
-    </Form> : <>
+    {close ? <>
+      <Form label="Prepare checklist" onSubmit={v => prepared(['preparations','close'].join('/'), v)}>
+        <Field label="Close period start" name="from" type="date" /><Field label="Close period end" name="to" type="date" />
+      </Form>
+      {reviewed && <p>Reviewed checklist · <JournalDownload proposal={reviewed} /></p>}
+    </> : <>
       <Form label="Prepare trip proposal" onSubmit={async (v, form) => { await prepared(['preparations','trip'].join('/'), { title: v.title, from: v.from, to: v.to, claims: new FormData(form).getAll('sources') }); }}>
         <Field label="Proposed trip title" name="title" /><Field label="Trip start" name="from" type="date" /><Field label="Trip end" name="to" type="date" />
         <fieldset className="field-wide"><legend>Source drafts</legend>{own.filter((c: D) => c.status === 'draft' && c.revision === 0).map((c: D) => <label className="check" key={c.id}><input name="sources" type="checkbox" value={c.id} /> {claimNumber(c.number)} · {c.title}</label>)}</fieldset>

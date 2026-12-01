@@ -128,9 +128,21 @@ try {
           assert.match(displayed,/Resolved/)
           assert.match(displayed,/External ledger clearance unverified/)
         }
+        const [year, calendarMonth]=month.split('-').map(Number)
+        const statementEnd=new Date(Date.UTC(year,calendarMonth,0)).toISOString().slice(0,10)
+        const journalLink=closeStrip.getByRole('link',{name:/Download accrual journal/})
+        const reviewing=owner.page.waitForEvent('download')
+        await journalLink.click()
+        const journal=await reviewing
+        assert.equal(journal.suggestedFilename(),`coaster-accrual-${statementEnd}.csv`)
+        const journalCsv=await readFile(await journal.path(),'utf8')
+        assert.ok(journalCsv.includes(`"${statementEnd}","Unassigned","Accrued card expenses"`))
         const batchesBefore=(await api(owner.context,origin,'state')).batches.length
         await closeStrip.getByRole('button',{name:'Accept checklist',exact:true}).click()
         await closeStrip.waitFor({state:'detached'})
+        const reviewed=owner.page.waitForEvent('download')
+        await refreshed.getByRole('link',{name:/Download accrual journal/}).click()
+        assert.equal(await readFile(await (await reviewed).path(),'utf8'),journalCsv)
         assert.equal((await api(owner.context,origin,'state')).batches.length,batchesBefore)
         await page.goto(origin+'/app#/claims');await page.reload()
         await page.getByRole('button',{name:'New claim',exact:true}).click()
