@@ -1,5 +1,11 @@
 import { now, uid, type Actor, type Data } from './types';
 
+const claimDecisionActions = new Set(['claim-approved', 'claim-step-approved', 'claim-returned', 'claim-rejected']);
+
+export function isEmailDecision(action: string, detail: Data) {
+  return detail.channel === 'email' && claimDecisionActions.has(action);
+}
+
 /** One append-only history line, numbered in write order (seq survives export and restore); agents are named alongside
  * the person they act for, and a delegate's line is theirs with the person they acted for. */
 export function event(db: D1Database, actor: Actor, action: string, target: { claim?: string; batch?: string }, detail: Data = {}) {

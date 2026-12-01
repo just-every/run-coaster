@@ -23,6 +23,8 @@ test('Posted card evidence sends three distinct seven-day mail steps from postin
     assert.equal((await f.tick('2026-06-08')).length, 1, 'seven calendar days after posting');
     assert.deepEqual((await f.reminders()).map(e => [e.actor_email, e.detail.step, e.detail.businessDays, e.detail.postedOn, e.detail.mail]),
       [['reminder', 1, 1, '2026-06-01', 'accepted'], ['reminder', 2, 3, '2026-06-01', 'accepted'], ['reminder', 3, 5, '2026-06-01', 'accepted']]);
+    const history = (await h.get('history', f.morgan)).lines.filter(e => e.claim?.id === f.id && e.detail.item?.startsWith('card-evidence:'));
+    assert.deepEqual(history.map(e => [e.channel, e.detail.channel]), Array.from({ length: 3 }, () => ['schedule', 'email']));
     const deliveries = h.outbound.filter(r => r.url === 'https://api.resend.com/emails' && JSON.parse(r.body).subject === 'Reminder: Complete card expense evidence');
     assert.equal(deliveries.length, 3);
     assert.equal(new Set(deliveries.map(r => r.headers['idempotency-key'])).size, 3);

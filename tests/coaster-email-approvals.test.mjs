@@ -87,6 +87,9 @@ test('APPROVE-003 email reminder shows the frozen claim and records one exact de
   const saved = await detail(h, t, claim)
   assert.deepEqual(saved.decisions.map(d => [d.actor_email, d.revision, d.decision]), [[priya, claim.revision, 'approved']])
   assert.deepEqual(saved.events.filter(e => e.action === 'claim-approved').map(e => [e.actor_email, e.detail.revision, e.detail.channel]), [[priya, claim.revision, 'email']])
+  const audit = (await h.get(`history?q=${number(claim)}`, t.morgan)).lines
+  assert.deepEqual(audit.filter(e => e.action === 'claim-approved').map(e => [e.actor_email, e.detail.revision, e.channel]), [[priya, claim.revision, 'email']])
+  assert.deepEqual(audit.filter(e => e.action === 'reminder-sent').map(e => e.channel), ['schedule'])
 }))
 
 test('APPROVE-003 expired, superseded and reassigned email reminders write no decision', () => fixture(async (h, t) => {

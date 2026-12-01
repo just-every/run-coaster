@@ -1,6 +1,5 @@
+import { isEmailDecision } from '../coaster/events';
 import { day, money, plural, type D } from './api';
-
-const approvalActions = new Set(['claim-approved', 'claim-step-approved', 'claim-returned', 'claim-rejected']);
 
 /** One history line in plain words; exact values stay in the event detail. */
 export function describe(e: D, names: Record<string, string> = {}) {
@@ -59,6 +58,6 @@ export function describe(e: D, names: Record<string, string> = {}) {
   };
   // A delegate's line is theirs, on behalf of the person they acted for (approvals already say so).
   const forWhom = !a?.decidedBy && d.actingFor && d.actingFor !== d.onBehalfOf ? ` on behalf of ${names[d.actingFor] ?? d.actingFor}` : '';
-  const channel = d.channel === 'bulk' ? 'bulk approval' : d.channel === 'email' && approvalActions.has(e.action) ? 'email link' : '';
+  const channel = d.channel === 'bulk' ? 'bulk approval' : isEmailDecision(e.action, d) ? 'email link' : '';
   return (words[e.action] ?? `${e.action.replace(/-/g, ' ')} by ${who}`) + forWhom + agent + (channel ? ` · ${channel} · revision ${d.revision}` : '');
 }

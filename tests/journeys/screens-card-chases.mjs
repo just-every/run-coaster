@@ -29,10 +29,6 @@ export async function cardChaseScreens(browser,root,server,owner,importRows,evid
       await expect(page.getByRole('button',{name:'Attach card receipt',exact:true})).toBeVisible()
       if(width===1440) {
         assert.equal(reminders(before).length,3)
-        const history = page.getByRole('region', { name: 'History' })
-        const reminderLines = history.getByRole('listitem').filter({ hasText: 'reminder sent by reminder' })
-        await expect(reminderLines.first()).toBeVisible()
-        await expect(reminderLines.filter({ hasText: 'email link' })).toHaveCount(0)
         await tooltipProof(page,page.getByRole('link',{name:'Back to claims',exact:true}))
       }
       const shot=async name=>{

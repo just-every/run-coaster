@@ -1,6 +1,6 @@
 import { authority, commit } from './session';
 import { needRow, rowAuthority } from './permissions';
-import { event } from './events';
+import { event, isEmailDecision } from './events';
 import { business } from './settings';
 import { claimNumber } from './claims';
 import { batchNumber, csv } from './batches';
@@ -25,10 +25,11 @@ export function startOf(day: string, timezone: string) {
 export const nextDay = (day: string) => new Date(Date.parse(day + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
 
 /** Which door a line came through (AUDIT-001): an agent key acting for a person, the owner's import door (the kit's
- * `role:owner` principal or an import run), the owner's approval rule ("rule vN"), the hourly run (written under its
+ * `role:owner` principal or an import run), an email decision, the owner's approval rule ("rule vN"), the hourly run (written under its
  * name: schedule, allowance, budget, reminder, escalation, retention, report schedule), or a person in the app. */
 export function channel(actor: string, action: string, detail: Data) {
   if (detail.channel === 'bulk' && ['claim-approved', 'claim-step-approved'].includes(action)) return 'bulk';
+  if (isEmailDecision(action, detail)) return 'email';
   if (actor.startsWith('policy agent v')) return 'agent';
   if (detail.agent && !action.startsWith('proposal-')) return 'agent';
   if (actor.startsWith('role:') || action.startsWith('import-')) return 'import';
