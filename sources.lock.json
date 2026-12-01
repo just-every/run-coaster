@@ -5308,7 +5308,7 @@
       "executable": false
     },
     "tests/browser-capture.mjs": {
-      "sha256": "58f96eb1696f9cd02efbc0cd48e7b97c7244bf6b48b53fc79403e016f5ffcf23",
+      "sha256": "1c18191c0716e4ec6e80798c3b1c703e6ce55ae3e0c58d985a83a6757880b50c",
       "executable": false
     },
     "tests/browser-email-approval.mjs": {
@@ -7712,7 +7712,7 @@
       "executable": false
     },
     "tests/journeys/browser-receipt-custody.mjs": {
-      "sha256": "329585c4c7d4fb6adbbd5745234a2622f1486f37f3cc972ad76e98fc4634c37d",
+      "sha256": "eecff3b144a85d34e1d0ac843992242a31e4cd682e6ff06c31426b9b3e69534b",
       "executable": false
     },
     "tests/journeys/browser-signal-investigation.mjs": {

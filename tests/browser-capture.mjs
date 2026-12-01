@@ -176,10 +176,11 @@ export async function assertHotelFolioUpload(browser,root,origin) {
     const response = await saved
     assert.equal(response.status(), 200)
     const { id } = await response.json()
-    const { items } = await api(context,origin,`claims/${id}`)
+    const { claim, items } = await api(context,origin,`claims/${id}`)
     const expense = items.find(item => item.merchant === 'Blake Street Hotel')
     assert.equal(expense.original_minor, 41280)
     assert.equal(expense.original_sales_tax_minor, 5480)
     assert.equal(expense.allocations[0].original_minor, 35800)
+    return claim
   } finally { await context.close() }
 }

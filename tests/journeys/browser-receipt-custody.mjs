@@ -25,6 +25,7 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
     server = await start(root, port, { receiptAiEnabled: false })
     browser = await launch()
     const owner = await session(browser, root, server.origin, 'owner', 1440)
+    let folioClaim
     try {
       await setUp(owner, server.origin)
       assert.equal((await api(owner.context, server.origin, 'settings/receipt-reading')).enabled, false)
@@ -36,11 +37,21 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
       await assertReceiptRolePrivacy(browser, root, server.origin, originals, owner)
       await expandedReasonJourney(browser, root, server.origin, owner)
       await api(owner.context, server.origin, 'settings/business', { name: 'Harbour & Finch Studio', currency: 'AUD', timezone: 'Australia/Sydney', perDiem: '', receiptThreshold: '', salesTaxAccount: 'Lodging tax' })
-      await assertHotelFolioUpload(browser, root, server.origin)
+      folioClaim = await assertHotelFolioUpload(browser, root, server.origin)
     } finally { await owner.context.close() }
     const employee = await session(browser, root, server.origin, 'employee', 390)
     let captured, folios
     try {
+      // Close the folio report through the normal review workflow so erasure
+      // can retain its financial record and receipt without an unpaid claim.
+      const submitted = await api(employee.context, server.origin, `claims/${folioClaim.id}/submit`, { version: folioClaim.version })
+      const manager = await session(browser, root, server.origin, 'manager', 390)
+      try {
+        const rejected = await api(manager.context, server.origin, `claims/${submitted.id}/decision`, {
+          revision: submitted.revision, version: submitted.version, decision: 'rejected', reason: 'Personal hotel stay',
+        })
+        assert.equal(rejected.status, 'rejected')
+      } finally { await manager.context.close() }
       captured = (await api(employee.context, server.origin, 'receipt-inbox')).receipts
       folios = await Promise.all(captured.filter(r => ['two-night-stay.pdf', 'conflicting-stay.pdf'].includes(r.name))
         .map(r => api(employee.context, server.origin, `receipt-inbox/${r.id}/reading`)))
@@ -91,6 +102,9 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
     try {
       await api(erasing.context, server.origin, 'settings/members', { email: PEOPLE.employee, name: 'Sam Taylor', employee: true, active: false })
       erased = await api(erasing.context, server.origin, 'settings/members/erase', { email: PEOPLE.employee })
+      assert.deepEqual(erased.retained.claims, [{
+        claim: `CL-${String(folioClaim.number).padStart(4, '0')}`, status: 'rejected', totalMinor: folioClaim.total_minor,
+      }])
       assert.deepEqual(erased.retained.receiptSha256, [...new Set(captured.map(r => r.sha256))].sort())
     } finally { await erasing.context.close() }
     await browser.close(); browser = undefined
