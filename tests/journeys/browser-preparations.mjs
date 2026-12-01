@@ -112,7 +112,7 @@ async function askAboutSpend(browser, owner, root, origin, tag, shot) {
         assert.equal((await api(context,origin,path)).totalMinor,expected)
         await spend.getByText(`Q${quarter} ${display}`,{exact:true}).waitFor()
       }
-      await spend.getByText('Difference (Q3 minus Q2) AUD 88.75',{exact:true}).waitFor()
+      assert.match(await spend.getByRole('status').innerText(),/Difference \(Q3 minus Q2\) AUD 88\.75/)
       await shot(page,'conversation-spend',width)
       const source=spend.getByRole('link',{name:flight,exact:true})
       await source.click()

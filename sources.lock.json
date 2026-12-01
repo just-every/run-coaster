@@ -7528,7 +7528,7 @@
       "executable": false
     },
     "tests/journeys/browser-preparations.mjs": {
-      "sha256": "ec33268be0e145c002e9090eae210054ec5038c541b13a8065c975b91da603a8",
+      "sha256": "05e835024037d683fd0f71289c2281928c8a83e6d8087af25c2d50b022233ba7",
       "executable": false
     },
     "tests/journeys/browser-receipt-agents.mjs": {
