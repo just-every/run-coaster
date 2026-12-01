@@ -1,15 +1,15 @@
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 
-export async function hotelFolio({ ambiguous = false } = {}) {
+export async function hotelFolio({ ambiguous = false, balance = false } = {}) {
   const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica)
   for (const [pageIndex, rows] of [
     [
       ['Blake Street Hotel'],
       ['Guest Folio'],
       ['Currency: USD'],
-      ['Folio date: 2026-10-08'],
-      ['2026-10-06 Room', '$179.00'],
-      ['2026-10-06 Lodging tax', '$27.40'],
+      ['Folio date: Thu Oct 8, 2026'],
+      ['Oct 6 Room', '$179.00'],
+      ['Oct 6 Lodging tax', '$27.40'],
       ['Page total', '$206.40'],
       ...(ambiguous ? [['Folio total', '$206.40']] : []),
     ],
@@ -18,7 +18,7 @@ export async function hotelFolio({ ambiguous = false } = {}) {
       ['Guest Folio'],
       ['2026-10-07 Room', '$179.00'],
       ['2026-10-07 Lodging tax', '$27.40'],
-      ['Folio total', '$412.80'],
+      [balance ? 'Balance' : 'Folio total', '$412.80'],
       ['Visa payment', '-$412.80'],
       ['Balance due', '$0.00'],
     ],

@@ -68,6 +68,11 @@ test('CAPTURE-003 upload reads a complete hotel stay locally and withholds confl
     assert.equal(expense.sales_tax_minor, 5480)
     assert.equal(expense.allocations[0].amount_minor, 35800)
 
+    const balance = await upload(h, team.sam, 'folio-with-balance.pdf', await hotelFolio({ balance: true }))
+    const balanceReading = await h.get('receipt-inbox/' + balance.id + '/reading', team.sam)
+    assert.equal(balanceReading.prefill.amount, '412.80')
+    assert.deepEqual(balanceReading.fields.total.regions.map(r => r.text), ['Balance $412.80'])
+
     const ambiguous = await upload(h, team.sam, 'conflicting-folio.pdf', await hotelFolio({ ambiguous: true }))
     assert.equal(ambiguous.state, 'needs-attention')
     const ambiguousPath = `receipt-inbox/${ambiguous.id}/reading`

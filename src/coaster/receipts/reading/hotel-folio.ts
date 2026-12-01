@@ -6,7 +6,7 @@ import { cleanReceiptText, flag, scalar } from './normalize';
 const folioHeading = /^(?:(?:hotel|guest|room|departure|final)\s+)?folio(?:\s+(?:no\.?|number|statement)|\s*[#:]|\s*$)/i;
 const propertyName = /\b(?:hotel|resort|inn|suites|lodge|motel)\b/i;
 const dateLabel = /^(folio date|receipt date|invoice date|check[ -]?out(?: date)?|depart(?:ure)?(?: date)?|date)(?:\s*:\s*|\s+)(.+)$/i;
-const chargeDate = /^(?:\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+/;
+const chargeDate = /^(?:\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|[A-Za-z]{3,9}\.? \d{1,2}(?:,? \d{4})?)\s+/;
 const money = /^(.*?)\s*[:\s]\s*(\()?\s*([-−])?\s*(?:(US\$|CA\$|C\$|A\$|[$€£]|[A-Z]{3})\s*)?((?:\d{1,3}(?:,\d{3})+|\d{1,8})\.\d{2})(?:\s+([A-Z]{3}))?\s*(\))?$/;
 const roomCharge = /^(?:(?:nightly )?room(?: (?:charge|rate|rent|revenue|accommodation)s?)?|accommodation(?: charges?)?)$/i;
 const taxCharge = /^(?:(?:lodging|room|occupancy|hotel|sales|city|state|tourism|local|county|accommodation) )?tax(?:es)?$/i;
@@ -16,7 +16,7 @@ const stayTotal = /^(?:(?:grand|folio|stay|invoice|final) total|total(?: (?:char
 const balance = /^(?:folio )?balance(?: due)?$/i;
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 const prefixes: Record<string,string> = { 'US$':'USD', 'CA$':'CAD', 'C$':'CAD', 'A$':'AUD', '€':'EUR', '£':'GBP' };
-const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
 
 /** Rejoin label and amount columns on the same baseline, keeping each row on its actual page. */
 function rowsByPage(items: PdfText[]): PdfText[] {
@@ -70,6 +70,7 @@ function field(value: FieldValue, rows: PdfText[], reason = ''): ReadField {
 }
 
 function folioDate(value: string) {
+  value = value.replace(/^(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?),?\s+/i, '');
   const numeric = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (numeric) {
     const [, a, b, year] = numeric;
@@ -81,7 +82,8 @@ function folioDate(value: string) {
   const dayFirst = value.match(/^(\d{1,2}) ([A-Za-z]+) (\d{4})$/);
   if (monthFirst || dayFirst) {
     const [month, day, year] = monthFirst ? monthFirst.slice(1) : [dayFirst![2], dayFirst![1], dayFirst![3]];
-    const number = months.indexOf(month.slice(0,3).toLowerCase()) + 1;
+    const name = month.toLowerCase();
+    const number = months.findIndex(known => known === name || known.slice(0,3) === name) + 1;
     value = [year, String(number).padStart(2,'0'), day.padStart(2,'0')].join('-');
   }
   try { return scalar('date', value); } catch { return null; }
@@ -99,7 +101,8 @@ export async function readHotelFolio(bytes: Uint8Array) {
     return explicit || heading ? [{ row, name: cleanReceiptText((explicit ?? row.text).slice(0, 200)) }] : [];
   });
   const folioIndex = headers.findIndex(row => folioHeading.test(row.text));
-  if (!named.length && folioIndex === 1 && /^[\p{L}][\p{L} &’'.-]{1,159}$/u.test(headers[0].text)) {
+  if (!named.length && folioIndex === 1 && /^[\p{L}][\p{L} &’'.-]{1,159}$/u.test(headers[0].text)
+    && !/\b(?:guest|invoice|statement|receipt|reservation)\b/i.test(headers[0].text)) {
     named.push({ row: headers[0], name: headers[0].text });
   }
   const priced = rows.flatMap(pricedLine);
@@ -122,7 +125,8 @@ export async function readHotelFolio(bytes: Uint8Array) {
 
   const final = priced.filter(line => stayTotal.test(line.label));
   const balances = priced.filter(line => balance.test(line.label) && line.minor > 0);
-  const candidates = final.length ? final : balances;
+  // A balance due can differ after payments. A bare balance may be another printed stay total.
+  const candidates = final.length ? [...final, ...balances.filter(line => !/\bdue$/i.test(line.label))] : balances;
   const amounts = new Set(candidates.map(line => line.minor));
   const total = candidates[0]?.minor;
   const complete = new Set(rows.map(row => row.region.page)).size === pages;

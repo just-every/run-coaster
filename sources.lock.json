@@ -2124,7 +2124,7 @@
       "executable": false
     },
     "src/coaster/receipts/reading/hotel-folio.ts": {
-      "sha256": "01ee94732a87ec49f70a4d9147a6af5a4c63121f1909a699efe69b2df13db209",
+      "sha256": "fad395f6253a29bbbe898fa1cfdd56d4b8eac043aea2032c0ba5e1e3178f8f44",
       "executable": false
     },
     "src/coaster/receipts/reading/index.ts": {
@@ -5296,7 +5296,7 @@
       "executable": false
     },
     "tests/coaster-capture.test.mjs": {
-      "sha256": "6fcee669b8b07b9d1e66aaa070a6243e96155b6676830fb1751408be22079ebb",
+      "sha256": "56dff06dc893bfb5a3db38e1b77199ac1d3e74195273a6221cfbfdd733918ec3",
       "executable": false
     },
     "tests/coaster-card-chases.test.mjs": {
@@ -6952,7 +6952,7 @@
       "executable": false
     },
     "tests/fixtures/hotel-folio.mjs": {
-      "sha256": "a854b8ead93027eb4278b2d79a11f1059c935e6b13777065a39a3275577ad572",
+      "sha256": "421eadefb5ce6e650d3d9c20293588abff74a86a6c91ea3e593a315543b81fd5",
       "executable": false
     },
     "tests/fixtures/payroll.mjs": {
