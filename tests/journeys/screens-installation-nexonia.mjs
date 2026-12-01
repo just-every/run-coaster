@@ -26,7 +26,7 @@ export async function nexoniaJourney(owner, origin, width) {
   const job = jobs.getByRole('listitem').filter({ hasText: 'Nexonia · Imported' })
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    job.getByRole('button', { name: 'Download original CSV' }).click(),
+    job.getByRole('link', { name: 'Download original CSV' }).click(),
   ])
   assert.equal(download.suggestedFilename(), filename)
   assert.deepEqual(await readFile(await download.path()), buffer)

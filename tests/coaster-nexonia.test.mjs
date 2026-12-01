@@ -61,7 +61,14 @@ test('Nexonia Expenses CSV previews, imports and undoes read-only company histor
   const job = { source: input.source, id: imported.job.id, mappingVersion: imported.mappingVersion }
   const status = await h.post('import/status', job)
   assert.equal(status.originals[0].name, filename)
+  assert.equal(status.originals[0].original.status, 'retained')
   assert.equal(Buffer.from(status.originals[0].original.base64, 'base64').toString('utf8'), csv)
+  const download = `import/nexonia/${job.id}/original.csv`
+  const downloaded = await h.mf.dispatchFetch(h.origin + '/api/coaster/' + download, { headers: { cookie: h.owner } })
+  assert.equal(downloaded.status, 200)
+  assert.match(downloaded.headers.get('content-disposition'), /attachment; filename="nexonia-expenses.csv"/)
+  assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), Buffer.from(csv))
+  await h.get(download, employee, 403)
   const replay = await h.post('import/commit', { ...input, fingerprint: (await h.post('import/preview', input)).fingerprint })
   assert.equal(replay.job.id, job.id)
   assert.equal(replay.summary.alreadyImported, 13)
@@ -74,6 +81,7 @@ test('Nexonia Expenses CSV previews, imports and undoes read-only company histor
   await other.post('import/commit', reviewed, h.owner, 401)
   await other.post('import/status', job, undefined, 404)
   await other.post('import/undo', job, undefined, 404)
+  await other.get(download, undefined, 404)
   assert.deepEqual(await other.get('import'), { jobs: [], history: [] })
   assert.deepEqual((await h.get('import')).history, history)
 
@@ -184,7 +192,8 @@ test('Nexonia preserves original foreign money and withdraws erased source custo
   assert.deepEqual([erased.employee, erased.amountMinor], [undefined, 4800])
   const stored = await h.db.prepare('SELECT plan_json FROM ik_jobs WHERE id=?').bind(job.id).first('plan_json')
   assert.ok(!stored.toLowerCase().includes(email), 'the raw uppercase email is removed from the retained job')
-  assert.notEqual((await h.post('import/status', job)).originals[0].original.status, 'available')
+  assert.equal((await h.post('import/status', job)).originals[0].original.status, 'unavailable')
+  await h.get(`import/nexonia/${job.id}/original.csv`, undefined, 404)
   await h.post('import/preview', foreign, undefined, 409)
   await h.post('import/commit', { ...foreign, fingerprint: review.fingerprint }, undefined, 409)
 })

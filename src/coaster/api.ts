@@ -63,7 +63,7 @@ import { auditPack, searchHistory } from './audit';
 import { claimPdf, batchPdf } from './claim-pdf';
 import { carryOpenReport } from './imports/carry';
 import { cutoverReport } from './imports/cutover';
-import { importAction, importJobs, importedHistory } from './imports/jobs';
+import { importAction, importJobs, importedHistory, nexoniaOriginal } from './imports/jobs';
 import { categories } from './items';
 import { business } from './settings';
 import { event } from './events';
@@ -314,6 +314,7 @@ api.post('/api/coaster/statements/reconciliations/:id/close', as(async (a, c) =>
 
 api.get('/api/coaster/import/cutover', as(async (a, c) => cutoverReport(db(c), a)));
 api.get('/api/coaster/import', as(async (a, c) => { need(a, 'owner'); return { jobs: await importJobs(db(c)), history: await importedHistory(db(c)) }; }));
+api.get('/api/coaster/import/nexonia/:id/original.csv', as(async (a, c) => nexoniaOriginal(db(c), a, param(c, 'id'))));
 api.post('/api/coaster/import/carry', as(async (a, c) => carryOpenReport(db(c), a, await body(c))));
 api.post('/api/coaster/import/:op', as(async (a, c) => importAction(db(c), a, param(c, 'op'), await body(c, 8_000_000))));
 

@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "44a7f653d0131bba1fea0502d630460d84f30dd239b4e5b4b91ae6051a382032",
       "executable": false
     },
     "base-copies.json": {
@@ -1512,7 +1512,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "96dc7d3645c102361d1a629ce7e8c7d19a489297a695a3a775beff1627490d67",
+      "sha256": "877008cfbf8fba66a51aa38b10761456ecc01d1ad629589adc41aa567cb30941",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "a95751565c7d5674ec68eebf9d1df447f2853968482604e1d9cfe781d7e98537",
+      "sha256": "b9e8789a224263b04b77cbdad685ef2113097790a2b7cd3c289b3670ef4eba1d",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
@@ -5004,7 +5004,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "2f53909b68b16800330a280bc711e87d548a524034fa0f8498b895c7309a1b8f",
+      "sha256": "528789ac1ba665ada53e50e2acfd7cf9481ec28268e6f377ef719c32ff2513a8",
       "executable": false
     },
     "src/ui/parts.tsx": {
@@ -5344,7 +5344,7 @@
       "executable": false
     },
     "tests/coaster-nexonia.test.mjs": {
-      "sha256": "4b70c90839089a339912b62e9be32984f35af604354510ac20ce7e52825b3cc7",
+      "sha256": "8744c669abdd7f901f746726bfe5a0ecdde8485d9438f364ac4f5cc8e08ba770",
       "executable": false
     },
     "tests/coaster-payroll.test.mjs": {
@@ -7672,7 +7672,7 @@
       "executable": false
     },
     "tests/journeys/screens-installation-nexonia.mjs": {
-      "sha256": "d71ab96badf3a86cda83fa23ad19a0cf2bfc4f88b8c3ed5d4e53a0d50f7e47a4",
+      "sha256": "e2ede9c52e222b800695cc69b7224bfd2d0245079346a86fc83550e013f09396",
       "executable": false
     },
     "tests/journeys/screens-installation-receipts.mjs": {

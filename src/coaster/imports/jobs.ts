@@ -78,6 +78,22 @@ export async function importJobs(db: D1Database) {
   return (await db.prepare(`SELECT id,namespace AS source,mapping_version AS mappingVersion,fingerprint,state,checkpoint,total FROM ik_jobs WHERE destination='main' AND namespace IN (${NAMESPACES.map(() => '?').join(',')}) ORDER BY rowid DESC`).bind(...NAMESPACES).all()).results;
 }
 
+export async function nexoniaOriginal(db: D1Database, actor: Actor, id: string) {
+  need(actor, 'owner');
+  requireThat(actor.kind === 'person', 'Only the owner downloads imports', 403);
+  const job = await db.prepare("SELECT mapping_version FROM ik_jobs WHERE destination='main' AND namespace='nexonia' AND id=?")
+    .bind(id).first<{ mapping_version: string }>();
+  requireThat(job, 'Import job not found', 404);
+  const [file] = await known(() => readD1ImportOriginals(id, context(db, actor, job.mapping_version, 'nexonia')));
+  requireThat(file?.original.status === 'retained', 'The original Nexonia CSV is unavailable', 404);
+  return new Response(Uint8Array.from(atob(file.original.base64), char => char.charCodeAt(0)), { headers: {
+    'content-type': 'text/csv; charset=utf-8',
+    'content-disposition': `attachment; filename="${file.name.replace(/[^\w.-]/g, '_')}"`,
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff',
+  } });
+}
+
 export async function importedHistory(db: D1Database) {
   return (await db.prepare("SELECT kind,id,value FROM c_history WHERE destination='main' ORDER BY kind DESC, id").all<{ kind: string; id: string; value: string }>()).results.map(r => ({ kind: r.kind, id: r.id, ...JSON.parse(r.value) }));
 }
