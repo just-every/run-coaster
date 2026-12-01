@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "530b881171e578e714b7dddbb860a7509306371081ecec55e968cfb0e0d817f9",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "3ee11cb1fc93211461ca7120b121f80329c7464bbe04ea42b9a5db3647d34c3b",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "00895797cb9ca2ab665e9e38beb52c015f9d3122e25f4c991fed908538c1847c",
       "executable": false
     },
     "DEMO.md": {
@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "a452e4c957a4fd19f2a427c7968cd4c0f672e05d2c9ec2cf00825bab21f6bcbc",
+      "sha256": "1c3c2b724b2ccd1e30a549d2c73a73df1e06d1a397f83e03f1f22590289fcd0e",
       "executable": false
     },
     "LICENSE": {
@@ -1859,12 +1859,16 @@
       "sha256": "93c10d9e2516454637673de21cf68e6de87e1276df0a70259613745b76a2e21c",
       "executable": false
     },
+    "src/coaster/imports/expensify-current-view.ts": {
+      "sha256": "daa72fc18525101a2598b064dbb49982ba4fed56ee7d44dd6147be347a8574a4",
+      "executable": false
+    },
     "src/coaster/imports/expensify.ts": {
       "sha256": "3fb5c75cb8c9532e8a7773c894e643b6caa3cabd94bb2c6776082e81f4d6dbce",
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "70ac84d48e830a14cad261d72646b508d7738a36243148af735295d22c233eb4",
+      "sha256": "652407a4da212d6c038463540681551fabab4c66985ae6cf54533e608c5c8e9d",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
@@ -5000,7 +5004,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "85dbab05cb12a2953f1153adb3232acd18b5fab71731d521e39c25cc3625ff9b",
+      "sha256": "59c05f779dca11b7f5146f93ac4bffbba185dd31632dfc70eafa2cd6f56e799e",
       "executable": false
     },
     "src/ui/parts.tsx": {

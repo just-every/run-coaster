@@ -75,7 +75,7 @@ the incumbent-shaped files in `tests/fixtures/`.
 
 - **COA-010 — Personal agents prepare; people decide. Status: done.** `COA-010` flow test: an agent key proposes a claim and a batch, is refused submission, approval and foreign reads, and only its person accepts; the provenance appears on the result. Existing evidence: `src/coaster/agents.ts`; `tests/coaster.test.mjs` (COA-010).
 
-- **COA-011 — Expensify report history move-in. Status: done.** `COA-011` flow test: preview with errors, commit, see a re-claim flagged, undo and re-import the same file. Existing evidence: `src/coaster/imports/expensify.ts`; `src/coaster/imports/jobs.ts`; `tests/coaster.test.mjs` (COA-011).
+- **COA-011 — Expensify report history move-in. Status: done.** `COA-011` flow test: preview with errors, commit, see a re-claim flagged, undo and re-import the same file. Native slice evidence: `tests/coaster.test.mjs`: **A proposed receipt becomes a corrected, reviewed and paid claim exactly once, with private drafts and immutable evidence**; `tests/journeys/claim-spine.mjs` (**preserveClaimSpine**, original role, provenance, revision, exact reimbursement and move-in assertion phases).
 
 - **COA-012 — Whole-installation export and restore. Status: done.** `tests/browser.mjs` archive section and `tests/browser-archive.mjs`: export, refuse tampered and inconsistent archives, import into a second empty installation and compare. Existing evidence: `tests/browser.mjs` (archive section); `tests/browser-archive.mjs`.
 

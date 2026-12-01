@@ -12,11 +12,36 @@ mapping is refused until previewed again) and keeps the original file; **Undo**
 reverses the import. Jobs belong to the owner role, so a restored installation's
 owner can still undo them.
 
+## Download a Current view CSV from New Expensify
+
+In the English web app, open **Spend → Expenses** with grouping off. Under
+**Display → Edit columns**, include `Transaction ID`, `Date`, `From`,
+`Merchant` and `Amount`. You can also include `Long Report ID`, `Status`,
+`Category`, `Category GL code`, `Tag`, `Description` and `Receipt`. Filter
+to the workspace you're moving, select its expenses and download
+**Export → Current view**. Upload the CSV directly so the long transaction
+IDs keep their original digits. [Expensify export instructions](https://help.expensify.com/articles/new-expensify/reports-and-expenses/How-to-Export-Expenses)
+
+As the Coaster owner, open **Move in → Import a file**, choose **Current
+view expense CSV** and select the file and date format. Confirm the business
+currency for amounts without ISO currency codes. Preview, enter the employee
+email for each display name in `From`, then preview again and import. If two
+employees share a display name, filter and export their expenses separately
+so you can map the name to the correct employee each time.
+
+The file becomes read-only expense history, including credits and any report
+ID or receipt reference present. Use the report template below for full report
+records and receipt images. Identical rows with the same transaction ID are
+counted once. Conflicting duplicates and invalid rows block import and show
+their row numbers. Reusing a transaction ID with different data or switching
+formats for an overlapping transaction requires resolving the earlier import.
+Each UTF-8 file can contain up to 2 MB and 2,000 expense rows in the business's
+currency.
+
 ## Export the file from Expensify
 
-Expensify's built-in CSV exports use fixed columns that its help pages do not
-list exactly, so Coaster reads a custom export template built from the field
-names in Expensify's documented
+For full report history, Coaster reads a custom export template built from the
+field names in Expensify's documented
 [report export template](https://integrations.expensify.com/Integration-Server/doc/export_report_template.html).
 In Expensify Classic, create a custom export template (or use the Integration
 Server's report exporter) with this header row and one row per expense:
