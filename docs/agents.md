@@ -16,7 +16,7 @@ and subscriptions.
 
 ### Follow a claim's approvals
 
-Use the claim's `coaster://claims/{id}` resource URI. An agent with `events:read`
+Use the ID from the open claim's link in `coaster://claims/{id}`. An agent with `events:read`
 can read the current status and revision or send a `subscriptions/listen` MCP
 request with that URI in `params.notifications.resourceSubscriptions`. The
 stream acknowledges accessible URIs and sends `notifications/resources/updated`
@@ -24,8 +24,8 @@ when a submission waits for review or an approver records a decision.
 
 Call `coaster.events.list` to read the event details. Start with `{}` and save
 the returned `cursor`. Pass it back as `after` to continue, including after a
-stream reconnect. The optional `limit` bounds a page. Use event `id` to
-deduplicate replays. Each claim event includes its URI, type, actor, time, and
+stream reconnect. The optional `limit` bounds a page. Match events by claim
+`uri` and use event `id` to deduplicate replays. Each claim event includes its type, actor, time, and
 the approval revision and disposition. A non-final approval is a workflow step.
 An automatic approval emits a decision directly.
 

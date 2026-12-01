@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { agency, harness, receipt } from './harness.mjs'
-import { autonomousPolicy } from '../src/modules/agent-door/conformance/crypto.mjs'
+import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from '../src/modules/agent-door/conformance/crypto.mjs'
 import { claimArguments, proposalClient } from './agent-door/proposals.mjs'
 
 async function listen(h, token, uris) {
@@ -146,6 +146,68 @@ test('BASE-AGENT-010 native approval updates go live and replay in order until a
     const redacted = (await list(replacement, { after: first.cursor })).result.structuredContent.events
     assert.deepEqual(redacted.map(e => e.id), [decided.events[0].id, afterRevoke[0].id])
     assert.ok(redacted.every(e => /^Former member [a-f0-9]{8}$/.test(e.actor.person.name)))
+  } finally {
+    await stream?.close()
+    await h.close()
+  }
+})
+
+test('BASE-AGENT-010 Business subscriptions and replay follow changes to the sponsor’s native claim access', async () => {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+  const signer = { issuer: 'https://business.example.test', installationId: 'coaster-approval-test', kid: 'fixture', privateKey: pair.privateKey }
+  const keys = { [signer.kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) }
+  const h = await harness({ bindings: origin => ({
+    RER_OWNER_CLAIM_ISSUER: signer.issuer, RER_OWNER_CLAIM_INSTALLATION_ID: signer.installationId,
+    RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys), RER_BUSINESS_TRUST: JSON.stringify({ v: 1, issuer: signer.issuer, audience: origin, subject: signer.installationId, keys }),
+  }) })
+  let stream
+  try {
+    const t = await agency(h)
+    const person = { sub: 'finance-sponsor', email: 'morgan@harbourfinch.example' }
+    const context = { origin: h.origin, signer, person, business: 'coaster-approval-business', agentId: 'approval-agent', consent: 'approval-consent', surface: { tools: [], specialist: 'Expense controller' }, revision: 0, seq: 0 }
+    const iat = seconds()
+    const settings = await signJws(pair.privateKey, signer.kid, 'rer-business-settings+jwt', {
+      v: 1, iss: signer.issuer, aud: h.origin, sub: signer.installationId, business: context.business,
+      email: 'owner@harbourfinch.example', owner_id: 'owner', jti: crypto.randomUUID(), iat, exp: iat + 300,
+      rev: 1, values: {}, logo: null, team: [{ id: person.sub, email: person.email, name: 'Morgan', role: 'member', invite: 1 }],
+    })
+    assert.equal((await h.send('/api/rer/business-settings', { settings })).status, 200)
+    const { policy } = await policyEnvelope(context, autonomousPolicy())
+    assert.equal((await h.send('/api/rer/agent-policy', { policy })).status, 200)
+    const token = await accessToken(context)
+    const request = (url, init) => h.mf.dispatchFetch(url, init)
+    const client = proposalClient(request, h.origin, token)
+    const replay = async () => {
+      const answer = await client('tools/call', { name: 'coaster.events.list', arguments: {} })
+      assert.equal(answer.result?.isError, false)
+      return answer.result.structuredContent.events
+    }
+    const draft = async (title, cookie) => {
+      const claim = await h.post('claims', { title }, cookie)
+      return h.post(`claims/${claim.id}/items`, { version: claim.version, kind: 'mileage', date: '2026-05-10', merchant: title, distance: '2', allocations: [{ category: t.c.car }] }, cookie)
+    }
+    let claim = await draft('Another person’s claim', t.sam)
+    const own = await draft('Finance sponsor’s claim', t.morgan)
+    const uri = `coaster://claims/${claim.id}`, ownUri = `coaster://claims/${own.id}`
+    const submit = (entry, cookie) => h.post(`claims/${entry.id}/submit`, { version: entry.version }, cookie)
+    const approve = entry => h.post(`claims/${entry.id}/decision`, { revision: entry.revision, version: entry.version, decision: 'approved' }, t.priya)
+    claim = await submit(claim, t.sam)
+    assert.deepEqual((await replay()).map(e => [e.uri, e.type]), [[uri, 'approval.pending']])
+    const unscoped = proposalClient(request, h.origin, await accessToken(context, { scope: 'proposals:read' }))
+    assert.equal((await unscoped('tools/call', { name: 'coaster.events.list', arguments: {} })).status, 403)
+    assert.equal((await unscoped('resources/read', { uri })).status, 403)
+
+    stream = await listen(h, token, [uri, ownUri])
+    assert.deepEqual((await stream.next()).params.notifications.resourceSubscriptions, [uri, ownUri])
+    claim = await approve(claim)
+    assert.equal((await stream.next()).params.uri, uri)
+    claim = await h.post(`claims/${claim.id}/unapprove`, { version: claim.version, to: 'approver', reason: 'Review again' }, t.priya)
+    await h.post('settings/members', { email: person.email, name: 'morgan', employee: true, finance: false, approver: 'priya@harbourfinch.example' })
+    await approve(claim)
+    await submit(own, t.morgan)
+    assert.equal((await stream.next()).params.uri, ownUri, 'the still-open stream skips the inaccessible decision')
+    assert.deepEqual((await replay()).map(e => [e.uri, e.type]), [[ownUri, 'approval.pending']])
+    assert.equal((await client('resources/read', { uri })).error.data.code, 'resource_unavailable')
   } finally {
     await stream?.close()
     await h.close()
