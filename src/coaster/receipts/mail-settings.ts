@@ -1,8 +1,9 @@
+import branding from '../../branding.json';
 import type { Bindings } from '../../auth.server';
 import { operatorMail } from '../../mail.server.mjs';
 import { event } from '../events';
 import { all, authority, commit, need, sha256Hex } from '../session';
-import { email, now, requireThat, uid, type Actor, type Data } from '../types';
+import { email, escapeHtml, now, requireThat, uid, type Actor, type Data } from '../types';
 
 function ownSession(a:Actor) {
  need(a,'employee');
@@ -32,8 +33,8 @@ export async function requestReceiptAlias(env:Bindings,a:Actor,b:Data) {
  const mail=operatorMail(env);requireThat(mail,'Set up installation email before confirming an alias',409);
  const code=uid(),hash=await sha256Hex(code),at=now(),expires=new Date(Date.now()+15*60_000).toISOString();
  await commit(db,all(authority(a,'employee'),{sql:'NOT EXISTS(SELECT 1 FROM c_receipt_mail_aliases WHERE email=? AND owner_email<>?)',params:[address,a.email]}),[db.prepare('INSERT INTO c_receipt_mail_aliases(email,owner_email,proof_hash,expires_at,confirmed_at,requested_at) VALUES(?,?,?,?,NULL,?) ON CONFLICT(email) DO UPDATE SET proof_hash=excluded.proof_hash,expires_at=excluded.expires_at,confirmed_at=NULL,requested_at=excluded.requested_at').bind(address,a.email,hash,expires,at)]);
- const words=`Confirm this address for your Coaster receipt inbox by entering this one-time code in Settings: ${code}\nThis expires in 15 minutes. If you did not request it, ignore this email.`;
- const sent=await mail.send({deliveryId:uid(),from:env.MAIL_FROM??'',to:[address],subject:'Confirm your Coaster receipt address',text:words,html:`<p>${words}</p>`,headers:{}});
+ const words=`Confirm this address for your ${branding.name} receipt inbox by entering this one-time code in Settings: ${code}\nThis expires in 15 minutes. If you did not request it, ignore this email.`;
+ const sent=await mail.send({deliveryId:uid(),from:env.MAIL_FROM??'',to:[address],subject:`Confirm your ${branding.name} receipt address`,text:words,html:`<p>${escapeHtml(words)}</p>`,headers:{}});
  requireThat(sent.status==='accepted',sent.code==='mail_off'?'Outbound email is turned off (mail_off).':'Proof email was not sent; check installation mail settings',409);
  return {sent:true};
 }

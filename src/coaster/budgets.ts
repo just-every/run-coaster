@@ -1,3 +1,4 @@
+import branding from '../branding.json';
 import { all, authority, commit } from './session';
 import { event, ruleEvent } from './events';
 import { business, requireBusiness } from './settings';
@@ -150,7 +151,7 @@ export async function runBudgets(env: Bindings, at: Date) {
       const to = [...new Set([b.owner_email, ...finance])];
       const claimed = await db.prepare('INSERT INTO c_budget_alerts(budget_id,period,member,threshold,recipients,sent_at) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING budget_id').bind(b.id, result.period_key, member, top, JSON.stringify(to), at.toISOString()).first();
       if (!claimed) continue;
-      const link = `${env.AUTH_ORIGIN}/app#/settings`, amounts = b.alert_amounts ? ` (${money(row.actualMinor, settings.currency)} of ${money(b.amount_minor, settings.currency)})` : '', words = `${b.name}${member ? ` for ${member}` : ''} has reached ${top}% of its budget${amounts} for ${result.period_key}. See it in Coaster under Settings, Budgets: ${link}`;
+      const link = `${env.AUTH_ORIGIN}/app#/settings`, amounts = b.alert_amounts ? ` (${money(row.actualMinor, settings.currency)} of ${money(b.amount_minor, settings.currency)})` : '', words = `${b.name}${member ? ` for ${member}` : ''} has reached ${top}% of its budget${amounts} for ${result.period_key}. See it in ${branding.name} under Settings, Budgets: ${link}`;
       const sent = mail ? await mail.send({ deliveryId: `budget-${b.id}-${result.period_key}-${member}-${top}`, from: env.MAIL_FROM ?? '', to, subject: `Budget alert: ${b.name} at ${top}%`, text: words, html: `<p>${words.replace(link, '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)}<a href="${link}">${link}</a></p>`, headers: {} }) : null;
       await ruleEvent(db, 'budget', 'budget-alert', {}, { budget: b.id, name: b.name, period: result.period_key, member: member || null, threshold: top, to, mail: sent?.status ?? 'mail not set up' }).run();
     }

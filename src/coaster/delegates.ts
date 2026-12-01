@@ -1,3 +1,4 @@
+import branding from '../branding.json';
 import { all, authority, commit, notDeactivated, rolesFrom, type Sql } from './session';
 import { can, needRow, rowAuthority } from './permissions';
 import { event } from './events';
@@ -38,8 +39,8 @@ export async function grantDelegate(db: D1Database, env: Bindings, actor: Actor,
   ]);
   // The granting person hears of every grant, whoever made it, and can revoke it at once.
   const mail = operatorMail(env), link = `${env.AUTH_ORIGIN}/app#/settings`;
-  const text = `${actor.name} gave ${to.name} (${delegate}) ${levelWords[level]} delegate access to your Coaster expenses. Everything ${to.name} does for you is recorded as theirs, on your behalf. See or revoke it at once in Settings: ${link}`;
-  const sent = mail ? await mail.send({ deliveryId: id, from: env.MAIL_FROM ?? '', to: [grantor], subject: `${to.name} can now act for you in Coaster`, text, html: `<p>${escape(text.replace(link, ''))}<a href="${link}">${link}</a></p>`, headers: {} }) : null;
+  const text = `${actor.name} gave ${to.name} (${delegate}) ${levelWords[level]} delegate access to your ${branding.name} expenses. Everything ${to.name} does for you is recorded as theirs, on your behalf. See or revoke it at once in Settings: ${link}`;
+  const sent = mail ? await mail.send({ deliveryId: id, from: env.MAIL_FROM ?? '', to: [grantor], subject: `${to.name} can now act for you in ${branding.name}`, text, html: `<p>${escape(text.replace(link, ''))}<a href="${link}">${link}</a></p>`, headers: {} }) : null;
   return { id, grantor, delegate, level, notified: sent?.status ?? 'mail not set up' };
 }
 

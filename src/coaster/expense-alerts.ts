@@ -1,3 +1,4 @@
+import branding from '../branding.json';
 import type { Bindings } from '../auth.server';
 import { operatorMail } from '../mail.server.mjs';
 import { claimNumber } from './claims';
@@ -128,10 +129,10 @@ async function deliver(env: Bindings, at: string, day: string | null, alerts: Pe
       const mailLines = await Promise.all(lines.map(async ({ item, words, link }) => item?.approval ? {
         words,
         link: await emailApprovalLink(env, item.claim, first.email, item.approval, sentAt),
-        label: `Review revision ${item.approval.revision} in Coaster`,
+        label: `Review revision ${item.approval.revision} in ${branding.name}`,
         expiry: ' This link expires in 7 days and can record one decision.',
-      } : { words, link, label: 'Open it in Coaster', expiry: '' }));
-      const subject = day ? 'Coaster daily expense digest' : lines[0].subject;
+      } : { words, link, label: `Open it in ${branding.name}`, expiry: '' }));
+      const subject = day ? `${branding.name} daily expense digest` : lines[0].subject;
       const escape = (value: string) => value.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
       const result = await mail.send({
         deliveryId: `expense-alert-${id}`, from: env.MAIL_FROM ?? '', to: [first.email], subject,

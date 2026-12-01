@@ -1,3 +1,4 @@
+import branding from '../branding.json';
 import { commit, authority, need, notDeactivated } from './session';
 import { event, ruleEvent } from './events';
 import { business } from './settings';
@@ -5,7 +6,7 @@ import { REPORTS, isReport, localDate, reportCsv, runReport } from './reports';
 import { businessDayOfMonth } from './business-days';
 import { operatorMail } from '../mail.server.mjs';
 import type { Bindings } from '../auth.server';
-import { email, now, requireThat, uid, type Actor, type Data } from './types';
+import { email, escapeHtml, now, requireThat, uid, type Actor, type Data } from './types';
 
 export const CADENCES = { 'last-business-day': 'Last US business day of each month, month to date', 'first-business-day': 'First US business day of each month, for the month before' } as const;
 /** Deliveries go out on the first hourly run at or after this hour in the business time zone. */
@@ -71,10 +72,10 @@ export async function deliverReports(env: Bindings, at: Date) {
     // By default the mail carries the report's name, period and a link that needs a Coaster sign-in; the figures go
     // as a CSV attachment only on a schedule the owner opted in.
     const title = REPORTS[schedule.report as keyof typeof REPORTS], link = `${env.AUTH_ORIGIN}/api/coaster/reports/${schedule.report}?from=${from}&to=${to}&format=csv`;
-    const figures = schedule.include_figures === 1, words = `${title} for ${settings.name}, ${from} to ${to}, is ready. ${figures ? 'The figures are attached as CSV; s' : 'S'}ign in to Coaster to download it: ${link}`;
+    const figures = schedule.include_figures === 1, words = `${title} for ${settings.name}, ${from} to ${to}, is ready. ${figures ? 'The figures are attached as CSV; s' : 'S'}ign in to ${branding.name} to download it: ${link}`;
     const attachments = figures ? [{ filename: `coaster-${schedule.report}-${from}-to-${to}.csv`, contentType: 'text/csv', content: new TextEncoder().encode(reportCsv(await runReport(db, settings, schedule.report, from, to, day, at))) }] : undefined;
     const mail = operatorMail(env);
-    const sent = recipients.length && mail ? await mail.send({ deliveryId: `${schedule.id}-${from}`, from: env.MAIL_FROM ?? '', to: recipients, subject: `${title}: ${from} to ${to}`, text: words, ...(attachments ? { attachments } : {}), html: `<p>${words.replace(link, '')}<a href="${link.replaceAll('&', '&amp;')}">${link.replaceAll('&', '&amp;')}</a></p>`, headers: {} }) : null;
+    const sent = recipients.length && mail ? await mail.send({ deliveryId: `${schedule.id}-${from}`, from: env.MAIL_FROM ?? '', to: recipients, subject: `${title}: ${from} to ${to}`, text: words, ...(attachments ? { attachments } : {}), html: `<p>${escapeHtml(words.replace(link, ''))}<a href="${link.replaceAll('&', '&amp;')}">${link.replaceAll('&', '&amp;')}</a></p>`, headers: {} }) : null;
     await ruleEvent(db, 'report schedule', 'report-delivered', {}, { schedule: schedule.id, report: schedule.report, from, to, recipients, figures, mail: !recipients.length ? 'no recipient can read reports' : sent?.status ?? 'mail not set up' }).run();
   }
 }

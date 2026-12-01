@@ -1,3 +1,4 @@
+import branding from '../branding.json';
 import { all, authority, commit, rolesFrom } from './session';
 import { event } from './events';
 import { canSee, claimNumber, loadClaim, visible, type Claim } from './claims';
@@ -74,8 +75,8 @@ export async function addComment(db: D1Database, env: Bindings, actor: Actor, id
   let notified: string | null = null;
   if (asks) {
     const mail = operatorMail(env), link = `${env.AUTH_ORIGIN}/app#/claims/${claim.id}`;
-    const words = `${actor.name} asked you about ${claimNumber(claim.number)} “${claim.title}”: “${body}” ${reply ? 'Reply above the quoted message to answer, keeping the subject unchanged. Or answer in Coaster: ' : 'Answer it in Coaster: '}${link}`;
-    const sent = mail ? await mail.send({ deliveryId: commentId, from: env.MAIL_FROM ?? '', to: [asks], subject: `${actor.name} has a question about ${claimNumber(claim.number)}${reply ? ` ${reply.subject}` : ''}`, text: words, html: `<p>${escape(words.replace(link, ''))}<a href="${link}">${link}</a></p>`, ...(reply ? { replyTo: reply.destination } : {}), headers: {} }) : null;
+    const words = `${actor.name} asked you about ${claimNumber(claim.number)} “${claim.title}”: “${body}” ${reply ? `Reply above the quoted message to answer, keeping the subject unchanged. Or answer in ${branding.name}: ` : `Answer it in ${branding.name}: `}${link}`;
+    const sent = mail ? await mail.send({ deliveryId: commentId, from: env.MAIL_FROM ?? '', to: [asks], subject: `${branding.name}: ${actor.name} has a question about ${claimNumber(claim.number)}${reply ? ` ${reply.subject}` : ''}`, text: words, html: `<p>${escape(words.replace(link, ''))}<a href="${link}">${link}</a></p>`, ...(reply ? { replyTo: reply.destination } : {}), headers: {} }) : null;
     notified = sent?.status ?? 'mail not set up';
   }
   return { comment: commentId, notified, comments: await claimComments(db, claim.id) };

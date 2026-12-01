@@ -127,6 +127,7 @@ jobs:
       matrix:
         include:
           - journey: core
+          - journey: branding
           - journey: matching
             name: matching-0
             matching: 0/3

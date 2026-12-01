@@ -1,8 +1,8 @@
 {
-  "version": "0.1.2",
-  "publicReleaseNotes": "Release carries the site bundle for the Run Edit Run catalogue.",
-  "previousVersion": "0.1.1",
+  "version": "0.1.3",
+  "publicReleaseNotes": "Use the setup name on signed-in pages and in staff email. Builds and installs on @runeditrun/rer 0.2.158.",
+  "previousVersion": "0.1.2",
   "breaking": false,
-  "agentUpdateInstructions": "Preserve private settings and receipt storage; build the pinned source and apply only the newly listed migrations. Reconnect provider accounts after restoring an archive.",
+  "agentUpdateInstructions": "Preserve src/branding.json and private settings when updating to the tagged source, then rebuild. No database migrations are required.",
   "migrations": []
 }

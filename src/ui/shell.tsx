@@ -1,3 +1,4 @@
+import branding from '../branding.json';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { batchNumber, clock, day, initials, type D } from './api';
 import { Icon } from './icons';
@@ -11,7 +12,7 @@ const roleWords = (actor: D) => {
 };
 
 function Brand() {
-  return <a className="brand" href="/app#/claims"><img className="brand-mark" src="/brand/mark.svg" alt="" /><span className="brand-name" data-rer-name>Coaster</span></a>;
+  return <a className="brand" href="/app#/claims"><img className="brand-mark" src="/brand/mark.svg" alt="" /><span className="brand-name" data-rer-name>{branding.name}</span></a>;
 }
 
 /** The white rail: the mark and wordmark, the destinations with their green marker, who is signed in at its foot.
@@ -20,7 +21,7 @@ export function Rail({ state, nav = [], current }: { state?: D; nav?: Destinatio
   const paid = state?.batches.find((b: D) => b.status === 'reimbursed');
   return <aside className="rail" aria-label="Workspace">
     <Brand />
-    {state && <nav className="nav" aria-label="Coaster">
+    {state && <nav className="nav" aria-label={branding.name}>
       {nav.map(d => <a key={d.view} href={`#/${d.view}`} className={current === d.view ? 'active' : undefined} aria-current={current === d.view ? 'page' : undefined}>
         <Icon name={d.icon} /><span>{d.label}</span>{d.count ? <span className="nav-count" aria-hidden="true" title={`${d.count} waiting`}>{d.count}</span> : null}
       </a>)}
