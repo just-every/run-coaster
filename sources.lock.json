@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f071380c864ec2ed6971eda36847319fce65b882759363ecd13b5a151085bca5",
+      "sha256": "85e08d9ec700029293ededd5fc32a644f692bd6bfd4698e709652e8f179e3de5",
       "executable": false
     },
     "DEMO.md": {
@@ -348,7 +348,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "7eae02571572dad5882f8d8c9add5a05aba98a72c586a89344d3ad29a58d5b75",
+      "sha256": "91d0ccbabbe44d9ec095ec9a0aa1644f7239df2d46c4b36935cacd54119281bf",
       "executable": false
     },
     "docs/approvals.md": {
