@@ -34,13 +34,17 @@ async function readPayroll(env: Bindings, actor: Actor, c: Connection, id: strin
 }
 export async function payrollReview(env: Bindings, actor: Actor, id: string) {
   requireThat(actor.roles.finance || actor.roles.auditor, 'Finance or auditor access required', 403);
-  const batch = await loadBatch(env.DB, id), existing = await handoff(env, id), c = await connection(env);
+  const batch = await loadBatch(env.DB, id), existing = await handoff(env, id);
+  if (batch.entity_id !== null && !existing) return { handoff: null, lines: [], payrolls: [] };
+  const c = await connection(env);
   return { handoff: publicHandoff(existing), lines: existing ? JSON.parse(existing.lines) : await payrollLines(env,batch), payrolls: actor.roles.owner && !actor.delegate && c && !existing ? (await upcoming(env,actor,c)).slice(0,1) : [] };
 }
-const batchState = (id: string, version: number) => ({ sql: "EXISTS(SELECT 1 FROM c_batches WHERE id=? AND version=? AND status='approved' AND released_at IS NOT NULL)", params: [id,version] });
+const batchState = (id: string, version: number) => ({ sql: "EXISTS(SELECT 1 FROM c_batches WHERE id=? AND version=? AND entity_id IS NULL AND status='approved' AND released_at IS NOT NULL)", params: [id,version] });
 const sendable = (id: string, version: number) => { const state=batchState(id,version),held=batchNotHeld(id); return { sql: `${state.sql} AND ${held.sql}`, params: [...state.params,...held.params] }; };
 export async function sendPayroll(env: Bindings, actor: Actor, id: string, body: Data) {
-  const auth = nativeOwner(actor), batch = await loadBatch(env.DB,id), c = await connection(env);
+  const auth = nativeOwner(actor), batch = await loadBatch(env.DB,id);
+  requireThat(batch.entity_id === null, 'The Gusto connection can send only primary-entity batches', 409);
+  const c = await connection(env);
   requireThat(c, 'Connect Gusto first', 409);
   requireThat(body.consent === true, 'Confirm the exact payroll amounts before sending');
   requireThat(batch.status === 'approved' && batch.released_at && batch.version === body.version && batch.currency === 'USD', 'Review and release this USD batch before sending; reload', 409);

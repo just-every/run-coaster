@@ -27,6 +27,7 @@ test('ADMIN-004 employees file for their assigned entities and finance reports a
     const denied = await h.post('claims', { title: 'Unassigned claim', entityId: finch.id }, t.sam, 403)
     assert.match(denied.error, /assigned to you/)
     assert.deepEqual((await h.get('state', t.sam)).claims.map(c => c.id), [legacy.id])
+    await h.get('spend?by=entity&from=2026-06-01&to=2026-06-30', t.sam, 403)
 
     await assign(finch, true)
     const settings = (await h.get('state')).legalEntitySettings
@@ -72,11 +73,23 @@ test('ADMIN-004 employees file for their assigned entities and finance reports a
       assert.match(mixed.error, /one legal entity/)
     }
     assert.deepEqual((await h.get('state', t.morgan)).batches, [])
+    const manual = []
     for (const [claim, entityId, total] of [[a, harbour.id, 1850], [b, finch.id, 3200], [original, null, 880]]) {
       const batch = await h.post('batches', { claims: [claim.id] }, t.morgan)
+      manual.push(batch)
       const read = await h.get(`batches/${batch.id}`, t.morgan)
       assert.deepEqual([read.batch.entity_id, read.batch.total_minor, read.claims.map(c => c.claim_id)], [entityId, total, [claim.id]])
     }
+    const reviewed = await Promise.all(manual.map(batch => h.post(`batches/${batch.id}/approve`, {
+      version: batch.version, expectedTotal: batch.total_minor,
+    }, t.morgan)))
+    const payroll = `batches/${reviewed[0].id}/payroll`, providerCalls = h.outbound.length
+    assert.deepEqual(await h.get(payroll), { handoff: null, lines: [], payrolls: [] })
+    assert.match((await h.post(payroll, { version: reviewed[0].version, consent: true }, h.owner, 409)).error, /only primary-entity/)
+    assert.equal(h.outbound.length, providerCalls)
+    await h.post('accounting/desktop/connect', { consent: true, company: 'Primary company.QBW' })
+    const desktop = await h.post('accounting/desktop/sync', {})
+    assert.deepEqual(desktop.requests.filter(r => r.kind === 'BillAdd').map(r => r.source), [`bill:${manual[2].id}:${employee}`])
 
     await assign(finch, true)
     const scheduledA = await file(await draft(harbour, 'Scheduled Harbour'), '21.00', 'officeworks')
@@ -107,5 +120,27 @@ test('ADMIN-004 employees file for their assigned entities and finance reports a
     await assign(harbour, true)
     const grouped = await h.post(accept, {}, t.sam)
     assert.deepEqual([grouped.claim.entity_id, grouped.claim.total_minor], [harbour.id, 1320])
+
+    let split = await draft(harbour, 'Split visit')
+    for (const merchant of ['First client', 'Second client']) {
+      split = await h.post(`claims/${split.id}/items`, {
+        version: split.version, kind: 'mileage', date: '2026-07-10', merchant,
+        distance: '12', allocations: [{ category: t.c.car }],
+      }, t.sam)
+    }
+    const pending = await h.post(`claims/${split.id}/submit`, { version: split.version }, t.sam)
+    const july = 'spend?by=entity&from=2026-07-01&to=2026-07-31'
+    assert.deepEqual((await h.get(july, t.priya)).groups.map(g => [g.key, g.approvedMinor, g.pendingMinor]), [[harbour.id, 0, 2112]])
+    const items = (await h.get(`claims/${split.id}`, t.sam)).items
+    await h.post(`claims/${split.id}/decision`, {
+      revision: pending.revision, version: pending.version, decision: 'approved', hold: [items[1].id], reason: 'Confirm the second route',
+    }, t.priya)
+    const splitDetail = await h.get(`claims/${split.id}`, t.sam)
+    const held = splitDetail.revisions.at(-1).snapshot.split.heldClaim
+    const heldDraft = (await h.get(`claims/${held}`, t.sam)).claim
+    await h.post(`claims/${held}/release`, { version: heldDraft.version, reason: 'Route confirmed' }, t.priya)
+    const heldDetail = await h.get(`claims/${held}`, t.sam)
+    assert.deepEqual([heldDetail.claim.entity_id, heldDetail.revisions[0].snapshot.entityId], [harbour.id, harbour.id])
+    assert.deepEqual((await h.get(july, t.morgan)).groups.map(g => [g.key, g.approvedMinor, g.pendingMinor]), [[harbour.id, 2112, 0]])
   } finally { await h.close() }
 })

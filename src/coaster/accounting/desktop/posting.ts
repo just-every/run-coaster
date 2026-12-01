@@ -7,11 +7,12 @@ import { ref, tag } from './xml';
 export async function preparePosting(db: D1Database) {
   const out: D1PreparedStatement[]=[];
   const add=(source:string,kind:string,payload:Data,batch?:Data)=>out.push(db.prepare(`INSERT OR IGNORE INTO c_qbd_requests(id,source,kind,payload,status,created_at)
-    SELECT ?,?,?,?,'pending',?${batch ? " WHERE EXISTS(SELECT 1 FROM c_batches WHERE id=? AND version=? AND status IN('approved','reimbursed'))" : ''}`)
+    SELECT ?,?,?,?,'pending',?${batch ? " WHERE EXISTS(SELECT 1 FROM c_batches WHERE id=? AND version=? AND entity_id IS NULL AND status IN('approved','reimbursed'))" : ''}`)
     .bind(uid(),source,kind,JSON.stringify(payload),now(),...(batch?[batch.id,batch.version]:[])));
   // Removal advances the batch version. Check that version in the insert itself, including connector-driven queues.
 
-  for(const batch of (await db.prepare("SELECT * FROM c_batches WHERE status IN('approved','reimbursed') ORDER BY number").all<Data>()).results) {
+  // This installation's Desktop connection belongs to the primary entity.
+  for(const batch of (await db.prepare("SELECT * FROM c_batches WHERE entity_id IS NULL AND status IN('approved','reimbursed') ORDER BY number").all<Data>()).results) {
     const {lines,people}=await batchLines(db,batch.id);
     requireThat(lines.reduce((n,l)=>n+l.amountMinor,0)===batch.total_minor,'Batch accounting lines do not equal its total',409);
     for(const person of people) {
@@ -19,10 +20,10 @@ export async function preparePosting(db: D1Database) {
       requireThat(own.reduce((n,l)=>n+l.amountMinor,0)===person.amountMinor,'Employee bill does not reconcile',409);
       add(source,'BillAdd',{ employee:person.email,date:batch.reviewed_at.slice(0,10),lines:own.map(l=>({account:l.account,amountMinor:l.amountMinor,merchant:l.merchant,description:l.description,costCentre:l.costCentre})),total:person.amountMinor,batch:batch.id,currency:batch.currency,expenses:[...new Map(own.filter(l=>l.itemId).map(l=>[l.itemId,{claim:l.claimId,item:l.itemId,revision:l.revision}])).values()] },batch);
       const posted=await db.prepare("SELECT txn_id FROM c_qbd_requests WHERE source=? AND status='succeeded'").bind(source).first<{txn_id:string}>();
-      if(batch.status==='reimbursed' && posted) add(`payment:${batch.id}:${person.email}`,'BillPaymentCheckAdd',{employee:person.email,date:batch.paid_on,txn:posted.txn_id,total:person.amountMinor,reference:batch.paid_reference,currency:batch.currency});
+      if(batch.status==='reimbursed' && posted) add(`payment:${batch.id}:${person.email}`,'BillPaymentCheckAdd',{employee:person.email,date:batch.paid_on,txn:posted.txn_id,total:person.amountMinor,reference:batch.paid_reference,currency:batch.currency},batch);
     }
   }
-  const claims=(await db.prepare("SELECT c.id,c.revision,r.snapshot FROM c_claims c JOIN c_revisions r ON r.claim_id=c.id AND r.revision=c.revision WHERE c.status IN('approved','batched','reimbursed') ORDER BY c.number").all<Data>()).results;
+  const claims=(await db.prepare("SELECT c.id,c.revision,r.snapshot FROM c_claims c JOIN c_revisions r ON r.claim_id=c.id AND r.revision=c.revision WHERE c.entity_id IS NULL AND c.status IN('approved','batched','reimbursed') ORDER BY c.number").all<Data>()).results;
   for(const claim of claims) for(const item of JSON.parse(claim.snapshot).items) if(item.card_charge_id && (item.card_liability ?? 'company')==='company') {
     const charge=await db.prepare('SELECT card_id FROM c_card_charges WHERE id=?').bind(item.card_charge_id).first<{card_id:string}>();
     requireThat(charge,'Card expense has no source charge',409);
@@ -47,7 +48,11 @@ export async function renderPosting(db:D1Database,row:Data) {
   const line=async (l:Data) => {
     return `<ExpenseLineAdd>${r('AccountRef',await mapped(db,'account:'+l.account))}${t('Amount',decimal(l.amountMinor))}${t('Memo',(l.merchant+' '+l.description).slice(0,4095))}${l.costCentre?r('ClassRef',await mapped(db,'class:'+l.costCentre,'Class')):''}</ExpenseLineAdd>`;
   };
-  if(row.kind==='CreditCardChargeAdd') requireThat(await db.prepare("SELECT 1 FROM c_claims WHERE id=? AND revision=? AND status IN('approved','batched','reimbursed')").bind(p.claim,p.revision).first(),'The card claim changed after it was queued; reconcile before posting',409);
+  if(row.kind==='CreditCardChargeAdd') requireThat(await db.prepare("SELECT 1 FROM c_claims WHERE id=? AND revision=? AND entity_id IS NULL AND status IN('approved','batched','reimbursed')").bind(p.claim,p.revision).first(),'The card claim changed after it was queued; reconcile before posting',409);
+  if(row.kind==='BillAdd' || row.kind==='BillPaymentCheckAdd') {
+    const batchId = row.kind==='BillAdd' ? p.batch : row.source.split(':')[1];
+    requireThat(await db.prepare('SELECT 1 FROM c_batches WHERE id=? AND entity_id IS NULL').bind(batchId).first(), 'The Desktop company can post only primary-entity batches',409);
+  }
   let body='';
   if(row.kind==='BillAdd') body=`<BillAdd>${r('VendorRef',await mapped(db,'vendor:'+p.employee,'Vendor'))}${r('APAccountRef',await mapped(db,'payable'))}${t('TxnDate',p.date)}${t('RefNumber',row.id.replaceAll('-','').slice(0,20))}${t('Memo','Coaster batch '+p.batch)}${(await Promise.all(p.lines.map(line))).join('')}</BillAdd>`;
   else if(row.kind==='CreditCardChargeAdd') body=`<CreditCardChargeAdd>${r('AccountRef',await mapped(db,'card:'+p.card))}${t('TxnDate',p.date)}${t('RefNumber',row.id.replaceAll('-','').slice(0,11))}${t('Memo','Coaster '+row.source)}${(await Promise.all(p.lines.map(line))).join('')}</CreditCardChargeAdd>`;

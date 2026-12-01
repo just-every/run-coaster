@@ -21,6 +21,7 @@ import { assertRestoredReceiptBytes, records, rejectInconsistentArchives, rows }
 
 // Every phase remains reachable through this public browser test entry point.
 const phases = {
+  'legal-entities': async () => (await import('./journeys/browser-legal-entities.mjs')).runLegalEntitiesJourney(),
   'individual-liability': async () => {
     await import('./browser-individual-liability.mjs')
     await (await import('./individual-liability-archive.mjs')).individualArchive()

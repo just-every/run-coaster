@@ -60,6 +60,9 @@ The primary business group uses the key `primary` in spend. Workspace
 `claimEntities` lists the signed-in employee's additional choices, and
 `legalEntitySettings` gives the owner the entity list and assignments.
 Assignment changes affect new claims. Existing claims keep their entity.
+The installation's QuickBooks Desktop posting and Gusto payroll connection use
+primary-entity records only. For other entities, use the batch files to pay
+through the appropriate provider, then record the payment in Coaster.
 
 ## Company-agent door
 

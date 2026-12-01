@@ -20,14 +20,16 @@ const bytes = cell => cell && typeof cell === 'object' && typeof cell.blob === '
 /** Read-only checks on the staged archive before any row is written. */
 export async function validateCoasterArchive(read, manifest) {
   const [claims, items, allocations, receipts, revisions, decisions, batches, batchClaims, keys, captureReceipts] = await Promise.all(['c_claims', 'c_items', 'c_allocations', 'c_receipts', 'c_revisions', 'c_decisions', 'c_batches', 'c_batch_claims', 'c_reimbursement_keys', 'c_capture_receipts'].map(t => read(t)));
-  const claimIds = new Set(claims.map(c => c.id)), itemIds = new Set(items.map(i => i.id));
+  const claimById = new Map(claims.map(c => [c.id, c])), itemIds = new Set(items.map(i => i.id));
+  const entityIds = new Set((await read('c_legal_entities')).map(e => e.id));
   for (const claim of claims) {
+    check(claim.entity_id == null || entityIds.has(claim.entity_id), 'claim_entity');
     const own = items.filter(i => i.claim_id === claim.id);
     check(claim.total_minor === own.reduce((n, i) => n + (!i.card_charge_id || i.card_liability==='individual'&&i.card_personal===0 ? i.amount_minor : 0), 0), 'claim_total');
     check(claim.revision === revisions.filter(r => r.claim_id === claim.id).length, 'claim_revisions');
   }
   for (const item of items) {
-    check(claimIds.has(item.claim_id), 'item_claim');
+    check(claimById.has(item.claim_id), 'item_claim');
     check(allocations.filter(a => a.item_id === item.id).reduce((n, a) => n + a.amount_minor, 0) === item.amount_minor - (item.sales_tax_minor ?? 0), 'item_split');
   }
   for (const a of allocations) check(itemIds.has(a.item_id), 'allocation_item');
@@ -40,9 +42,15 @@ export async function validateCoasterArchive(read, manifest) {
       check(body.length === 0 && original && ['owner_email', 'name', 'media_type', 'size', 'sha256', 'source', 'uploaded_by', 'uploaded_at'].every(key => r[key] === original[key]), 'receipt_bytes');
       check(typeof r.claim_id === 'string' && r.proposal_id === null && claims.some(c=>c.id===r.claim_id && c.employee_email===original.owner_email), 'receipt_claim');
     }
-    check(!r.claim_id || claimIds.has(r.claim_id), 'receipt_claim');
+    check(!r.claim_id || claimById.has(r.claim_id), 'receipt_claim');
   }
-  for (const r of revisions) { check(claimIds.has(r.claim_id), 'revision_claim'); JSON.parse(r.snapshot); }
+  for (const r of revisions) {
+    const claim = claimById.get(r.claim_id);
+    check(claim, 'revision_claim');
+    const snapshot = JSON.parse(r.snapshot);
+    // Older primary claims predate the snapshot field. A secondary claim must carry it on every revision.
+    check((snapshot.entityId ?? null) === (claim.entity_id ?? null), 'revision_entity');
+  }
   const tasks = await read('c_workflow_tasks'), requests = await read('c_requests');
   for(const t of tasks) {
     check(t.kind==='claim' ? revisions.some(r=>r.claim_id===t.record_id&&r.revision===t.revision&&JSON.parse(r.snapshot).workflow) : requests.some(r=>r.id===t.record_id&&r.workflow), 'workflow_task_record');
@@ -68,7 +76,15 @@ export async function validateCoasterArchive(read, manifest) {
     }
   }
 
-  for (const b of batches) check(b.total_minor === batchClaims.filter(x => x.batch_id === b.id).reduce((n, x) => n + x.amount_minor, 0), 'batch_total');
+  for (const b of batches) {
+    const included = batchClaims.filter(x => x.batch_id === b.id);
+    check(b.entity_id == null || entityIds.has(b.entity_id), 'batch_entity');
+    check(included.every(x => {
+      const claim = claimById.get(x.claim_id);
+      return claim && (claim.entity_id ?? null) === (b.entity_id ?? null);
+    }), 'batch_entity');
+    check(b.total_minor === included.reduce((n, x) => n + x.amount_minor, 0), 'batch_total');
+  }
   for (const k of keys) check(batchClaims.some(x => x.batch_id === k.batch_id && x.claim_id === k.claim_id), 'reimbursement_key');
   if((await read('c_import_card_undo')).length)throw new PortabilityError('coaster_import_card_undo',409);
   const cards=await read('c_cards'), charges=await read('c_card_charges'), files=await read('c_statement_files'), events=await read('c_events');

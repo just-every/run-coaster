@@ -58,6 +58,7 @@ export function PayrollBatch({ batch, payroll, error, reload }: { batch: D; payr
   const [notice, setNotice] = useState('');
   const handoff = payroll?.handoff, lines = handoff?.lines ?? payroll?.lines ?? [];
   const ready = batch.status === 'approved' && !!batch.released_at;
+  if (payroll && batch.entity_id && !handoff) return null;
   return <section className="panel-block" aria-label="Gusto sandbox payroll">
     <h3>Gusto sandbox</h3>
     <p role="status" aria-live="polite">{notice}</p>
