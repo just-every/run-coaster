@@ -60,6 +60,8 @@ async function validateCardAdjustments(read, corrections, revisions, events, che
   if (!adjustments.length) return;
   const [ledger, statements, charges] = await Promise.all(['c_card_ledger', 'c_card_statements', 'c_card_charges'].map(read));
   const byId = new Map(ledger.map(l => [l.id, l])), byStatement = new Map(statements.map(s => [s.id, s]));
+  const closingSeq = new Map(events.filter(e => e.action === 'card-statement-closed').map(e => [JSON.parse(e.detail).statement, e.seq]));
+  const correctionSeq = new Map(events.filter(e => e.action === 'expense-account-code-corrected').map(e => [JSON.parse(e.detail).correction, e.seq]));
   const byCharge = new Map(charges.map(c => [c.id, c])), bySequence = new Map();
   const byCode = new Map(corrections.map(c => [c.id, c]));
   const day = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
@@ -67,9 +69,16 @@ async function validateCardAdjustments(read, corrections, revisions, events, che
     const purchase = byId.get(row.purchase_id), statement = purchase && byStatement.get(purchase.statement_id);
     const charge = purchase && byCharge.get(purchase.ref), code = byCode.get(row.correction_id);
     const key = JSON.stringify([row.purchase_id, row.sequence]), prior = bySequence.get(JSON.stringify([row.purchase_id, row.sequence-1]));
-    check(purchase?.kind === 'purchase' && statement?.closed_at && charge?.card_id === purchase.card_id);
+    check(purchase?.kind === 'purchase' && statement?.closed_at && statement.card_id === purchase.card_id && charge?.card_id === purchase.card_id);
     check(Number.isInteger(row.sequence) && row.sequence > 0 && !bySequence.has(key) && (row.sequence === 1 || prior));
     check(day(row.posted_on) && row.posted_on > statement.period_end && Number.isFinite(Date.parse(row.posted_at)) && row.posted_at >= statement.closed_at);
+    // Later closes may cover an earlier adjustment date. History sequence gives the actual write order.
+    const adjusted = correctionSeq.get(row.correction_id);
+    check(!statements.some(s => {
+      if (s.card_id !== purchase.card_id || !s.closed_at || s.period_end < row.posted_on) return false;
+      const closed = closingSeq.get(s.id);
+      return closed !== undefined && adjusted !== undefined ? closed < adjusted : s.closed_at < row.posted_at;
+    }));
     check(!prior || (row.posted_on >= prior.posted_on && row.posted_at >= prior.posted_at));
     check(typeof row.replacement_account === 'string' && row.replacement_account.startsWith('Expense · ') && row.replacement_account !== (prior?.replacement_account ?? purchase.debit_account));
     if (code) {

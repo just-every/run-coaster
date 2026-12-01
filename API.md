@@ -643,7 +643,9 @@ total and returns it to draft for renewed review. Later batches freeze the chose
 correction for accounting CSV and XLSX. Retained selections alone are never
 posting evidence. Eligibility checks the expense identities in its actual posting
 request or its own native card entry, and refuses an undated correction to a
-closed posting with 409.
+closed posting with 409. An authorized attempt to correct a closed native card
+purchase without a date or with a date in a locked period adds a numbered
+`card-correction-period-locked` history line.
 
 For a split in a closed native card posting, the same request accepts
 `postedOn` (YYYY-MM-DD). Use a date after the card's latest closed statement

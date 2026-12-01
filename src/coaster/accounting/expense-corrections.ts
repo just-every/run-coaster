@@ -33,9 +33,9 @@ const postingFacts = (claim: string, item: string): Sql => ({ sql: `SELECT json_
  ORDER BY id)`, params: [claim,item,claim,claim,item,claim,item,claim,item] });
 const valueOf = async (db: D1Database, s: Sql) => (await db.prepare(s.sql).bind(...s.params).first<{facts:string}>())!.facts;
 
-type CardPurchase = { id: string; item_id: string; card_id: string; statement_id: string; closed_at: string; closed_through: string; amount_minor: number; debit_account: string };
+type CardPurchase = { id: string; item_id: string; card_id: string; statement_id: string; ref: string; closed_at: string; closed_through: string; amount_minor: number; debit_account: string };
 async function closedCardPurchases(db: D1Database, claim: string) {
-  return (await db.prepare(`SELECT l.id,i.id AS item_id,l.card_id,l.statement_id,s.closed_at,l.amount_minor,l.debit_account,
+  return (await db.prepare(`SELECT l.id,i.id AS item_id,l.card_id,l.statement_id,l.ref,s.closed_at,l.amount_minor,l.debit_account,
     (SELECT MAX(period_end) FROM c_card_statements WHERE card_id=l.card_id AND closed_at IS NOT NULL) AS closed_through
     FROM c_items i JOIN c_card_ledger l ON l.ref=i.card_charge_id AND l.kind='purchase'
     JOIN c_card_statements s ON s.id=l.statement_id AND s.closed_at IS NOT NULL
@@ -48,15 +48,17 @@ function matchesPostedSplit(purchases: CardPurchase[], item: Data, revision: num
   if (!purchases.length || purchases.length !== item.allocations.length) return false;
   return purchases.every((p, allocation) => {
     const part = item.allocations[allocation];
-    if (p.statement_id !== purchases[0].statement_id || p.amount_minor !== part.amount_minor) return false;
-    if (purchases.length === 1) return true;
+    if (p.ref !== item.card_charge_id || p.statement_id !== purchases[0].statement_id || p.amount_minor !== part.amount_minor) return false;
     const beforeClose = rows.filter(c => c.posted_on === null && c.at <= p.closed_at);
     return p.debit_account === expenseAccount(effectiveCode(beforeClose, revision, item.id, allocation, part.account_code), part.category_name);
   });
 }
 
-export async function cardCorrectionPeriods(db: D1Database, claim: Claim, items: Data[], rows: Correction[]) {
-  if (!items.some(i => i.card_charge_id)) return {};
+export async function cardCorrectionPeriods(db: D1Database, actor: Actor, claim: Claim, items: Data[], rows: Correction[]) {
+  if (actor.kind !== 'person' || actor.publicCredential || !items.some(i => i.card_charge_id)
+      || !['submitted', 'approved'].includes(claim.status) || claim.batch_id) return {};
+  const auth = correctionAuthority(actor, claim);
+  if (!await db.prepare(`SELECT 1 WHERE ${auth.sql}`).bind(...auth.params).first()) return {};
   const purchases = await closedCardPurchases(db, claim.id);
   return Object.fromEntries(items.flatMap(item => {
     const own = purchases.filter(p => p.item_id === item.id);
@@ -72,11 +74,8 @@ async function prepareCardAdjustment(db: D1Database, claim: Claim, item: Data, a
   const purchase = purchases[allocation];
   const latest = await db.prepare('SELECT sequence,posted_on,replacement_account FROM c_card_ledger_adjustments WHERE purchase_id=? ORDER BY sequence DESC LIMIT 1')
     .bind(purchase.id).first<{ sequence: number; posted_on: string; replacement_account: string }>();
-  requireThat(postedOn > purchase.closed_through, `Choose a posting date after the last closed card statement (${purchase.closed_through})`, 409);
-  requireThat(!latest || postedOn >= latest.posted_on, 'Choose a posting date on or after the last correction to this split', 409);
   const replacement = expenseAccount(code, item.allocations[allocation].category_name);
-  requireThat(replacement !== (latest?.replacement_account ?? purchase.debit_account), 'Choose a different posted account', 409);
-  return { purchase, sequence: (latest?.sequence ?? 0) + 1, postedOn, replacement };
+  return { purchase, latest, sequence: (latest?.sequence ?? 0) + 1, postedOn, replacement };
 }
 
 export async function correctCoding(db: D1Database, actor: Actor, id: string, b: Data) {
@@ -96,19 +95,42 @@ export async function correctCoding(db: D1Database, actor: Actor, id: string, b:
   const facts = postingFacts(id, item.id), observed = await valueOf(db, facts);
   const closed = (JSON.parse(observed) as Data[]).filter(p => p.closed);
   const dated = b.postedOn !== undefined;
-  requireThat(!closed.length || dated, 'This expense has its own closed-period entry; use a dated reversal and new entry', 409);
-  requireThat(!dated || (closed.length > 0 && closed.every(p => p.ledger === 'card')), 'A dated correction requires a closed native card posting without a closed connected ledger posting', 409);
-  const adjustment = dated ? await prepareCardAdjustment(db, claim, item, b.allocation, rows, code, b.postedOn) : null;
-  const state = (version: number, expectedSequence: number, after: boolean): Sql => ({ sql: `EXISTS(SELECT 1 FROM c_claims c WHERE c.id=? AND c.version=? AND c.revision=? AND c.status IN ('submitted','approved') AND c.batch_id IS NULL)
+  const state = (version: number, expectedSequence: number): Sql => ({ sql: `EXISTS(SELECT 1 FROM c_claims c WHERE c.id=? AND c.version=? AND c.revision=? AND c.status IN ('submitted','approved') AND c.batch_id IS NULL)
     AND NOT EXISTS(SELECT 1 FROM c_batch_claims WHERE claim_id=?)
     AND COALESCE((SELECT MAX(sequence) FROM c_coding_corrections WHERE claim_id=? AND revision=? AND item_id=? AND allocation=?),0)=?
-    AND (SELECT snapshot FROM c_revisions WHERE claim_id=? AND revision=?)=? AND (${facts.sql})=?${adjustment ? `
-    AND NOT EXISTS(SELECT 1 FROM c_card_statements WHERE card_id=? AND closed_at IS NOT NULL AND period_end>=?)
-    AND COALESCE((SELECT MAX(sequence) FROM c_card_ledger_adjustments WHERE purchase_id=?),0)=?` : ''}`,
-    params: [id,version,claim.revision,id,id,claim.revision,item.id,b.allocation,expectedSequence,id,claim.revision,revision!.snapshot,...facts.params,observed,
-      ...(adjustment ? [adjustment.purchase.card_id,adjustment.postedOn,adjustment.purchase.id,adjustment.sequence-(after ? 0 : 1)] : [])] });
-  const combine = (s: Sql): Sql => ({sql:`(${auth.sql}) AND (${s.sql})`,params:[...auth.params,...s.params]});
-  const condition = combine(state(claim.version,sequence,false)); condition.after = combine(state(claim.version+1,sequence+1,true));
+    AND (SELECT snapshot FROM c_revisions WHERE claim_id=? AND revision=?)=? AND (${facts.sql})=?`,
+    params: [id,version,claim.revision,id,id,claim.revision,item.id,b.allocation,expectedSequence,id,claim.revision,revision!.snapshot,...facts.params,observed] });
+  const combine = (...checks: Sql[]): Sql => ({sql:[auth,...checks].map(s=>`(${s.sql})`).join(' AND '),params:[auth,...checks].flatMap(s=>s.params)});
+  const beforeState = state(claim.version, sequence);
+  const nativeClosed = closed.some(p => p.ledger === 'card');
+  const lockedMessage = 'This expense has its own closed-period entry; use a dated reversal and new entry';
+  const refuseNativeLock = async (message: string, postedOn: string | null, closedThrough?: string) => {
+    await commit(db, combine(beforeState), [
+      event(db, actor, 'card-correction-period-locked', {claim:id}, {
+        revision: claim.revision, item: item.id, allocation: b.allocation, postedOn, closedThrough, channel: 'app',
+      }),
+    ]);
+    requireThat(false, message, 409);
+  };
+  if (!dated && nativeClosed) await refuseNativeLock(lockedMessage, null);
+  requireThat(!closed.length || dated, lockedMessage, 409);
+  requireThat(!dated || (nativeClosed && closed.every(p => p.ledger === 'card')), 'A dated correction requires a closed native card posting without a closed connected ledger posting', 409);
+  const adjustment = dated ? await prepareCardAdjustment(db, claim, item, b.allocation, rows, code, b.postedOn) : null;
+  if (adjustment) {
+    const { postedOn, purchase, latest, replacement } = adjustment;
+    if (postedOn <= purchase.closed_through) {
+      await refuseNativeLock(`Choose a posting date after the last closed card statement (${purchase.closed_through})`, postedOn, purchase.closed_through);
+    }
+    requireThat(!latest || postedOn >= latest.posted_on, 'Choose a posting date on or after the last correction to this split', 409);
+    requireThat(replacement !== (latest?.replacement_account ?? purchase.debit_account), 'Choose a different posted account', 409);
+  }
+  const adjustmentState = (sequence: number): Sql[] => adjustment ? [{
+    sql: `NOT EXISTS(SELECT 1 FROM c_card_statements WHERE card_id=? AND closed_at IS NOT NULL AND period_end>=?)
+      AND COALESCE((SELECT MAX(sequence) FROM c_card_ledger_adjustments WHERE purchase_id=?),0)=?`,
+    params: [adjustment.purchase.card_id,adjustment.postedOn,adjustment.purchase.id,sequence],
+  }] : [];
+  const condition = combine(beforeState, ...adjustmentState((adjustment?.sequence ?? 1)-1));
+  condition.after = combine(state(claim.version+1, sequence+1), ...adjustmentState(adjustment?.sequence ?? 0));
   const correction = uid(), at = now();
   await commit(db, condition, [
     db.prepare('INSERT INTO c_coding_corrections(id,claim_id,revision,item_id,allocation,sequence,before_code,after_code,reason,actor_email,on_behalf_of,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(correction,id,claim.revision,item.id,b.allocation,sequence+1,before,code,reason,actor.delegate?.email ?? actor.email,actor.delegate ? actor.email : null,at),
@@ -116,7 +138,7 @@ export async function correctCoding(db: D1Database, actor: Actor, id: string, b:
       .bind(correction,adjustment.purchase.id,adjustment.sequence,adjustment.replacement,adjustment.postedOn,at)] : []),
     db.prepare('UPDATE c_claims SET version=version+1,updated_at=? WHERE id=?').bind(at,id),
     event(db,actor,'expense-account-code-corrected',{claim:id},{correction,revision:claim.revision,item:item.id,allocation:b.allocation,sequence:sequence+1,before,after:code,reason,
-      ...(adjustment ? { postedOn: adjustment.postedOn, purchase: adjustment.purchase.id } : {})}),
+      ...(adjustment ? { postedOn: adjustment.postedOn, purchase: adjustment.purchase.id, channel: 'app' } : {})}),
   ]);
   return loadClaim(db,id);
 }

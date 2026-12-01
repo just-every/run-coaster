@@ -148,7 +148,11 @@ export async function closeReconciliation(db: D1Database, actor: Actor, id: stri
   const before = await cardAccountMinor(db, a.card);
   const after = before + lines.reduce((n, l) => n + (l.credit.startsWith('Card liability') ? l.amountMinor : 0) - (l.debit.startsWith('Card liability') ? l.amountMinor : 0), 0);
   requireThat(after === s.statement_minor, 'The ledger entries do not reach the statement balance; nothing was closed', 409);
-  await commit(db, all(authority(actor, 'finance'), isOpen(id),
+  await commit(db, all(authority(actor, 'finance'), {
+    sql: `EXISTS(SELECT 1 FROM c_card_statements WHERE id=? AND closed_at IS NULL AND opening_minor=? AND statement_minor=?)
+      AND (SELECT id FROM c_card_statements WHERE card_id=? AND closed_at IS NOT NULL ORDER BY period_end DESC LIMIT 1) IS ?`,
+    params: [id, s.opening_minor, s.statement_minor, s.card_id, prior?.id ?? null],
+  },
     { sql: "(SELECT COUNT(*)||':'||COALESCE(SUM(amount_minor),0) FROM c_card_charges WHERE card_id=?)||':'||(SELECT COUNT(*) FROM c_card_statement_resolutions WHERE statement_id=?)=?", params: [s.card_id, id, a.signature] },
     { sql: `(${claimVersions})=?`, params: [s.card_id, coding] }), [
     db.prepare('UPDATE c_card_statements SET closed_by=?,closed_at=? WHERE id=? AND closed_at IS NULL').bind(actor.email, at, id),
