@@ -74,9 +74,15 @@ export async function runFeedHealthJourney() {
     let reports=await runReport()
     assert.match(await reports.locator('tbody').innerText(),/2031-06-29\s+uncovered/)
     await shot('uncovered-report',reports)
+    const retry=section.getByRole('button',{name:'Retry delivery for 2031-06-29',exact:true})
+    await retry.click()
+    await section.getByRole('alert').getByText('No verified file has arrived for 2031-06-29.',{exact:false}).waitFor()
     issuer.files.set(n(2103)+'.csv','Date,Merchant,Amount,Card,Transaction,Sequence,Period start,Period end\n2031-06-28,'+n(2104)+',23.17,1111,'+n(2105)+','+n(2106)+',2031-06-29,2031-06-29\n')
     console.log('Feed browser: reading late file')
-    await server.scheduled(Date.parse('2031-06-30T11:17:00Z'))
+    await retry.click()
+    await section.getByRole('status').getByText('Delivery recovered for 2031-06-29.',{exact:true}).waitFor()
+    await retry.waitFor({state:'hidden'})
+    await section.getByRole('button',{name:'Retry delivery for 2031-06-30',exact:true}).waitFor()
     console.log('Feed browser: late file received')
     await page.goto(server.origin+'/app#/settings');await page.reload()
     await section.getByRole('heading',{name:n(2101),exact:true}).waitFor()
@@ -102,6 +108,20 @@ export async function runFeedHealthJourney() {
     await form.getByRole('button',{name:'Schedule report',exact:true}).click()
     await reports.getByText(/Feed coverage · Last US business day/).waitFor()
     await shot('covered-report-and-schedule',reports)
+    // An exact file from the upload door cannot stand in for the issuer delivery's own retained source.
+    const scheduledFile='Date,Merchant,Amount,Card,Transaction,Sequence,Period start,Period end\n2031-06-30,'+n(2107)+',32.17,1111,'+n(2108)+','+n(2109)+',2031-06-30,2031-06-30\n'
+    const upload={name:'scheduled.csv',format:'csv',issuer:n(2101),category,
+      mapping:{dateFormat:'YYYY-MM-DD',sign:'purchases-positive',postedDate:'Date',description:'Merchant',amount:'Amount',card:'Card',transactionId:'Transaction',sequence:'Sequence',periodStart:'Period start',periodEnd:'Period end'},
+      content:scheduledFile}
+    const preview=await api(owner.context,server.origin,'statements/preview',upload)
+    assert.equal(preview.importable,1)
+    await api(owner.context,server.origin,'statements/commit',{...upload,fingerprint:preview.fingerprint})
+    assert.match(await (await runReport()).locator('tbody').innerText(),/2031-06-30\s+uncovered/)
+    issuer.files.set(upload.name,scheduledFile)
+    await server.scheduled(Date.parse('2031-06-30T17:17:00Z'))
+    assert.match(await (await runReport()).locator('tbody').innerText(),/2031-06-30\s+covered/)
+    const feedState=await api(owner.context,server.origin,endpoint)
+    assert.equal(feedState.deliveries.find(d=>d.coverage_date==='2031-06-30').charges,0)
     await owner.context.close();owner=undefined;await browser.close();browser=undefined;await server.close();server=undefined
     await command(root,['export','--output','exports/feed-health.rer'])
     const archive=join(evidence,'feed-health.rer');await copyFile(join(root,'exports/feed-health.rer'),archive)

@@ -70,7 +70,7 @@
     }
   ],
   "nonGoals": [
-    "Card issuing or card feeds",
+    "Card issuing",
     "Moving money or payment files",
     "Payroll and travel booking",
     "OCR or model receipt reading",
@@ -182,6 +182,17 @@
         "Accounts, classes, customers, vendors and employees from the connected Desktop company",
         "Consented qbXML responses carry account references, expense dates, amounts and descriptions, employee vendor references, recorded payment references and journal entries; no private receipt original is sent",
         "Password hashes and live tickets are excluded from installation archives; request identities and ordered audit history are retained"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "sftp-program-feed",
+      "required": false,
+      "requiredWhen": "An owner, admin or finance member consents to a specific issuer directory and a scheduled poll or dated retry runs",
+      "why": "Read mapped CSV files from an issuer-authorized SFTP directory for card charges and dated delivery recovery.",
+      "data": [
+        "SSH username, public key and authentication signature sent only to the configured issuer after host key verification. The private key stays sealed in the installation and is excluded from archives.",
+        "Read-only SFTP requests list the configured directory and read issuer file paths. Coaster sends no member, claim or transaction data to the issuer."
       ],
       "adapters": []
     },

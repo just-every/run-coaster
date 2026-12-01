@@ -6,7 +6,7 @@ export type SftpCredentials = { host: string; port: number; username: string; pr
 export type Delivery = { name: string; content: string; size: number };
 
 /** Real SSH public-key authentication and host-key verification over the Worker's outbound TCP socket. */
-export async function pullDeliveries(credentials: SftpCredentials, authorized: () => Promise<void>, receive: (file: Delivery) => Promise<void>, knownNames: ReadonlySet<string> = new Set(), polled: () => Promise<void> = async () => {}) {
+export async function pullDeliveries(credentials: SftpCredentials, authorized: () => Promise<void>, receive: (file: Delivery) => Promise<void | boolean>, knownNames: ReadonlySet<string> = new Set(), polled: () => Promise<void> = async () => {}) {
   await authorized();
   const client = await connect({ host: credentials.host, port: credentials.port, username: credentials.username, auth: { kind: 'privateKey', privateKey: credentials.privateKey }, hostKeyFingerprint: credentials.hostKeyFingerprint, timeoutMs: 15_000 });
   const deadline = setTimeout(() => { void client.close().catch(() => {}); }, 45_000);
@@ -46,7 +46,7 @@ export async function pullDeliveries(credentials: SftpCredentials, authorized: (
       try { content = new TextDecoder('utf-8', { fatal: true }).decode(data); }
       catch { throw new Fault(409, 'An SFTP delivery is not UTF-8 CSV'); }
       await authorized();
-      await receive({ name: entry.name, content, size });
+      if (await receive({ name: entry.name, content, size })) return;
     }
   } finally { clearTimeout(deadline); await client.close().catch(() => {}); }
 }

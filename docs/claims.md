@@ -65,7 +65,7 @@ The owner can review optional AI costs in Settings before enabling receipt readi
 
 Generated from the Status table in [CONTRACT.md](https://github.com/just-every/run-coaster/blob/main/CONTRACT.md). That source retains the acceptance requirements, current evidence and remaining work for each clause.
 
-**117 clauses: 60 done, 38 partial, 19 missing.**
+**117 clauses: 60 done, 39 partial, 18 missing.**
 
 | Clause | Title | Kind | Status |
 | --- | --- | --- | --- |
@@ -167,7 +167,7 @@ Generated from the Status table in [CONTRACT.md](https://github.com/just-every/r
 | AGENT-001 | The spend agent closes every expense | push-further | partial |
 | AGENT-002 | Resolve unclear receipts with one question | push-further | done |
 | AGENT-003 | Preview a policy change before adopting it | push-further | done |
-| AGENT-004 | Repair feed and accounting handoffs | push-further | missing |
+| AGENT-004 | Repair feed and accounting handoffs | push-further | partial |
 | AGENT-005 | Policy review agent with cited reasons | push-further | done |
 | AGENT-006 | Fraud and anomaly investigation | push-further | done |
 | AGENT-007 | Conversational expenses and spend questions | push-further | partial |

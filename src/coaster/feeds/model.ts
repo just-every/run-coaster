@@ -7,6 +7,10 @@ import type { Sql } from '../session';
 export type Feed = { liability: 'company' | 'individual'; delivery_time: string | null; delivery_timezone: string | null; grace_minutes: number | null; expected_from: string | null; id: string; issuer: string; credentials_sealed: string | null; mapping: string; category_id: string; cost_centre: string; interval_minutes: number; enabled: number; version: number; next_run_at: number; last_success_at: string | null; last_error: string | null; connected_by: string; connected_at: string; disconnected_at: string | null; lease_id: string | null; lease_until: number };
 export const feed = (db: D1Database, id: string) => db.prepare('SELECT * FROM c_program_feeds WHERE id=?').bind(id).first<Feed>();
 export const feedState = (id: string, version: number): Sql => ({ sql: 'EXISTS(SELECT 1 FROM c_program_feeds WHERE id=? AND version=? AND enabled=1)', params: [id, version] });
+export function hasDeliveryPeriodMapping(f: Feed) {
+  const { periodStart, periodEnd } = JSON.parse(f.mapping);
+  return Boolean(periodStart && periodEnd);
+}
 export function connectionAuthority(actor: Actor) {
   requireThat(actor.kind === 'person' && !actor.delegate && !actor.publicCredential, 'Use your own native sign-in to connect a program feed', 403);
   needRow(actor, 'connections'); return rowAuthority(actor, 'connections');
