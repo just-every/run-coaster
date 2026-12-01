@@ -5112,7 +5112,7 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "ef3d97ee5bc4471b48e150a39c14c98704673600d8119d26f224e5b06b05f0b1",
+      "sha256": "926d6de2054a117487d0a40a7ab3139ae025ab64b184f9219dff03aa8de3f0b5",
       "executable": false
     },
     "src/ui/shell.tsx": {
