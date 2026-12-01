@@ -6,6 +6,7 @@ import { api, PEOPLE, session } from '../browser-journey.mjs'
 /** Finance's statement-file reconciliation: differences, correction, explicit permanent close and read-only end state. */
 export async function statementScreens(browser, root, origin, owner, evidence) {
   const category = (await api(owner.context, origin, 'state')).categories.find(c => c.name === 'Office supplies').id
+  const journals = []
   for (const width of [1440, 390]) {
     const issuer = `Synthetic Card ${width}`, finance = await session(browser, root, origin, 'finance', width), { page } = finance
     try {
@@ -56,8 +57,11 @@ export async function statementScreens(browser, root, origin, owner, evidence) {
           page.waitForEvent('download'),
           period.getByRole('link', { name: `Download journal ${format}`, exact: true }).click(),
         ])
-        assert.match(download.suggestedFilename(), new RegExp(`^coaster-card-journal-2026-09-30-[\\da-f-]+\\.${format.toLowerCase()}$`))
+        const filename = download.suggestedFilename()
+        const match = filename.match(new RegExp(`^coaster-card-journal-2026-09-30-([\\da-f-]+)\\.${format.toLowerCase()}$`))
+        assert.ok(match, filename)
         assert.equal(await download.failure(), null)
+        journals.push({ id: match[1], format: format.toLowerCase(), filename, bytes: await readFile(await download.path()) })
       }
       await period.locator('summary').filter({ hasText: 'Card liability ledger entries' }).click()
       await period.getByText('Debit: Card liability', { exact: false }).first().waitFor()
@@ -68,6 +72,7 @@ export async function statementScreens(browser, root, origin, owner, evidence) {
       await section.getByText(/The card liability account matches the statement balance: AUD 352.65/).waitFor()
     } finally { await finance.context.close() }
   }
+  return journals
 }
 
 async function screenshot(page, evidence, name, width) {

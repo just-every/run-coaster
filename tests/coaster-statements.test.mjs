@@ -5,6 +5,7 @@ import { preserveCardCustody2 } from './journeys/card-custody-2.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { parseCsv } from '../src/coaster/imports/csv-parser.mjs'
 import { agency, harness } from './harness.mjs'
 import { unzip } from './journeys/operations-support.mjs'
 
@@ -88,6 +89,13 @@ test('FEED-005 a statement with one missing charge and one refund is reconciled 
   await h.get('statements/reconciliations/missing/journal.csv', t.morgan, 404)
   await h.get(`${journal}.iif`, t.morgan, 404)
   assert.equal((await h.send(`/api/coaster/${journal}.xlsx`, undefined, '', { authorization: `Bearer ${key.token}` })).status, 401)
+  const other = await harness()
+  try {
+    await other.get(`${journal}.csv`, other.owner, 404)
+    await other.get(`${journal}.xlsx`, other.owner, 404)
+    await other.get(`${journal}.csv`, t.morgan, 401)
+    assert.equal((await other.db.prepare("SELECT COUNT(*) AS n FROM c_events WHERE action='card-statement-journal-exported'").first()).n, 0)
+  } finally { await other.close() }
   await assertJournalDownloads(h, journal, closed, t.morgan, audrey)
   const exports = (await h.get('history?q=card-statement-journal-exported')).lines.toSorted((a, b) => a.seq - b.seq)
   assert.deepEqual(exports.map(l => [l.actor_email, l.channel, l.detail]), [
@@ -115,19 +123,20 @@ async function assertJournalDownloads(h, journal, closed, finance, auditor) {
     return response
   }
   const source = await download('csv', finance, 'text/csv; charset=utf-8')
-  const csvRows = (await source.text()).trim().split('\r\n').map(row => row.slice(1, -1).split('\",\"'))
+  const csv = parseCsv(await source.text())
+  const csvRows = csv.rows.map(row => csv.headers.map(column => row[column]))
   const book = await download('xlsx', auditor, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   const sheet = unzip(Buffer.from(await book.arrayBuffer()))['xl/worksheets/sheet1.xml'].toString()
   const sheetRows = [...sheet.matchAll(/<row r="\d+">(.*?)<\/row>/g)].map(([, row]) =>
     [...row.matchAll(/<c r="[A-I]\d+"(?: t="inlineStr"><is><t xml:space="preserve">([^<]*)<\/t><\/is>|><v>([^<]+)<\/v>)<\/c>/g)]
       .map(([, label, value]) => value === undefined ? label : Number(value)))
   const header = ['seq', 'posted_on', 'kind', 'debit_account', 'debit', 'credit_account', 'credit', 'ref', 'memo']
-  assert.deepEqual(csvRows[0], header)
+  assert.deepEqual(csv.headers, header)
   assert.deepEqual(sheetRows[0], header)
   const entries = closed.ledger.entries
-  assert.deepEqual(csvRows.slice(1), entries.map(e => [String(e.seq), e.posted_on, e.kind, e.debit_account, (e.amount_minor / 100).toFixed(2), e.credit_account, (e.amount_minor / 100).toFixed(2), e.ref, e.memo]))
+  assert.deepEqual(csvRows, entries.map(e => [String(e.seq), e.posted_on, e.kind, e.debit_account, (e.amount_minor / 100).toFixed(2), e.credit_account, (e.amount_minor / 100).toFixed(2), e.ref, e.memo]))
   assert.deepEqual(sheetRows.slice(1), entries.map(e => [e.seq, e.posted_on, e.kind, e.debit_account, e.amount_minor / 100, e.credit_account, e.amount_minor / 100, e.ref, e.memo]))
-  for (const rows of [csvRows.slice(1), sheetRows.slice(1)]) {
+  for (const rows of [csvRows, sheetRows.slice(1)]) {
     const liability = 'Card liability · Synthetic Card ····2222'
     const totals = rows.reduce((sum, [, , , debitAccount, debit, creditAccount, credit]) => {
       const dr = Math.round(Number(debit) * 100), cr = Math.round(Number(credit) * 100)

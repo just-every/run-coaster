@@ -11,6 +11,7 @@ import {statementScreens,statementPrivacyScreens} from './screens-statements.mjs
 import {readingEdge,readingScreens} from './screens-reading.mjs'
 import {automaticCodingScreens} from './screens-automatic-coding.mjs'
 import {importPrivateStatements,scanStatementArchive,rejectUnsafeStatementArchives,verifyPrivateStatementDownloads} from '../statement-archive.mjs'
+import {unzip} from './operations-support.mjs'
 
 export async function runMatchingJourney() {
   const evidence=resolve(process.env.COASTER_EVIDENCE??'.cache/card-matching-proof')
@@ -150,7 +151,7 @@ export async function runMatchingJourney() {
     assert.deepEqual(JSON.parse(heldDetail.items[0].card_match_basis),JSON.parse(detail.items.find(i=>i.id===attachment.itemId).card_match_basis))
     await api(manager.context,server.origin,`claims/${held.id}/release`,{version:held.version,acknowledge:true})
     await manager.context.close();await employee.context.close()
-    await statementScreens(browser,root,server.origin,owner,evidence)
+    const journals=await statementScreens(browser,root,server.origin,owner,evidence)
     if(part===0){await automaticCodingScreens(browser,root,server.origin,evidence);await readingScreens(browser,root,server.origin,evidence,readerEdge)}
     // FEED-005: reconciled and closed statements (their resolutions, ledger and history) ride the same archive round trip.
     const kept=(await api(owner.context,server.origin,'statements')).files.find(f=>f.name==='synthetic-kept-match.csv')
@@ -217,6 +218,15 @@ export async function runMatchingJourney() {
     server=await start(restored,restorePort,{readingEdge:readerEdge});browser=await launch()
     const restoredOwner=await session(browser,restored,server.origin,'owner',1440)
     await verifyPrivateStatementDownloads(statementDoor(restoredOwner.context,server.origin),privateStatements)
+    for (const { id, format, filename, bytes } of journals) {
+      const response = await restoredOwner.context.request.get(`${server.origin}/api/coaster/statements/reconciliations/${id}/journal.${format}`)
+      assert.equal(response.status(), 200)
+      assert.equal(response.headers()['content-disposition'], `attachment; filename="${filename}"`)
+      const restoredBytes = await response.body()
+      // XLSX package timestamps reflect download time. The workbook parts must be identical.
+      if (format === 'xlsx') assert.deepEqual(unzip(restoredBytes), unzip(bytes))
+      else assert.deepEqual(restoredBytes, bytes)
+    }
     await inviteRestoredPerson(restoredOwner.context,server.origin,PEOPLE.employee)
     await restoredOwner.context.close()
     const restoredEmployee=await session(browser,restored,server.origin,'employee',390)

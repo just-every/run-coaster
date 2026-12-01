@@ -1,4 +1,4 @@
-import { authority, commit, need } from './session';
+import { all, authority, commit, need } from './session';
 import { needRow, rowAuthority } from './permissions';
 import { event } from './events';
 import { batchLines, batchNumber, csv, loadBatch, type Batch } from './batches';
@@ -122,7 +122,8 @@ export async function statementJournalFile(db: D1Database, actor: Actor, id: str
     return [e.seq, e.posted_on, e.kind, e.debit_account, value, e.credit_account, value, e.ref, e.memo];
   });
   const file = spreadsheet([['seq', 'posted_on', 'kind', 'debit_account', 'debit', 'credit_account', 'credit', 'ref', 'memo'], ...rows], format);
-  await commit(db, rowAuthority(actor, 'exportFiles'), [event(db, actor, 'card-statement-journal-exported', {}, { statement: id, format, rows: rows.length, statementMinor: statement.statement_minor })]);
+  const closedVersion = { sql: 'EXISTS(SELECT 1 FROM c_card_statements WHERE id=? AND closed_at=? AND statement_minor=?)', params: [id, statement.closed_at, statement.statement_minor] };
+  await commit(db, all(rowAuthority(actor, 'exportFiles'), closedVersion), [event(db, actor, 'card-statement-journal-exported', {}, { statement: id, format, rows: rows.length, statementMinor: statement.statement_minor })]);
   return download(file.body, file.type, `coaster-card-journal-${statement.period_end}-${id}.${format}`);
 }
 
