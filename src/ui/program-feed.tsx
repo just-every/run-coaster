@@ -18,6 +18,7 @@ export function ProgramFeed({ state }: { state: D }) {
       <p>Last successful directory poll: {feed.health.lastPollAt ?? 'None'}. Last accepted file: {feed.health.lastFile ? `${feed.health.lastFile.name} · ${feed.health.lastFile.received_at}` : 'None'}.</p>
       <p>{feed.health.nextExpected ? `Next expected file: ${feed.health.nextExpected.date} at ${feed.deliveryTime} ${feed.deliveryTimezone}; deadline with grace ${feed.health.nextExpected.deadline}.` : 'No active delivery expectation.'}</p>
       <p>Missed delivery dates: {feed.health.missedDates.length ? feed.health.missedDates.join(', ') : 'None'}. {feed.health.coverage === 'unverified' ? 'Coverage unverified: no delivery calendar is configured.' : 'Only validated source delivery periods establish coverage; missing files never mean zero spend.'}</p>
+      {feed.enabled && feed.health.missedDates.length > 0 && !feed.health.recoveryTasks.length && <p>Map both delivery period columns when connecting the feed to retry a missed date.</p>}
       {feed.error && <p role="alert">{feed.error}</p>}
       <div role="status">{recovered && recovered.feed === feed.id && `Delivery recovered for ${recovered.date}.`}</div>
       {feed.enabled && feed.health.recoveryTasks.length > 0 && <>

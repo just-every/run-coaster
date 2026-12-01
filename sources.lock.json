@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0347cba57aa9420a81847e0bb00fff26a34e6659d82d807d2db1bb948eca6232",
+      "sha256": "a63acee46c85138085faf2619285fb03679135aa3c59c1d657094e024ec7be5d",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "466026534514d75f026f24a524fde0f12d8916173a61dda5220c7c4fbba0d3af",
+      "sha256": "421cba553e2c8df42693dacb9bd1190a964c938a664e9447b3968ad8d67fd828",
       "executable": false
     },
     "DEMO.md": {
@@ -824,7 +824,7 @@
       "executable": false
     },
     "PROGRAM-FEEDS.md": {
-      "sha256": "8cce844462365133120c0746ab909807b140947e0d20b6898ffbac98096ac0f5",
+      "sha256": "cb2acaec03bb8167efcbd24731b1bf9bbfd560d2f09bfdf5bbd190fca740c2cf",
       "executable": false
     },
     "public/app/base.css": {
@@ -1288,7 +1288,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "7efa9efe3fc5cc6cb28ce9e4dfa04c1051ccde2494d18e075a120fb4e082d385",
+      "sha256": "e6391079499d66bd6b6e59fa9edb2815db285ff8280e58a4f380ac607166bc3a",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -1764,11 +1764,11 @@
       "executable": false
     },
     "src/coaster/feeds/delivery.ts": {
-      "sha256": "55c8c87c899ee9b34245ee276afd8e037ce1dacaa7b00d2643008ea180b24fea",
+      "sha256": "85cdf50f1be31c957756321bae62fc150b95c6616254c2c3fd674d010d0f49fe",
       "executable": false
     },
     "src/coaster/feeds/health.ts": {
-      "sha256": "f95901750cb790d3c541b19714bd31bbb1b56f5a90cbc3e665e1d9d966e33be3",
+      "sha256": "826826c18d342ff00b3d89be360d60b5a7b59f6925a30aaf4dab7e7a63d6a7cc",
       "executable": false
     },
     "src/coaster/feeds/index.ts": {
@@ -1776,15 +1776,15 @@
       "executable": false
     },
     "src/coaster/feeds/model.ts": {
-      "sha256": "3f8b4536d1cfc87f61d66c752b5f2b0edf28b23bd672d9a01779144087d6018c",
+      "sha256": "db74e97ada5acd6d8b9abe9ff90242923f192a3198342e088b84306f743f5076",
       "executable": false
     },
     "src/coaster/feeds/poll.ts": {
-      "sha256": "85feaa7dfad6f702752a0208c8fbeef7309fd54903198a233cb473b36ef949e9",
+      "sha256": "669522d4063e7dc390118ee05aa878c86d69bd6e9040f9fad9fa19448ce5bcde",
       "executable": false
     },
     "src/coaster/feeds/recovery.ts": {
-      "sha256": "1256cbd2ce0a0cdc1bee55d6893fe0e67bc27a0105a9a6b6b18370b7f9335393",
+      "sha256": "27b69a6657cc15df92e60e856df7e4f10b5fe2a02df3dbed9c60b76704796333",
       "executable": false
     },
     "src/coaster/feeds/routes.ts": {
@@ -1796,7 +1796,7 @@
       "executable": false
     },
     "src/coaster/feeds/schedule.ts": {
-      "sha256": "41eb75300bb7202db478dfc3f440c89b56faae42b98178e480a851cd1ef7cd8d",
+      "sha256": "58c94ef1e073fa949cdce3745c840a139b5fdde7f532b3c563f6d0b59008314c",
       "executable": false
     },
     "src/coaster/feeds/sealing.ts": {
@@ -5040,7 +5040,7 @@
       "executable": false
     },
     "src/ui/program-feed.tsx": {
-      "sha256": "7aeb882fef96c6ec1dece10beb86191b041f6195d5825fac72f46b28603ef018",
+      "sha256": "2aa6eca7880d7e38a750c83f68b641c75fee700fc112b722e1897b7a7acb8800",
       "executable": false
     },
     "src/ui/proposals.tsx": {
@@ -5328,7 +5328,7 @@
       "executable": false
     },
     "tests/coaster-feed-health.test.mjs": {
-      "sha256": "5202c983eb89dc0231252b5d63ef51a3914b8761b8a781e20f0ec93ff31534a0",
+      "sha256": "39236c20e50362e2d3949537fa2c15b9f414145da9823803379c1a57692254b3",
       "executable": false
     },
     "tests/coaster-feed.test.mjs": {
@@ -7520,7 +7520,7 @@
       "executable": false
     },
     "tests/journeys/browser-feed-health.mjs": {
-      "sha256": "358d617a7ee3f266de699047afc0f15445b29353ec4ab70bfbe81cfc4f5f6184",
+      "sha256": "fcc42afcf2b922b75894c1a611f26ebd6f3fd9b5cf933b6eb918f5cd66d09585",
       "executable": false
     },
     "tests/journeys/browser-matching.mjs": {

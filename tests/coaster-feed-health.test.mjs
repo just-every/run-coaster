@@ -64,7 +64,11 @@ test('AGENT-004 finance retries one missed SFTP delivery and closes the task onc
 
     // The late file repeats a transaction from the first delivery and adds one missing charge.
     const seq = n(2212)
-    const lateFile = file(seq, date, firstCharge, { amount: '12.00' }) + file(seq, date, lateCharge, { amount: '24.00' }).split('\n')[1] + '\n'
+    const lateFile = [
+      file(seq, date, firstCharge, { amount: '12.00' }).split('\n')[0] + ',Issuer note',
+      file(seq, date, firstCharge, { amount: '12.00' }).split('\n')[1] + ',"Existing charge, replayed"',
+      file(seq, date, lateCharge, { amount: '24.00' }).split('\n')[1] + ',"Late charge, source metadata retained"',
+    ].join('\n') + '\n'
     issuer.files.set('late.csv', lateFile)
     let entered, resume
     const reading = new Promise(resolve => { entered = resolve })
@@ -80,6 +84,8 @@ test('AGENT-004 finance retries one missed SFTP delivery and closes the task onc
     assert.deepEqual(await charges(), [[firstCharge, 1200], [lateCharge, 2400]])
     assert.deepEqual(await deliveries(), [['2031-06-28', 1], [date, 1]])
     assert.deepEqual((await h.get(reportPath, finance)).rows.map(row => row[3]), ['covered', 'uncovered'])
+    const recoveredFile = (await h.get(endpoint, finance)).deliveries.find(row => row.coverage_date === date)
+    assert.equal(await h.get(`statements/${recoveredFile.file_id}/file`, finance), lateFile, 'the original keeps unmapped issuer fields')
 
     const afterRecovery = issuer.requests.length
     assert.deepEqual(await h.post(recoveryPath(), body, finance), { date, status: 'closed', importedCharges: 0 })
@@ -93,7 +99,11 @@ test('AGENT-004 finance retries one missed SFTP delivery and closes the task onc
     assert.deepEqual(history.filter(line => line.detail.feed === connected.id && line.detail.date === date).map(line => line.action), [
       'program-feed-date-missed', 'program-feed-date-covered', 'program-feed-delivery-recovered',
     ])
-    assert.equal(history.find(line => line.action === 'program-feed-delivery-recovered').actor_email, address(2203))
+    for (const action of ['program-feed-date-covered', 'program-feed-delivery-received', 'program-feed-delivery-recovered']) {
+      const line = history.find(line => line.action === action && line.detail.delivery === recoveredFile.id)
+      assert.equal(line.actor_email, address(2203))
+      assert.equal(line.channel, 'app')
+    }
     issuer.files.set('another-day.csv', file(n(2209), otherDate, n(2210), { amount: '33.00' }))
     let enteredAfter, resumeAfter
     const readingOther = new Promise(resolve => { enteredAfter = resolve })
@@ -111,6 +121,20 @@ test('AGENT-004 finance retries one missed SFTP delivery and closes the task onc
     const disconnected = issuer.requests.length
     await h.post(recoveryPath(otherDate), { version: connected.version + 1 }, h.owner, 409)
     assert.equal(issuer.requests.length, disconnected, 'a disconnected feed cannot retry an outstanding task')
+    assert.deepEqual((await h.get(endpoint)).feeds.find(f => f.id === connected.id).health.recoveryTasks, [])
+
+    const { periodStart, periodEnd, ...mappingWithoutPeriod } = mapped
+    const calendarOnly = await h.post(endpoint, {
+      ...issuer.credentials, issuer: issuerName, category: category.id, consent: true, mapping: mappingWithoutPeriod,
+      deliveryTime: '09:00', deliveryTimezone: 'UTC', graceMinutes: 60, expectedFrom: otherDate,
+    })
+    const calendarHealth = (await h.get(endpoint)).feeds.find(f => f.id === calendarOnly.id).health
+    assert.deepEqual(calendarHealth.missedDates, [otherDate], 'the calendar still reports missing deliveries')
+    assert.deepEqual(calendarHealth.recoveryTasks, [], 'a feed without a source-period mapping offers no unusable action')
+    await h.post(recoveryPath(otherDate, calendarOnly.id), { version: calendarOnly.version }, h.owner, 409)
+    assert.equal(issuer.requests.length, disconnected, 'a retry without a source-period mapping does not open SFTP')
+    assert.ok(issuer.requests.filter(r => r.operation === 'open').every(r => r.flags === 1 && r.path.startsWith(issuer.credentials.directory + '/')))
+    assert.ok(!issuer.requests.some(r => ['WRITE', 'REMOVE', 'RENAME', 'MKDIR', 'RMDIR', 'SETSTAT', 'FSETSTAT'].includes(r.operation)), 'dated recovery uses read-only requests to the consented SFTP directory')
   } finally { await h?.close(); await issuer.close() }
 })
 

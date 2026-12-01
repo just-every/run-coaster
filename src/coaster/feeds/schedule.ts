@@ -8,11 +8,19 @@ import { recordMisses } from './health';
 import { receiveDelivery } from './delivery';
 
 async function runFeed(env:Bindings,f:Feed,at:Date){
-  const db=env.DB,lease=await claimFeed(db,f,feedState(f.id,f.version),{sql:'EXISTS(SELECT 1 FROM c_program_feeds WHERE id=? AND next_run_at<=?)',params:[f.id,at.getTime()]});
-  await recordMisses(db,f,at,leaseState(f,lease));
+  const db=env.DB;
+  let lease: string;
+  try {
+    lease=await claimFeed(db,f,feedState(f.id,f.version),{sql:'EXISTS(SELECT 1 FROM c_program_feeds WHERE id=? AND next_run_at<=?)',params:[f.id,at.getTime()]});
+  } catch (error) {
+    // A retry may release its lease before a second read could explain why the claim failed.
+    if (error instanceof Fault && error.status === 409) return;
+    throw error;
+  }
   try{
+    await recordMisses(db,f,at,leaseState(f,lease));
     await pollFeed(env,f,()=>leaseState(f,lease),async delivery=>{await receiveDelivery(db,f,delivery,leaseState(f,lease),at);},at);
-    await commit(db,all(feedState(f.id,f.version),leaseState(f,lease)),[db.prepare('UPDATE c_program_feeds SET last_success_at=?,last_error=NULL,next_run_at=?,lease_id=NULL,lease_until=0 WHERE id=?').bind(at.toISOString(),at.getTime()+f.interval_minutes*60_000,f.id)]);
+    await commit(db,all(feedState(f.id,f.version),leaseState(f,lease)),[db.prepare('UPDATE c_program_feeds SET last_error=NULL,next_run_at=?,lease_id=NULL,lease_until=0 WHERE id=?').bind(at.getTime()+f.interval_minutes*60_000,f.id)]);
   }catch(error){
     const latest=await feed(db,f.id);
     if(!latest?.enabled||latest.lease_id!==lease)return;

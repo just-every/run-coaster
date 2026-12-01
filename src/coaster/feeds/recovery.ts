@@ -5,7 +5,7 @@ import { Fault, isoDate, requireThat, type Actor } from '../types';
 import { feedDate, hasCalendar } from './calendar.mjs';
 import { receiveDelivery } from './delivery';
 import { coverageDates, deliveryPeriod, recordMiss, uncoveredState } from './health';
-import { connectionAuthority, feed, feedState } from './model';
+import { connectionAuthority, feed, feedState, hasDeliveryPeriodMapping } from './model';
 import { claimFeed, leaseState, pollFeed } from './poll';
 
 function readCandidate(content: string) {
@@ -28,15 +28,14 @@ export async function retryMissingDelivery(env: Bindings, actor: Actor, id: stri
   const [day] = await coverageDates(db, held, date, date, at);
   if (day.status === 'covered') return { date, status: 'closed', importedCharges: 0 };
   requireThat(day.status === 'uncovered', 'Choose a missed delivery date for this feed', 409);
-  const mapping = JSON.parse(held.mapping);
-  requireThat(mapping.periodStart && mapping.periodEnd, 'Both delivery period columns must be mapped to retry a missed date', 409);
+  requireThat(hasDeliveryPeriodMapping(held), 'Both delivery period columns must be mapped to retry a missed date', 409);
   const connected = feedState(id, held.version);
   const lease = await claimFeed(db, held, all(auth, connected), uncoveredState(held, date));
   const guard = () => all(auth, leaseState(held, lease));
   let importedCharges: number | null = null;
   try {
     const missed = await db.prepare("SELECT 1 FROM c_program_health WHERE feed_id=? AND delivery_date=? AND kind='missed'").bind(id, date).first();
-    if (!missed) await recordMiss(db, held, date, day.deadline, at, guard());
+    if (!missed) await recordMiss(db, held, date, day.deadline, at, guard(), actor);
     await pollFeed(env, held, guard, async file => {
       const csv = readCandidate(file.content);
       if (!csv || deliveryPeriod(held, csv.headers, csv.rows, at) !== date) return false;

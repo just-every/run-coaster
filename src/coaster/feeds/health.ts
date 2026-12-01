@@ -1,10 +1,10 @@
 import { all, commit, type Sql } from '../session';
-import { ruleEvent } from '../events';
-import { isoDate, requireThat, type Data } from '../types';
+import { event, ruleEvent } from '../events';
+import { isoDate, requireThat, type Actor, type Data } from '../types';
 import { nextDay } from '../audit';
 import { deadline, deliveryPeriod, expectedAt, feedDate, hasCalendar } from './calendar.mjs';
 export { deliveryPeriod } from './calendar.mjs';
-import { feedState, type Feed } from './model';
+import { feedState, hasDeliveryPeriodMapping, type Feed } from './model';
 
 export function calendarInput(body: Data) {
   if (!body.deliveryTime && !body.deliveryTimezone && body.graceMinutes == null && !body.expectedFrom) return { time: null, zone: null, grace: null, from: null };
@@ -38,14 +38,17 @@ export async function feedHealth(db: D1Database, f: Feed, at = new Date()) {
   const dates = await coverageDates(db, f, f.expected_from!, today, at);
   let next = today < f.expected_from! ? f.expected_from! : today;
   if (expectedAt(next, f.delivery_time!, f.delivery_timezone!) <= at.getTime() || dates.some(d=>d.date===next && d.status==='covered')) next = nextDay(next);
-  const recoveryTasks = dates.filter(row => row.status === 'uncovered').map(row => ({ date: row.date, deadline: row.deadline }));
-  return { lastPollAt: f.last_success_at, lastFile: last, nextExpected: f.enabled ? { date: next, at: new Date(expectedAt(next, f.delivery_time!, f.delivery_timezone!)).toISOString(), deadline: new Date(deadline(f, next)).toISOString() } : null, missedDates: recoveryTasks.map(task => task.date), recoveryTasks, coverage: 'source-period-only', history };
+  const missed = dates.filter(row => row.status === 'uncovered');
+  const recoveryTasks = f.enabled && hasDeliveryPeriodMapping(f) ? missed.map(row => ({ date: row.date, deadline: row.deadline })) : [];
+  return { lastPollAt: f.last_success_at, lastFile: last, nextExpected: f.enabled ? { date: next, at: new Date(expectedAt(next, f.delivery_time!, f.delivery_timezone!)).toISOString(), deadline: new Date(deadline(f, next)).toISOString() } : null, missedDates: missed.map(row => row.date), recoveryTasks, coverage: 'source-period-only', history };
 }
 
-export function coverageWrites(db: D1Database, f: Feed, date: string, delivery: string, at: Date) {
+export function coverageWrites(db: D1Database, f: Feed, date: string, delivery: string, at: Date, actor?: Actor) {
+  const detail = { feed: f.id, date, delivery };
   return [
     db.prepare("INSERT INTO c_program_health(feed_id,delivery_date,kind,delivery_id,at) VALUES(?,?,'covered',?,?)").bind(f.id, date, delivery, at.toISOString()),
-    ruleEvent(db, 'automation: program feed', 'program-feed-date-covered', {}, { feed: f.id, date, delivery, channel: 'schedule' }),
+    actor ? event(db, actor, 'program-feed-date-covered', {}, { ...detail, channel: 'app' })
+      : ruleEvent(db, 'automation: program feed', 'program-feed-date-covered', {}, { ...detail, channel: 'schedule' }),
   ];
 }
 
@@ -56,11 +59,13 @@ export function uncoveredState(f: Feed, date: string): Sql {
   };
 }
 
-export async function recordMiss(db: D1Database, f: Feed, date: string, due: string, at: Date, guard: Sql) {
+export async function recordMiss(db: D1Database, f: Feed, date: string, due: string, at: Date, guard: Sql, actor?: Actor) {
   const absent: Sql = { sql: "NOT EXISTS(SELECT 1 FROM c_program_health WHERE feed_id=? AND delivery_date=? AND kind='missed')", params: [f.id, date] };
+  const detail = { feed: f.id, date, deadline: due };
   await commit(db, all(guard, absent, uncoveredState(f, date)), [
     db.prepare("INSERT INTO c_program_health(feed_id,delivery_date,kind,delivery_id,at) VALUES(?,?,'missed',NULL,?)").bind(f.id, date, at.toISOString()),
-    ruleEvent(db, 'automation: program feed', 'program-feed-date-missed', {}, { feed: f.id, date, deadline: due, channel: 'schedule' }),
+    actor ? event(db, actor, 'program-feed-date-missed', {}, { ...detail, channel: 'app' })
+      : ruleEvent(db, 'automation: program feed', 'program-feed-date-missed', {}, { ...detail, channel: 'schedule' }),
   ]);
 }
 

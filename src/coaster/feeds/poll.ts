@@ -32,9 +32,10 @@ export async function pollFeed(env: Bindings, f: Feed, guard: () => Sql, receive
     requireThat(await env.DB.prepare(`SELECT 1 WHERE ${check.sql}`).bind(...check.params).first(), 'The program feed or your access changed; delivery stopped', 409);
   };
   const known = new Set((await env.DB.prepare('SELECT name FROM c_program_deliveries WHERE feed_id=?').bind(f.id).all<{ name: string }>()).results.map(row => row.name));
+  const polledAt = at.toISOString();
   await pullDeliveries(credentials, authorized, receive, known, async () => {
     await commit(env.DB, guard(), [
-      env.DB.prepare('UPDATE c_program_feeds SET last_success_at=? WHERE id=?').bind(at.toISOString(), f.id),
+      env.DB.prepare('UPDATE c_program_feeds SET last_success_at=? WHERE id=? AND (last_success_at IS NULL OR last_success_at<?)').bind(polledAt, f.id, polledAt),
     ]);
   });
 }
