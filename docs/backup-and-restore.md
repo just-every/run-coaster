@@ -9,21 +9,21 @@ evidence, use the archive. CSVs cover their selected batches or periods.
 
 ## Back up a local installation
 
-From the checkout that runs the business:
+From the checkout that runs the business, commit any source changes you intend
+to recover, including branding in `src/branding.json`. Check that the working
+tree is clean before recording its revision and exporting:
 
 ```sh
+git status --short
+git rev-parse HEAD
 rer dev --stop
 rer export --output exports/before-upgrade.rer
-git rev-parse HEAD
-git status --short
 ```
 
 Stop preview too if it is running. If stop reports a lifecycle error, retry
 with `rer dev --stop --json` and check that the app has stopped before export.
-Keep the archive and the exact source
-commit together in your private backups. Save application name and colour
-changes from `src/branding.json` and any other source changes in Git before
-recording the commit. Keep the source available in your business repository.
+Keep the archive and the exact source commit together in your private backups.
+Keep the source available in your business repository.
 The archive holds personal data and receipts. Restrict access to it.
 
 Sign-in accounts, sessions, private configuration, provider
@@ -45,7 +45,8 @@ of its D1 and R2 resources with the hosting operator before making changes.
 ## Rehearse in an empty checkout
 
 From the same business repository, create a separate worktree at the recorded
-source revision. Use the backup's absolute path and an unused loopback port:
+source revision. Use the backup's absolute path and an unused loopback port.
+A running checkout can also occupy the next port for its run site:
 
 ```sh
 git worktree add --detach ../coaster-recovery RECORDED_COMMIT

@@ -78,7 +78,7 @@ packages from its store.
 
 After `RER_READY`, a seed with dev identity normally prints `RER_SIGNED_IN EMAIL`
 and `RER_OPEN URL`. Open that URL on this computer to sign in as the owner.
-Choose **Finish setup** on the first visit to `/setup`; after confirmation,
+Choose **Finish setup** on the first visit to `/setup`. After confirmation,
 `/setup` opens the app or settings. Keep `RER_OPEN` private.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal

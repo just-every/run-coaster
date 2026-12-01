@@ -356,7 +356,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "830d9d8c554e63f42f7f2661f04be7cd2d5b3548b5484bb23d116c5573cdf50a",
+      "sha256": "40162d44ec7eeefd5a9fbf96f91efcc2949f5f4dc6af9f6fc8b91ac3e366b278",
       "executable": false
     },
     "docs/batches.md": {
@@ -992,7 +992,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "ff4d13d1765fac6bfbbd1426450173764c98f4ceabbc9808fe4a25e73a9d28c6",
+      "sha256": "3e630a1c51734787257e15799bfa0e7cc157ec1a4a000a32781383325c604930",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -7772,7 +7772,7 @@
       "executable": false
     },
     "UPGRADING.md": {
-      "sha256": "89c718b120abd0cd220b6cc153e3a2fd331955ff00b5163bf37109ef3e4775bd",
+      "sha256": "a4d27c77b37635d8cea5c68c69a880685fa519e572d4bfb4fbdc23cdcf1fe0c7",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

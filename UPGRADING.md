@@ -23,9 +23,9 @@ the archive independently of Git.
 2. Follow [Backup and restore](docs/backup-and-restore.md) and demonstrate that
    the pre-upgrade archive restores in the new worktree while it still has the
    old adapted source. Start at `rer install` in the restore commands because
-   this worktree is already ready for setup. Use a separate port and stop the rehearsal server
-   before changing its source. Keep the original installation and archive
-   available until you have checked the upgrade.
+   this worktree is already ready for setup. Use an unused port and stop the
+   rehearsal server before changing its source. Keep the original installation
+   and archive available until you have checked the upgrade.
 
 3. From the rehearsal worktree, merge the chosen release:
 
