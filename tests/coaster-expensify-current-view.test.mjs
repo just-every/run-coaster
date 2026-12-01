@@ -183,3 +183,34 @@ test('Current view preserves unmapped columns in the original, refuses banking f
   assert.equal(kept.employee, undefined)
   assert.deepEqual([kept.merchant, kept.amountMinor], ['Metro Cab', 1860])
 })
+
+test('A large Current view import can resume both application and undo', async t => {
+  const h = await harness()
+  t.after(() => h.close())
+  await configure(h, 'Harbour & Finch Studio')
+  const size = 225
+  const rows = Array.from({ length: size }, (_, index) =>
+    `${8200000000000000000n + BigInt(index)},2026-10-05,${employee},Metro Cab,18.60 USD`)
+  const input = {
+    filename,
+    csv: ['Transaction ID,Date,From,Merchant,Amount', ...rows].join('\n'),
+    mapping: { format: 'current-view' },
+  }
+  const { fingerprint, mappingVersion } = await h.post('import/preview', input)
+  let { job } = await h.post('import/commit', { ...input, fingerprint })
+  const selector = { id: job.id, mappingVersion }
+  assert.equal(job.state, 'applying')
+  for (let attempt = 0; attempt < 10 && job.state === 'applying'; attempt++) {
+    job = (await h.post('import/resume', selector)).job
+  }
+  assert.equal(job.state, 'completed')
+  assert.equal((await h.get('import')).history.length, size)
+
+  job = (await h.post('import/undo', selector)).job
+  assert.equal(job.state, 'undoing')
+  for (let attempt = 0; attempt < 10 && job.state === 'undoing'; attempt++) {
+    job = (await h.post('import/undo', selector)).job
+  }
+  assert.equal(job.state, 'undone')
+  assert.deepEqual((await h.get('import')).history, [])
+})
