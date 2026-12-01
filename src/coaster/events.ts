@@ -1,4 +1,5 @@
 import { now, uid, type Actor, type Data } from './types';
+import type { Sql } from './session';
 
 const claimDecisionActions = new Set(['claim-approved', 'claim-step-approved', 'claim-returned', 'claim-rejected']);
 
@@ -14,10 +15,10 @@ export function event(db: D1Database, actor: Actor, action: string, target: { cl
 }
 
 /** A history line written under a name rather than by a signed-in actor: the approval rule's "rule vN" (APPROVE-004). */
-export function ruleEvent(db: D1Database, by: string, action: string, target: { claim?: string; batch?: string }, detail: Data = {}, when?: { sql: string; params: unknown[] }) {
+export function ruleEvent(db: D1Database, by: string, action: string, target: { claim?: string; batch?: string }, detail: Data = {}, condition?: Sql) {
   return db.prepare(`INSERT INTO c_events(id,seq,at,actor_email,action,claim_id,batch_id,detail)
-    SELECT ?,(SELECT COALESCE(MAX(seq),0)+1 FROM c_events),?,?,?,?,?,?${when ? ` WHERE ${when.sql}` : ''}`)
-    .bind(uid(), now(), by, action, target.claim ?? null, target.batch ?? null, JSON.stringify(detail), ...(when?.params ?? []));
+    SELECT ?,(SELECT COALESCE(MAX(seq),0)+1 FROM c_events),?,?,?,?,?,?${condition ? ` WHERE (${condition.sql})` : ''}`)
+    .bind(uid(), now(), by, action, target.claim ?? null, target.batch ?? null, JSON.stringify(detail), ...(condition?.params ?? []));
 }
 
 export type DecisionAlert = 'approved' | 'returned' | 'rejected' | 'held';

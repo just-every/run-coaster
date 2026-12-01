@@ -31,6 +31,7 @@ import { codingCatalog } from './coding/catalog';
 import { cardCorrectionPeriods, correctionsFor } from './accounting/expense-corrections';
 import { annotateLines, recordAttributions, type Line } from './agents/attribution';
 import { proposalPayload } from './agents';
+import { acceptedTravelPerk, travelPerkCategory, travelPerkReview } from './agents/preparations';
 
 /** Everything one person's workspace shows, already narrowed to what they may see. */
 export async function workspace(db: D1Database, actor: Actor) {
@@ -49,12 +50,19 @@ export async function workspace(db: D1Database, actor: Actor) {
   const settings = await business(db), today = settings && localDate(new Date().toISOString(), settings.timezone);
   const policy = settings && await policyOn(db, today!);
   const waiting = (c: Claim & { submitted_at?: string }) => settings && c.status === 'submitted' && c.submitted_at ? businessDaysBetween(localDate(c.submitted_at, settings.timezone), today!) : null;
+  const proposalsForActor = (proposals.results as Data[]).map(p => ({ ...p, payload: proposalPayload(p) }) as Data)
+    .filter(p => {
+      if (p.payload.preparation === 'travelperk') return actor.roles.employee && !actor.delegate && !actor.publicCredential;
+      if (p.payload.preparation === 'close') return actor.roles.owner && !actor.delegate;
+      return !actor.delegate || !p.payload.nativeConversation;
+    });
+  const knownCategories = await categories(db);
   return {
     actor: { email: actor.email, name: actor.name, roles: actor.roles, delegate: actor.delegate ?? null },
     business: settings,
     expenseAlerts: settings && !actor.delegate && (members.results as Data[]).some(m => m.email === actor.email && m.active)
       ? await expenseAlertPreferences(db, actor.email, settings) : null,
-    categories: await categories(db),
+    categories: knownCategories,
     coding: await codingCatalog(db),
     policyFields: policy?.rules.filter(r => r.kind === 'required-field').map(r => ({ category: r.category, field: r.field })) ?? [],
     claims: seen.map(c => ({ ...c, open_questions: questions[c.id] ?? 0, waiting_business_days: waiting(c), over_service_level: settings ? (waiting(c) ?? 0) > settings.service_level_days : false, employee_name: names[c.employee_email] ?? c.employee_email, approver_name: c.approver_email ? names[c.approver_email] ?? c.approver_email : null })),
@@ -64,8 +72,9 @@ export async function workspace(db: D1Database, actor: Actor) {
     members: can(actor, 'people') ? members.results : (members.results as Data[]).filter(m => m.email === actor.email),
     departments: await departments(db),
     escalationChains: can(actor, 'policy') ? await escalationChains(db) : [],
-    proposals: (proposals.results as Data[]).map(p => ({ ...p, payload: proposalPayload(p) } as Data))
-      .filter(p => (!actor.delegate || !p.payload.nativeConversation) && (p.payload.preparation !== 'close' || (actor.roles.owner && !actor.delegate))),
+    proposals: await Promise.all(proposalsForActor.map(async p => p.payload.preparation === 'travelperk' && p.status === 'proposed'
+      ? { ...p, payload: { ...p.payload, cardExpenses: await travelPerkReview(db, actor.email, p.payload),
+        prefillCategory: travelPerkCategory(settings?.currency, knownCategories)?.name ?? null } } : p)),
     agentKeys: actor.delegate ? [] : keys.results,
     batches: can(actor, 'readAll') ? batches.results : [],
     exportTemplates: can(actor, 'exportFiles') ? await exportTemplates(db) : [],
@@ -113,8 +122,11 @@ export async function claimDetail(db: D1Database, actor: Actor, id: string) {
   const requests = await Promise.all(linked.map(async id => ({ ...(await loadRequest(db, id)), claim_minor: items.filter(i => i.request_id === id).reduce((n, i) => n + i.amount_minor, 0) })));
   const codingCorrections = await correctionsFor(db, id);
   const historyLines = (events.results as Data[]).map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line);
+  const trip = actor.email === claim.employee_email && actor.roles.employee && !actor.delegate && !actor.publicCredential
+    ? await acceptedTravelPerk(db, actor.email, claim.id) : null;
   return {
     claim, requests, purseHandoffs: await purseHandoffs(db, id), codingCorrections, cardCorrectionPeriods: await cardCorrectionPeriods(db, actor, claim, history.at(-1)?.snapshot.items ?? [], codingCorrections), accountCoding: await accountCoding(db, actor, claim), advance: await claimAdvance(db, claim.id), comments: await claimComments(db, claim.id), items: shownItems.map(({ receipt_sha256, ...item }) => ({ ...item, receipt_sha256, per_person: perPersonShares(item, byId) })), exceptions, receipts: shownReceipts,
+    ...(trip ? { trip } : {}),
     revisions: history, decisions: (decisions.results as Data[]).map(d => ({ ...d, exceptions: JSON.parse(d.exceptions) })),
     events: await annotateLines(db, historyLines),
     paymentRecovery: paymentRecovery(historyLines),

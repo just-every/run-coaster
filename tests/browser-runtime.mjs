@@ -84,7 +84,7 @@ async function previewSite(root) {
   })
 }
 
-export async function start(root,port,{readingEdge,site=false,clock,receiptAiEnabled=true,fixtureBindings}={}){
+export async function start(root,port,{readingEdge,site=false,clock,receiptAiEnabled=true,fixtureBindings,triggerHandlers=process.env.RER_RUNTIME_TRIGGERS==='1'}={}){
   const origin=`http://127.0.0.1:${port}`,messages=[]
   const {worker,externalWorkers}=await builtWorker(root,origin,fixtureBindings),bank=bankFixture(),label=JSON.parse(await readFile('tests/fixtures/receipts/reader/synthetic-coaster-1001.json','utf8'))
   if(clock!==undefined) {
@@ -112,7 +112,7 @@ export async function start(root,port,{readingEdge,site=false,clock,receiptAiEna
   }
   const options=convertV4MiniflareOptions({
     host:'127.0.0.1',port,workers:[worker,...externalWorkers],
-    unsafeTriggerHandlers:process.env.RER_RUNTIME_TRIGGERS==='1',unsafeLocalExplorer:false,
+    unsafeTriggerHandlers:triggerHandlers,unsafeLocalExplorer:false,
   })
   const runtime=new Miniflare(fixtureBindings ? options : {...options,resourcePersistencePath:join(root,'.wrangler/state/v3')})
   let runSite,siteOrigin

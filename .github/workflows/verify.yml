@@ -149,6 +149,7 @@ jobs:
           - journey: signals
           - journey: desktop
           - journey: preparations
+          - journey: travelperk
           - journey: individual-liability
     needs: [plan, app]
     if: needs.plan.outputs.skip != 'true'

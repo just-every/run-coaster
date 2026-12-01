@@ -27,6 +27,18 @@ export function perDiemLocations(method: unknown) {
   return { locations: [...new Map(tables.filter(r => r.method === method).map(r => [r.id, { id: r.id, label: perDiemLabel(r) }])).values()].sort((a, b) => a.label.localeCompare(b.label)) };
 }
 
+/** Resolve a single named US destination against the installed GSA localities. */
+export function gsaTrip(destination: string, from: string, to: string): PerDiemTrip | null {
+  const [city, state, country, ...rest] = destination.split(',').map(part => part.trim().toUpperCase());
+  if (rest.length || (country && !['US', 'USA', 'UNITED STATES'].includes(country))) return null;
+  const ids = new Set(tables.filter(r => r.method === 'gsa' && (!state || r.state === state)
+    && r.city.toUpperCase().split(' / ').includes(city)).map(r => r.id));
+  if (ids.size !== 1) return null;
+  const [locationId] = ids;
+  if (!tripDates(from, to).every(date => tables.some(r => r.id === locationId && r.effectiveFrom <= date && date <= r.effectiveTo))) return null;
+  return pricePerDiem(from, { method: 'gsa', locationId, endDate: to, component: 'mie' });
+}
+
 /** Entered dates are inclusive calendar days, never timestamps. A one-day trip is reduced once. */
 export function tripDates(start: unknown, end: unknown): string[] {
   const from = isoDate(start, 'Travel start date'), to = isoDate(end, 'Travel end date');

@@ -1,6 +1,7 @@
 import { ExpenseCorrections } from './expense-corrections';
 import { AccountingCorrections } from './accounting-corrections';
 import { PerDiemBreakdown } from './per-diem';
+import { TravelPerkReview } from './proposals';
 import { useCallback, useEffect, useState } from 'react';
 import { amount, apiHref, call, claimNumber, day, exceptionWords, fileBase64, money, moment, plural, rate, type D } from './api';
 import { Badge, Details, Empty, Field, Form, Warning } from './parts';
@@ -84,6 +85,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
     <div className="panel-head"><h2>{claim.title}</h2>{close}</div>
     <p className="panel-amount"><strong>{money(claim.total_minor, currency)}</strong> for {names[claim.employee_email] ?? claim.employee_email}</p>
     <p className="panel-date">{claimNumber(claim.number)} · {submitted ? `submitted ${day(submitted.submitted_at)}` : `started ${day(claim.created_at)}`}</p>
+    {detail.trip && <details className="panel-block" open><summary>TravelPerk itinerary</summary><TravelPerkReview trip={detail.trip} /></details>}
     <p><a className="button small" href={apiHref(`claims/${claim.id}/pdf`)} download><Icon name="download" />Download claim PDF</a></p>
     {[...new Set<string>(items.filter((i: D) => i.billable && i.customer).map((i: D) => i.customer))].map(customer => <p key={customer}><a href={apiHref(`claims/${claim.id}/pdf?customer=${encodeURIComponent(customer)}`)} download>Download {customer} billable PDF</a></p>)}
     {[...new Map<string, D>(items.filter((i: D) => i.billable && i.customer && i.project).map((i: D) => [JSON.stringify([i.customer, i.project]), i])).values()].map(i => <p key={JSON.stringify([i.customer, i.project])}><a href={apiHref(`claims/${claim.id}/pdf?customer=${encodeURIComponent(i.customer)}&project=${encodeURIComponent(i.project)}`)} download>Download {i.customer} · {i.project} billable PDF</a></p>)}

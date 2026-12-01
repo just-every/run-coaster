@@ -1,10 +1,12 @@
 import type { Bindings } from '../../auth.server';
-import { all, authority, commit, holds, need, sha256Hex, type Sql } from '../session';
+import { all, commit, holds, need, sha256Hex, type Sql } from '../session';
 import { now, requireThat, uid, type Actor, type Data } from '../types';
 import { normalizeInbound } from './mail-parser.mjs';
 import { mailReceiptFiles } from './mail-content';
 import { originalBytes, receiptBucket, storeReceipt } from './storage';
 import { isCommentReply, recognizeCommentReply } from '../comment-email';
+import { prepareTravelPerk } from '../agents/preparations';
+import { travelPerkTrip } from './travelperk';
 
 const LIMIT=25_000_000;
 const ownerQuery=`SELECT m.email FROM c_members m WHERE m.active=1 AND (${holds('employee','m')} OR EXISTS(SELECT 1 FROM oa_operators o WHERE lower(o.email)=m.email AND o.role='owner' AND o.status='active')) AND NOT EXISTS(SELECT 1 FROM oa_operators o WHERE lower(o.email)=m.email AND o.status<>'active') AND (m.email=? OR EXISTS(SELECT 1 FROM c_receipt_mail_aliases a WHERE a.owner_email=m.email AND a.email=? AND a.confirmed_at IS NOT NULL))`;
@@ -39,21 +41,27 @@ export async function receiveEmail(message:ForwardableEmailMessage,env:Bindings)
  if(reply)reason=reason||'Email question reply retained without receipt assignment';
  if(owner&&!files.length)reason=reason||'No supported receipt content; source held without assignment';
  const employee=reason?null:owner!.email,id=uid(),at=now(),key=`receipt-mail/${id}/${hash}`;
+ const receiptIds=employee?files.map(()=>uid()):[];
+ const trip=employee&&parsed?travelPerkTrip(parsed):null;
+ const bodyIndex=files.findIndex(file=>file.origin==='body');
+ const preparation=trip&&employee?await prepareTravelPerk(db,employee,trip,receiptIds[Math.max(0,bodyIndex)]):[];
  const uploaded:string[]=[],writes:D1PreparedStatement[]=[];
  const configuration:Sql={sql:'EXISTS(SELECT 1 FROM c_receipt_mail_settings WHERE id=1 AND address=? AND version=?)',params:[settings.address,settings.version]};
  const identity:Sql=employee?{sql:`(SELECT COUNT(*) FROM (${ownerQuery}))=1 AND EXISTS(${ownerQuery} AND m.email=?)`,params:[sender,sender,sender,sender,employee]}:{sql:'1',params:[]};
  try {
   await storeReceipt(bucket,key,bytes,'message/rfc822',hash);uploaded.push(key);
   writes.push(db.prepare('INSERT INTO c_receipt_mail_messages(id,sha256,object_key,size,sender,recipient,subject,owner_email,received_at,held_reason) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,hash,key,bytes.length,sender,settings.address,subject,employee,at,reason));
-  for(const file of employee?files:[]){
-   const receiptId=uid(),digest=await sha256Hex(file.bytes),objectKey=`receipt-inbox/${receiptId}/${digest}`;
+  for(const [index,file] of (employee?files:[]).entries()){
+   const receiptId=receiptIds[index],digest=await sha256Hex(file.bytes),objectKey=`receipt-inbox/${receiptId}/${digest}`;
    await storeReceipt(bucket,objectKey,file.bytes,file.mediaType,digest);uploaded.push(objectKey);
    writes.push(db.prepare("INSERT INTO c_capture_receipts(id,owner_email,name,media_type,size,sha256,object_key,source,uploaded_by,uploaded_at) VALUES(?,?,?,?,?,?,?,'upload',?,?)").bind(receiptId,employee,file.name,file.mediaType,file.bytes.length,digest,objectKey,'automation: email intake',at),
     db.prepare('INSERT INTO c_receipt_mail_sources(receipt_id,message_id,origin) VALUES(?,?,?)').bind(receiptId,id,file.origin));
    for(const [sequence,state,reason] of [[1,'received',''],[2,'needs-attention','Forwarded original retained. Enter details or explicitly choose receipt reading.']] as const)
     writes.push(db.prepare("INSERT INTO c_capture_receipt_events(receipt_id,sequence,state,reason,at,actor_email,on_behalf_of,channel) VALUES(?,?,?,?,?,'automation: email intake',?,'app')").bind(receiptId,sequence,state,reason,at,employee));
   }
-  await commit(db,all({sql:`(${configuration.sql}) AND (${identity.sql})`,params:[...configuration.params,...identity.params]}, {sql:'NOT EXISTS(SELECT 1 FROM c_receipt_mail_messages WHERE sha256=?)',params:[hash]}),writes);
+  const authority=all(configuration,identity);
+  const fresh:Sql={sql:'NOT EXISTS(SELECT 1 FROM c_receipt_mail_messages WHERE sha256=?)',params:[hash]};
+  await commit(db,all(authority,fresh),[...writes,...preparation]);
  } catch(error){
   const saved=await db.prepare('SELECT id FROM c_receipt_mail_messages WHERE sha256=?').bind(hash).first<{id:string}>();
   if(saved?.id!==id)await Promise.all(uploaded.map(objectKey=>bucket.delete(objectKey)));
