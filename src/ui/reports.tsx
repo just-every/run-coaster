@@ -18,7 +18,7 @@ export function Reports({ owner, schedules: canSchedule }: { owner: boolean; sch
       <Field label="From" name="from" type="date" required={false} hint="Defaults to the first of this month" />
       <Field label="Until" name="to" type="date" required={false} hint="Defaults to today" />
     </Form>
-    {shown?.report === 'feed-coverage' && <p>Coverage dates use each feed’s delivery time zone. Uncovered and unverified dates never establish zero spend; source files establish only their validated delivery periods.</p>}
+    {shown?.report === 'feed-coverage' && <p>Coverage dates use each feed’s delivery time zone. US business-day feeds skip weekends and observed US federal holidays. Uncovered and unverified dates never establish zero spend; source files establish only their validated delivery periods.</p>}
     {shown && <div className="report">
       <h3>{shown.title} · {shown.period.from} to {shown.period.to}</h3>
       {shown.rows.length ? <table className="plain"><thead><tr>{shown.columns.map((c: string) => <th key={c}>{c}</th>)}</tr></thead><tbody>

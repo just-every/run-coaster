@@ -2,29 +2,33 @@ import { all, commit, type Sql } from '../session';
 import { ruleEvent } from '../events';
 import { isoDate, requireThat, type Data } from '../types';
 import { nextDay } from '../audit';
-import { deadline, deliveryPeriod, expectedAt, feedDate, hasCalendar } from './calendar.mjs';
+import { deadline, expectedAt, feedDate, hasCalendar, isDeliveryDay } from './calendar.mjs';
 export { deliveryPeriod } from './calendar.mjs';
 import { feedState, type Feed } from './model';
 
 export function calendarInput(body: Data) {
-  if (!body.deliveryTime && !body.deliveryTimezone && body.graceMinutes == null && !body.expectedFrom) return { time: null, zone: null, grace: null, from: null };
-  requireThat(typeof body.deliveryTime === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(body.deliveryTime), 'Give the daily delivery time as HH:MM');
+  const schedule = body.deliverySchedule === undefined ? 'daily' : body.deliverySchedule;
+  requireThat(schedule === 'daily' || schedule === 'us-business-days', 'Choose daily or US business-day delivery');
+  if (body.deliverySchedule === undefined && !body.deliveryTime && !body.deliveryTimezone && body.graceMinutes == null && !body.expectedFrom) return { schedule, time: null, zone: null, grace: null, from: null };
+  requireThat(typeof body.deliveryTime === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(body.deliveryTime), 'Give the delivery time as HH:MM');
   requireThat(typeof body.deliveryTimezone === 'string' && body.deliveryTimezone.length <= 100, 'Choose an IANA delivery time zone');
   try { new Intl.DateTimeFormat('en', { timeZone: body.deliveryTimezone }); } catch { requireThat(false, 'Choose an IANA delivery time zone'); }
   requireThat(Number.isSafeInteger(body.graceMinutes) && body.graceMinutes >= 0 && body.graceMinutes <= 1440, 'Give a grace period from zero to 1440 minutes');
   const first=isoDate(body.expectedFrom,'First expected delivery date');
   requireThat(Math.abs(Date.parse(first)-Date.now())<=366*86_400_000,'Choose a first expected delivery date within one year of today');
-  return { time: body.deliveryTime as string, zone: body.deliveryTimezone as string, grace: body.graceMinutes as number, from: first };
+  return { schedule, time: body.deliveryTime as string, zone: body.deliveryTimezone as string, grace: body.graceMinutes as number, from: first };
 }
 
 export async function coverageDates(db: D1Database, f: Feed, from: string, to: string, at: Date) {
   const deliveries = (await db.prepare('SELECT id,name,coverage_date,received_at FROM c_program_deliveries WHERE feed_id=? AND coverage_date>=? AND coverage_date<=? AND received_at<=? ORDER BY received_at,id').bind(f.id, from, to, at.toISOString()).all<Data>()).results;
   const rows: Data[] = [];
   const stopped = f.disconnected_at ? Date.parse(f.disconnected_at) : Infinity;
+  const calendar = hasCalendar(f);
   for (let date = from; date <= to; date = nextDay(date)) {
+    if (!isDeliveryDay(f, date)) continue;
     const file = deliveries.find(d => d.coverage_date === date);
-    const due = hasCalendar(f) ? deadline(f, date) : null;
-    const status = !hasCalendar(f) || date < f.expected_from! ? 'unverified' : file ? 'covered' : due! > stopped ? 'inactive' : due! <= at.getTime() ? 'uncovered' : 'pending';
+    const due = calendar ? deadline(f, date) : null;
+    const status = !calendar || date < f.expected_from! ? 'unverified' : file ? 'covered' : due! > stopped ? 'inactive' : due! <= at.getTime() ? 'uncovered' : 'pending';
     rows.push({ date, status, deadline: due === null ? null : new Date(due).toISOString(), file: file?.name ?? null, delivery: file?.id ?? null });
   }
   return rows;
@@ -38,6 +42,7 @@ export async function feedHealth(db: D1Database, f: Feed, at = new Date()) {
   const dates = await coverageDates(db, f, f.expected_from!, today, at);
   let next = today < f.expected_from! ? f.expected_from! : today;
   if (expectedAt(next, f.delivery_time!, f.delivery_timezone!) <= at.getTime() || dates.some(d=>d.date===next && d.status==='covered')) next = nextDay(next);
+  while (!isDeliveryDay(f, next)) next = nextDay(next);
   return { lastPollAt: f.last_success_at, lastFile: last, nextExpected: f.enabled ? { date: next, at: new Date(expectedAt(next, f.delivery_time!, f.delivery_timezone!)).toISOString(), deadline: new Date(deadline(f, next)).toISOString() } : null, missedDates: dates.filter(d => d.status === 'uncovered').map(d => d.date), coverage: 'source-period-only', history };
 }
 

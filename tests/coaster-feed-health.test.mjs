@@ -25,6 +25,7 @@ test('Mapped SFTP delivery health and authorized coverage reports preserve sourc
     await h.post(endpoint,config,employee,403)
     assert.deepEqual(await h.get(endpoint),start,'refused configuration changes nothing')
     const connected=await h.post(endpoint,config,finance),worker=await h.mf.getWorker()
+    assert.equal(connected.deliverySchedule,'daily','existing clients default to daily delivery')
     const tick=iso=>worker.scheduled({scheduledTime:new Date(iso),cron:'17 * * * *'})
     const health=async id=>(await h.get(endpoint,finance)).feeds.find(f=>f.id===(id??connected.id)).health
     const changes=()=>h.db.prepare('SELECT * FROM c_program_health ORDER BY seq').all().then(r=>r.results)
@@ -131,5 +132,51 @@ test('Mapped SFTP delivery health and authorized coverage reports preserve sourc
     console.log('PROBE FEED-003 evidence: wrong date, ambiguous period, invalid file, upload and empty poll -> gap retained; late evidenced file -> only its date covered')
     console.log('PROBE FEED-003 reports: authorized JSON, CSV and scheduled attachment -> exact dates; replay -> one delivery')
     console.log('PROBE FEED-003 authority: forbidden roles and in-flight disconnect -> no charge or coverage commit; DST gap and fold -> expected deadlines')
+  } finally {await h?.close();await issuer.close()}
+})
+
+test('US business-day schedules skip a holiday weekend and a late file covers the Tuesday miss',async()=>{
+  const issuer=await issuerServer();let h
+  try {
+    h=await harness({clock:Date.parse('2031-09-02T15:59:00Z'),bindings:origin=>({RER_DEV_ORIGIN:origin})})
+    await h.post('settings/business',{name:n(2050),currency:'USD',timezone:'UTC',receiptThreshold:'10000'})
+    const category=await h.post('settings/categories',{name:n(2051),accountCode:n(2052),taxCode:n(2052)})
+    const finance=await h.person(address(2053),{finance:true}),employee=await h.person(address(2054),{employee:true})
+    await h.post('statements/cards',{issuer:n(2055),last4:'1111',employee:address(2054)})
+    const config={...issuer.credentials,issuer:n(2055),category:category.id,consent:true,mapping:mapped,deliverySchedule:'us-business-days',deliveryTime:'09:00',deliveryTimezone:'America/New_York',graceMinutes:60,expectedFrom:'2031-08-30'}
+    await h.post(endpoint,{...config,deliverySchedule:'weekly'},finance,400)
+    await h.post(endpoint,{...config,deliveryTime:undefined},finance,400)
+    await h.post(endpoint,config,employee,403)
+    const connected=await h.post(endpoint,config,finance)
+    const state=async id=>(await h.get(endpoint,finance)).feeds.find(f=>f.id===id)
+    assert.equal((await state(connected.id)).deliverySchedule,'us-business-days')
+
+    const future=await h.post(endpoint,{...config,expectedFrom:'2032-07-03'},finance)
+    assert.deepEqual((await state(future.id)).health.nextExpected,{date:'2032-07-06',at:'2032-07-06T13:00:00.000Z',deadline:'2032-07-06T14:00:00.000Z'},'next expectation skips the weekend and Monday observance of a Sunday holiday')
+    await h.post(`${endpoint}/${future.id}/disconnect`,{version:future.version,consent:true},finance)
+
+    const worker=await h.mf.getWorker()
+    const tick=iso=>worker.scheduled({scheduledTime:new Date(iso),cron:'17 * * * *'})
+    const history=async()=>(await state(connected.id)).health.history.map(row=>[row.delivery_date,row.kind])
+    for(const date of ['2031-08-30','2031-08-31','2031-09-01']) await tick(`${date}T14:17:00Z`)
+    assert.deepEqual(await history(),[],'Saturday, Sunday and Labor Day generate no missed deliveries')
+    await tick('2031-09-02T13:17:00Z')
+    assert.deepEqual(await history(),[],'Tuesday is still within grace')
+    await tick('2031-09-02T14:17:00Z')
+    assert.deepEqual(await history(),[['2031-09-02','missed']])
+    assert.deepEqual((await state(connected.id)).health.missedDates,['2031-09-02'])
+
+    const path='reports/feed-coverage?from=2031-08-30&to=2031-09-02'
+    const coverage=async()=>(await h.get(path,finance)).rows.filter(row=>row[1]===connected.id).map(row=>[row[2],row[3],row[5]])
+    assert.deepEqual(await coverage(),[['2031-09-02','uncovered','2031-09-02T14:00:00.000Z']])
+    issuer.files.set(n(2056)+'.csv',file(n(2057),'2031-09-01',n(2058)))
+    issuer.files.set(n(2059)+'.csv',file(n(2060),'2031-09-02',n(2061)))
+    await tick('2031-09-02T15:17:00Z')
+    const deliveries=(await h.get(endpoint,finance)).deliveries.filter(d=>d.feed_id===connected.id)
+    assert.equal(deliveries.find(d=>d.issuer_sequence===n(2057)).coverage_date,null,'an off-schedule file can be accepted but does not establish delivery coverage')
+    assert.deepEqual(await history(),[['2031-09-02','missed'],['2031-09-02','covered']])
+    assert.deepEqual((await state(connected.id)).health.missedDates,[])
+    assert.deepEqual(await coverage(),[['2031-09-02','covered','2031-09-02T14:00:00.000Z']])
+    assert.match(await h.get(path+'&format=csv',finance),/"2031-09-02","covered"/)
   } finally {await h?.close();await issuer.close()}
 })

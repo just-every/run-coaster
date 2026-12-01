@@ -49,7 +49,7 @@ export async function connectProgramFeed(env: Bindings, actor: Actor, body: Data
   requireThat(['company','individual'].includes(liability),'Choose company or individual card liability');
   const id=uid(),at=now();
   await commit(env.DB,all(auth,{sql:'EXISTS(SELECT 1 FROM c_categories WHERE id=? AND active=1)',params:[category]}),[
-    env.DB.prepare('INSERT INTO c_program_feeds(id,issuer,credentials_sealed,mapping,category_id,cost_centre,interval_minutes,enabled,version,connected_by,connected_at,delivery_time,delivery_timezone,grace_minutes,expected_from,liability) VALUES(?,?,?,?,?,?,?,1,1,?,?,?,?,?,?,?)').bind(id,issuer,await seal(env,id,credentials),JSON.stringify(body.mapping),category,costCentre,interval,actor.email,at,calendar.time,calendar.zone,calendar.grace,calendar.from,liability),
+    env.DB.prepare('INSERT INTO c_program_feeds(id,issuer,credentials_sealed,mapping,category_id,cost_centre,interval_minutes,enabled,version,connected_by,connected_at,delivery_time,delivery_timezone,grace_minutes,expected_from,liability,delivery_schedule) VALUES(?,?,?,?,?,?,?,1,1,?,?,?,?,?,?,?,?)').bind(id,issuer,await seal(env,id,credentials),JSON.stringify(body.mapping),category,costCentre,interval,actor.email,at,calendar.time,calendar.zone,calendar.grace,calendar.from,liability,calendar.schedule),
     event(env.DB,actor,'program-feed-connected',{}, {feed:id,issuer,format:'mapped-csv',transport:'sftp-pull',intervalMinutes:interval,channel:'app',consent:true,calendar,liability}),
   ]);
   return publicFeed((await feed(env.DB,id))!);
