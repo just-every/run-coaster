@@ -5080,7 +5080,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "f09239d4a593986887d3a0ffc82c4d48c079b1ff52c9aeceff1abe1baaadbd77",
+      "sha256": "4f599ef8b5a5146570f24193384fa34b09ecce5893bed2ae2b335ffd7951fbed",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
