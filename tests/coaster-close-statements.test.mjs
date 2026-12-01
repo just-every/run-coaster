@@ -193,6 +193,13 @@ test('Month-end close downloads exact balanced departmental accruals without mak
       { department: 'Sales', account: 'Expenses', debitMinor: 5100, creditMinor: 0 },
       { department: 'Sales', account: 'Accrued reimbursements', debitMinor: 0, creditMinor: 5100 },
     ])
+
+    const otherCompany = await harness()
+    try {
+      assert.equal((await otherCompany.get('state')).actor.email, owner)
+      assert.equal((await otherCompany.send(path, undefined, otherCompany.owner)).status, 404,
+        'an owner with the same email in another installation cannot read this journal')
+    } finally { await otherCompany.close() }
   } finally { await h.close() }
 })
 
