@@ -477,8 +477,18 @@ that person accepts or declines through the existing proposal decision doors.
   never-submitted manual drafts, at most 20 sources and 50 expenses. Acceptance
   moves the selected existing items and native receipt references atomically into
   one draft, preserving their ids and evidence and recalculating source totals.
-  Automatic reports, card expenses, allowance and advance links and private inbox
-  attachments stay in their current workflow. Stale sources refuse acceptance.
+  This form excludes automatic reports, card expenses, allowance and advance links
+  and private inbox attachments. Stale sources refuse acceptance.
+- `POST /api/coaster/preparations/trip` with `{from,to,destination,category?,title?,manualRate?,providedMeals?}`:
+  selects 1–50 of the employee's business card expenses on never-submitted
+  automatic reports in the inclusive date range. `destination` is a published GSA
+  locality id from `GET per-diem/locations?method=gsa`. The proposal shows each
+  charge and its attached receipt, if any, and calculates GSA meals and incidentals.
+  `category` defaults to active Travel. `manualRate` and `providedMeals` follow
+  the existing per diem and currency inputs. The employee can accept once to move
+  the reviewed expenses and receipt references and add the quoted allowance to
+  one editable draft. Charge, expense, and receipt ids and match evidence carry
+  over. Company-paid charges add nothing to the reimbursable total.
 - `POST /api/coaster/preparations/expenses/:id`: the employee's editable claim, cited coding
   proposals from the existing CODE-002 engine, current receipt fingerprints and
   policy issues. Acceptance records review and returns that original draft; it

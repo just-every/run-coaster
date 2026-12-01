@@ -132,7 +132,7 @@ export async function acceptProposal(db: D1Database, actor: Actor, id: string) {
 
 export async function declineProposal(db: D1Database, actor: Actor, id: string, b: Data) {
   const p = await mine(db, actor, id);
-  if (p.payload.preparation) requireThat(!actor.delegate, 'Review this work in your own native session', 403);
+  if (p.payload.preparation) requireThat(!actor.delegate && !actor.publicCredential, 'Review this work in your own native session', 403);
   await commit(db, all(authority(actor), open(id)), [
     db.prepare("UPDATE c_proposals SET status='declined',decided_by=?,decided_at=? WHERE id=?").bind(actor.email, now(), id),
     event(db, actor, 'proposal-declined', {}, { proposal: id, agent: p.agent_label, reason: optionalText(b.reason, 'Reason', 500) }),

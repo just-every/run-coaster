@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
-import { call, claimNumber, money, moment, plural, type D } from './api';
-import { Field, Form } from './parts';
+import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
+import { apiHref, call, claimNumber, money, moment, plural, type D } from './api';
+import { Choice, Field, Form } from './parts';
 import { go } from './app';
+import { perDiemInput, PerDiemBreakdown, ProvidedMeals } from './per-diem';
 
 /** The pick's agent strip: the mark, what each agent prepared for this person in one sentence, and the person's two
     choices. Nothing happens until they accept; agents never submit, approve or pay. */
@@ -21,6 +22,7 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
     {proposals.length ? proposals.map(p => {
       const batched = p.kind === 'batch' ? claims.filter(c => p.payload.claims.includes(c.id)) : [];
       const preparation = p.payload.preparation;
+      const cardTrip = preparation === 'card-trip';
       const total = p.kind === 'claim' ? p.payload.items.reduce((n: number, i: D) => n + i.amountMinor, 0) : batched.reduce((n, c) => n + c.total_minor, 0);
       const count = p.kind === 'claim' ? p.payload.items.length : p.payload.claims.length;
       return <div className="agent-row" key={p.id}>
@@ -31,6 +33,7 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
           {' '}<span className="muted">{p.payload.note ? `“${p.payload.note}” · ` : ''}{moment(p.created_at)}</span></p>
           {preparation && <details><summary>Review proposal and citations</summary>
             {preparation === 'close' && <p>Proposed pending accrual: {money(p.payload.accrualMinor, p.payload.currency)}. Owner acceptance records review only.</p>}
+            {cardTrip && <CardTripAllowance payload={p.payload} cardSpend={total} />}
             <ul>{(p.payload.checklist ?? p.payload.items).map((item: D, i: number) => <li key={i}>
               <a href={item.citation}>{item.label ?? `${item.date} · ${item.merchant} · ${money(item.amountMinor, p.payload.currency ?? currency)}`}</a>
               {typeof item.amountMinor === 'number' && preparation === 'close' && <> · {money(item.amountMinor, p.payload.currency)}</>}
@@ -40,7 +43,9 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
                 <p>{item.statement.ledger ? `Native card ledger ${item.statement.ledger.matches ? 'matches' : 'does not match'} the statement.` : 'Native card ledger not closed.'} External ledger clearance unverified.</p>
               </>}
               {item.missingReconciliation && <p>Imported spend: {money(item.missingReconciliation.amountMinor, p.payload.currency)}. Balance difference unknown; external ledger clearance unverified.</p>}
-              {item.receipt && <> · Receipt {item.receipt.id} · SHA-256 {item.receipt.sha256}</>}
+              {cardTrip ? <> · {item.liability === 'company' ? 'Company paid' : 'Individually liable'} · {item.receipt
+                ? <a href={apiHref(`receipts/${item.receipt.id}?inline=1`)} target="_blank" rel="noreferrer">Receipt: {item.receipt.name}</a>
+                : 'Receipt missing'}</> : item.receipt && <> · Receipt {item.receipt.id} · SHA-256 {item.receipt.sha256}</>}
               {item.allocations && <span> · {item.allocations.map((a: D) => a.category_name).join(', ')}</span>}
               {item.coding && <span> · Coding: {item.coding.map((a: D) => a.category_name).join(', ')}</span>}
               {item.proposedCoding?.fields?.category && <span> · Proposed category: {item.proposedCoding.categoryName ?? item.proposedCoding.fields.category}</span>}
@@ -56,13 +61,68 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
   </section>;
 }
 
+function CardTripAllowance({ payload, cardSpend }: { payload: D; cardSpend: number }) {
+  const { allowance, currency, from, to } = payload;
+  const individuallyLiable = payload.items.reduce((sum: number, item: D) => sum + (item.liability === 'individual' ? item.amountMinor : 0), 0);
+  return <>
+    <p>{from} to {to} · {allowance.per_diem.location}</p>
+    <p>Card spend: {money(cardSpend, currency)} · GSA meals and incidentals: {money(allowance.amount_minor, currency)} · To reimburse: {money(allowance.amount_minor + individuallyLiable, currency)}</p>
+    <PerDiemBreakdown trip={allowance.per_diem} />
+    <p>Review the charges and any provided meals before submitting your draft.</p>
+  </>;
+}
+
+function CardTripForm({ state, reload }: { state: D; reload: () => Promise<D> }) {
+  const [open, setOpen] = useState(false), [locations, setLocations] = useState<D[]>([]);
+  const [search, setSearch] = useState(''), [destination, setDestination] = useState('');
+  const [from, setFrom] = useState(''), [to, setTo] = useState('');
+  const [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const active = state.categories.filter((c: D) => c.active);
+  const travel = active.find((c: D) => c.name.toLowerCase() === 'travel');
+  const currency = state.business?.currency ?? 'USD';
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    setError('');
+    call('per-diem/locations?method=gsa').then(r => { if (current) setLocations(r.locations); })
+      .catch(e => { if (current) setError(e.message); });
+    return () => { current = false; };
+  }, [open]);
+  const options = locations.filter(l => l.id === destination || l.label.toLowerCase().includes(search.trim().toLowerCase()));
+  return <details className="panel-block" onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary>Assemble a trip from card spend</summary>
+    <Form label="Prepare card trip proposal" onSubmit={async values => {
+      const { from, to, destination, category, manualRate } = values;
+      setNotice('');
+      await call('preparations/trip', { from, to, destination, category, manualRate, providedMeals: perDiemInput({}, values).providedMeals });
+      await reload();
+      setNotice('Trip proposal ready under Prepared for you.');
+    }}>
+      <Field label="Trip start" name="from" type="date" value={from} onChange={(e: ChangeEvent<HTMLInputElement>) => setFrom(e.target.value)} />
+      <Field label="Trip end" name="to" type="date" value={to} onChange={(e: ChangeEvent<HTMLInputElement>) => setTo(e.target.value)} />
+      <Field label="Find a destination" type="search" required={false} value={search} onChange={(e: ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)} />
+      <Choice label="GSA destination" name="destination" required value={destination} onChange={(e: ChangeEvent<HTMLSelectElement>) => setDestination(e.target.value)}>
+        <option value="">Choose…</option>{options.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
+      </Choice>
+      <Field label="Per diem category" name="category" defaultValue={travel?.id} options={active.map((c: D) => ({ value: c.id, label: c.name }))} />
+      {currency !== 'USD' && <Field label="Exchange rate" name="manualRate" inputMode="decimal" required={!state.business.fx_enabled}
+        hint={`1 USD in ${currency}.${state.business.fx_enabled ? ' Leave blank to use the enabled ECB rate.' : ''}`} />}
+      <ProvidedMeals from={from} to={to} />
+    </Form>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+  </details>;
+}
+
 /** Existing form controls keep preparation inside the current claims and batch screens. */
 export function PrepareNativeWork({ state, reload, close = false }: { state: D; reload: () => Promise<D>; close?: boolean }) {
   const own = state.claims.filter((c: D) => c.employee_email === state.actor.email && ['draft','returned'].includes(c.status));
   const [notice, setNotice] = useState('');
   if (state.actor.delegate || (close ? !state.actor.roles.owner : !state.actor.roles.employee)) return null;
   const prepared = async (path: string, body: D) => { await call(path, body); await reload(); setNotice('Proposal prepared for your review.'); };
-  return <details className="panel-block"><summary>{close ? 'Prepare month-end checklist' : 'Prepare a trip or expense review'}</summary>
+  return <>
+  {!close && <CardTripForm state={state} reload={reload} />}
+  <details className="panel-block"><summary>{close ? 'Prepare month-end checklist' : 'Prepare a trip or expense review'}</summary>
     {close ? <Form label="Prepare checklist" onSubmit={v => prepared(['preparations','close'].join('/'), v)}>
       <Field label="Close period start" name="from" type="date" /><Field label="Close period end" name="to" type="date" />
     </Form> : <>
@@ -75,5 +135,5 @@ export function PrepareNativeWork({ state, reload, close = false }: { state: D; 
       </Form>
     </>}
     {notice && <p role="status">{notice}</p>}
-  </details>;
+  </details></>;
 }

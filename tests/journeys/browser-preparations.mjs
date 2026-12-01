@@ -160,7 +160,52 @@ try {
           const detail=await api(employee.context,origin,`claims/${prepared.id}`)
           assert.equal(detail.claim.status,'draft');assert.equal(detail.receipts.length,4);assert.equal(detail.items.length,5)
         }
-        results.push({width,trip:trip.id,items:8,submitted:true,closeAccepted:true})
+        const cardStart = width === 1440 ? '2026-10-06' : '2026-10-16', cardEnd = width === 1440 ? '2026-10-08' : '2026-10-18'
+        const cardFile = await importCloseStatement(ownerDoor, cats.Travel, holder, { last4: width === 1440 ? '8841' : '8842',
+          start: '20261001', end: '20261031', date: cardStart.replaceAll('-', ''), credit: false, key: `synthetic-card-trip-${width}` })
+        const sourceClaim = cardFile.claims[0]
+        const source = await api(employee.context, origin, `claims/${sourceClaim}`)
+        const charge = source.items[0], receiptName = `card-trip-${width}.png`
+        const response = await employee.context.request.post(`${origin}/api/coaster/receipt-inbox`, { headers: { origin }, multipart: {
+          source: 'upload', file: { name: receiptName, mimeType: 'image/png', buffer: Buffer.concat([file, Buffer.from('card trip receipt')]) },
+        } })
+        assert.equal(response.status(), 200, await response.text())
+        const original = (await response.json()).receipt
+        await api(employee.context, origin, `receipt-inbox/${original.id}/attach`, {
+          expectedSequence: original.lifecycleSequence, claimId: sourceClaim, itemId: charge.id, version: source.claim.version,
+        })
+        const receiptId = (await api(employee.context, origin, `claims/${sourceClaim}`)).items[0].receipt_id
+        await page.goto(origin + '/app#/claims'); await page.reload()
+        const cardControls = page.locator('details').filter({ has: page.getByText('Assemble a trip from card spend', { exact: true }) })
+        await cardControls.locator('summary').click()
+        await cardControls.getByLabel('Trip start').fill(cardStart)
+        await cardControls.getByLabel('Trip end').fill(cardEnd)
+        await cardControls.getByLabel('Find a destination').fill('Denver')
+        const destination = cardControls.getByLabel('GSA destination')
+        const denverOption = destination.locator('option').filter({ hasText: /^Denver \/ Aurora ·/ })
+        await destination.selectOption(await denverOption.getAttribute('value'))
+        await cardControls.getByLabel('Exchange rate').fill('1.50')
+        await cardControls.getByLabel(`Lunch ${cardStart}`).check()
+        await cardControls.getByRole('button', { name: 'Prepare card trip proposal', exact: true }).click()
+        const cardStrip = page.getByRole('region', { name: 'Prepared for you' })
+        await cardStrip.getByText(/prepared “Trip to Denver/).waitFor()
+        await cardStrip.getByText('Review proposal and citations', { exact: true }).click()
+        await cardStrip.getByRole('link', { name: `Receipt: ${receiptName}` }).waitFor()
+        assert.match(await cardStrip.innerText(), /GSA meals and incidentals:.*306\.00.*To reimburse:.*306\.00/)
+        await cardStrip.getByText('Daily rates and provided meals', { exact: true }).click()
+        await cardStrip.getByText(/75%.*\(lunch\)/).waitFor()
+        await cardStrip.getByRole('link', { name: 'Official rate source' }).first().waitFor()
+        await shot(page, 'card-trip-proposal', width)
+        const cardProposal = (await api(employee.context, origin, 'state')).proposals.find(p => p.payload.preparation === 'card-trip' && p.status === 'proposed')
+        await cardStrip.getByRole('button', { name: 'Accept as draft', exact: true }).click()
+        await page.getByRole('heading', { name: cardProposal.payload.title, exact: true }).waitFor()
+        const accepted = (await api(employee.context, origin, 'state')).proposals.find(p => p.id === cardProposal.id)
+        const cardTrip = await api(employee.context, origin, `claims/${accepted.result_id}`)
+        assert.equal(cardTrip.claim.status, 'draft')
+        assert.deepEqual(cardTrip.items.map(i => [i.kind, i.amount_minor]), [['receipt', 1234], ['per_diem', 30600]])
+        assert.deepEqual(cardTrip.items[1].per_diem.days[0].providedMeals, ['lunch'])
+        assert.deepEqual([cardTrip.items[0].id, cardTrip.items[0].card_charge_id, cardTrip.items[0].receipt_id], [charge.id, charge.card_charge_id, receiptId])
+        results.push({width,trip:trip.id,items:8,submitted:true,closeAccepted:true,cardTrip:cardTrip.claim.id})
       } finally {await employee.context.close()}
     }
   } finally {await owner.context.close()}
@@ -174,6 +219,7 @@ try {
     assert.ok(table('c_card_statement_resolutions').length>0)
     assert.ok(table('c_card_ledger').length>0)
     assert.ok(table('c_events').some(e=>e.action==='proposal-accepted'))
+    assert.equal(table('c_items').filter(i => results.some(r => r.cardTrip === i.claim_id) && i.card_charge_id && i.receipt_id).length, 2)
     const destination=await fresh()
     try {
       await command(destination,['setup','--owner-email','owner@harbourfinch.example','--port',String(await freePort())])
