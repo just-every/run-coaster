@@ -799,6 +799,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0094_scim.sql": {
+      "sha256": "d6825874a56932d069a549bb49b2e56ff5e510e03ad2191bfa3a23af1d77b886",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "cdb625fba564e87de4cc0242f29bcf427620e30e3e7958ad366d94c1ed8b1eae",
       "executable": false
@@ -1220,7 +1224,7 @@
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "96e746aac244a65c6e260f5611843bb538e7a1fd380f55d5b5fb79258ecaf900",
+      "sha256": "fd0a2b17a162359524b952242aa8d2c05d026be11f54cd673b9b9f114b20f429",
       "executable": false
     },
     "scripts/installer/program-feed-archive.mjs": {
@@ -1292,7 +1296,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "d18b18ad07590c611457e880147d3df78bef360ea583336d5a56946a447f3d10",
+      "sha256": "fdef4c6362899ddea407426ee3c2d492a23271fd6d9b45d3b4bbdc633c369c25",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1512,7 +1516,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "96dc7d3645c102361d1a629ce7e8c7d19a489297a695a3a775beff1627490d67",
+      "sha256": "bddf78948af5c367bf540dcd090310a5a6534d91729be31b4349b1fff46082cc",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -2199,12 +2203,16 @@
       "sha256": "ff90adc09bf1c819ce83f7826701265e521abce8304d9b5f283ce8f2d6012ded",
       "executable": false
     },
+    "src/coaster/scim.ts": {
+      "sha256": "800fe5919ece468ffd75dd3694d7b09245851d44ebfb07ea5e893c342c84a16d",
+      "executable": false
+    },
     "src/coaster/session.ts": {
       "sha256": "74996278db22ea22a9c86b39e419a43d43b5b9f5ecf5524eb8142f33181d8364",
       "executable": false
     },
     "src/coaster/settings.ts": {
-      "sha256": "b2465d005f7aa8912f5265fbae3dc25de027f31d6ca32c452bde156333dd6ab9",
+      "sha256": "ac807720f8599dec747a7c1b061f11a8593d8214dba69135da9032f4d0570e6e",
       "executable": false
     },
     "src/coaster/spend-lines.ts": {

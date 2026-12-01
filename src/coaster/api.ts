@@ -1,3 +1,4 @@
+import { configureScim, scimSettings } from './scim';
 import { classifyCharge } from './cards/liability';
 import { correctAccount } from './accounting/coding-corrections';
 import { plaidSettings, savePlaidSettings, createPlaidLink, exchangePlaidLink, plaidConnections, disconnectPlaid } from './plaid/connections';
@@ -204,6 +205,9 @@ api.post('/api/coaster/delegations/:id/revoke', as(async (a, c) => revokeDelegat
 api.post('/api/coaster/delegates', as(async (a, c) => grantDelegate(db(c), runtimeBindings(c.env), a, await body(c))));
 api.post('/api/coaster/delegates/:id/revoke', as(async (a, c) => revokeDelegate(db(c), a, param(c, 'id'))));
 api.get('/api/coaster/receipts/:id', as(async (a, c) => receiptFile(db(c), a, param(c, 'id'), c.req.query('inline') === '1', runtimeBindings(c.env).COASTER_RECEIPTS)));
+
+api.get('/api/coaster/settings/scim', as(async (a, c) => scimSettings(runtimeBindings(c.env), a)));
+api.post('/api/coaster/settings/scim', as(async (a, c) => configureScim(runtimeBindings(c.env), a, await body(c, 4096))));
 
 api.post('/api/coaster/settings/business', as(async (a, c) => saveBusiness(db(c), a, await body(c))));
 api.post('/api/coaster/settings/mileage-rates', as(async (a, c) => saveMileageRate(db(c), a, await body(c))));

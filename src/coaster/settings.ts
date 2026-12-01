@@ -1,7 +1,7 @@
 import { all, authority, commit, need } from './session';
 import { needRow, rowAuthority } from './permissions';
 import { handOver, openWork } from './handoff';
-import { event } from './events';
+import { event, ruleEvent } from './events';
 import { mileageRates, seedIrsRates, type MileageRate } from './mileage';
 import { categories } from './items';
 import { categoryAccountInput } from './coding/category-accounts';
@@ -159,4 +159,33 @@ export async function saveMember(db: D1Database, actor: Actor, b: Data) {
     ...(release !== (was?.may_release ?? 0) ? [event(db, actor, release ? 'release-granted' : 'release-revoked', {}, { email: address })] : []),
   ]);
   return db.prepare('SELECT * FROM c_members WHERE email=?').bind(address).first();
+}
+
+export type ScimConnection = { tokenHash: string; owner: string };
+
+function scimAuthority(connection: ScimConnection) {
+  return {
+    sql: `EXISTS(SELECT 1 FROM c_scim_config s JOIN oa_operators o ON o.id=s.owner_id
+      WHERE s.id=1 AND s.token_hash=? AND o.email=? AND o.status='active' AND o.role='owner')`,
+    params: [connection.tokenHash, connection.owner],
+  };
+}
+
+/** SCIM enrolls new employees only. Matching a mailbox never takes over an existing account. */
+export async function provisionEmployee(db: D1Database, connection: ScimConnection, input: { address: string; displayName: string; externalId: string | null; active: boolean }) {
+  const { address, displayName, externalId, active } = input;
+  const id = uid(), at = now();
+  const available = {
+    sql: `NOT EXISTS(SELECT 1 FROM c_members WHERE email=?)
+      AND NOT EXISTS(SELECT 1 FROM oa_operators WHERE lower(email)=?)
+      AND NOT EXISTS(SELECT 1 FROM c_scim_users WHERE external_id=?)`,
+    params: [address, address, externalId],
+  };
+  await commit(db, all(scimAuthority(connection), available), [
+    db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,?,'member',?,?)").bind(id, address, displayName, active ? 'active' : 'inactive', Date.parse(at)),
+    db.prepare('INSERT INTO c_members(email,name,is_employee,is_manager,is_finance,active,updated_at) VALUES(?,?,1,0,0,?,?)').bind(address, displayName, Number(active), at),
+    db.prepare('INSERT INTO c_scim_users(operator_id,external_id) VALUES(?,?)').bind(id, externalId),
+    ruleEvent(db, connection.owner, 'scim-user-provisioned', {}, { email: address, active, channel: 'scim' }),
+  ]);
+  return { id, at };
 }
