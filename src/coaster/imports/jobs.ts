@@ -10,6 +10,7 @@ import { configurationSource } from './configuration';
 import { refuseErasedConcurSource } from './concur-custody';
 import { concurSource } from './concur';
 import { concurConfiguration } from './concur-policy';
+import { nexoniaOverlaps } from './nexonia';
 import { categories } from '../items';
 import { event } from '../events';
 import { createFx } from '../fx';
@@ -20,7 +21,7 @@ const PRINCIPAL = 'role:owner';
 /** Each kit imports under its own namespace: Expensify reports (COA-011), one card tool's charges (MOVE-004) or one
  * Emburse product's expenses (MOVE-003). */
 const NAMESPACES = [NAMESPACE, ...Object.keys(HISTORY_SOURCES), 'concur'];
-const namespaceOf = (value: unknown) => { const ns = value === undefined || value === null || value === '' ? NAMESPACE : String(value); requireThat(NAMESPACES.includes(ns), 'Import from Expensify, Ramp, Brex, Navan, Certify, Chrome River or Abacus'); return ns; };
+const namespaceOf = (value: unknown) => { const ns = value === undefined || value === null || value === '' ? NAMESPACE : String(value); requireThat(NAMESPACES.includes(ns), 'Choose a supported import source'); return ns; };
 
 function context(db: D1Database, actor: Actor, mappingVersion: string, namespace: string, timezone = 'UTC'): D1ImportContext {
   const guard = authority(actor, 'owner');
@@ -42,6 +43,10 @@ export async function importAction(db: D1Database, actor: Actor, op: string, b: 
     const { source, mapping, summary } = currentView ? expensifyCurrentView(b.csv, b.filename, b.mapping, business.currency)
       : namespace==='concur' ? b.configuration!==undefined ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone) : await concurSource(b.csv,b.filename,b.mapping,b.receipts,business.currency,fx) : b.configuration !== undefined ? (requireThat(namespace === 'expensify' || ['certify','chromeriver','abacus'].includes(namespace), 'Choose an Expensify or Emburse configuration'), namespace === 'expensify' ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone,'expensify') : await configurationSource(db,namespace,b.configuration,b.mapping?.crosswalk)) : namespace === NAMESPACE ? expensifySource(b.csv, b.filename, b.mapping, business.currency, b.receipts) : await cardSource(namespace as CardSource, b.csv, b.filename, b.mapping, b.receipts, business.currency,fx);
     if (namespace === 'concur' || namespace === 'expensify') await refuseErasedConcurSource(db, source);
+    if (namespace === 'nexonia') {
+      await refuseErasedConcurSource(db, source, 'Nexonia');
+      if (!summary.errors.length) Object.assign(summary, await nexoniaOverlaps(db, source, mapping));
+    }
     const ctx = context(db, actor, mapping.version, namespace, business.timezone), plan = await planD1Import(source, mapping, ctx);
     if (namespace === NAMESPACE && b.configuration === undefined && !summary.errors.length) {
       const overlap = await reviewExpensifyOverlap(db, plan);
@@ -83,6 +88,22 @@ function ran(db: D1Database, actor: Actor, action: string, source: string, job: 
 
 export async function importJobs(db: D1Database) {
   return (await db.prepare(`SELECT id,namespace AS source,mapping_version AS mappingVersion,fingerprint,state,checkpoint,total FROM ik_jobs WHERE destination='main' AND namespace IN (${NAMESPACES.map(() => '?').join(',')}) ORDER BY rowid DESC`).bind(...NAMESPACES).all()).results;
+}
+
+export async function nexoniaOriginal(db: D1Database, actor: Actor, id: string) {
+  need(actor, 'owner');
+  requireThat(actor.kind === 'person', 'Only the owner downloads imports', 403);
+  const job = await db.prepare("SELECT mapping_version FROM ik_jobs WHERE destination='main' AND namespace='nexonia' AND id=?")
+    .bind(id).first<{ mapping_version: string }>();
+  requireThat(job, 'Import job not found', 404);
+  const [file] = await known(() => readD1ImportOriginals(id, context(db, actor, job.mapping_version, 'nexonia')));
+  requireThat(file?.original.status === 'retained', 'The original Nexonia CSV is unavailable', 404);
+  return new Response(Uint8Array.from(atob(file.original.base64), char => char.charCodeAt(0)), { headers: {
+    'content-type': 'text/csv; charset=utf-8',
+    'content-disposition': `attachment; filename="${file.name.replace(/[^\w.-]/g, '_')}"`,
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff',
+  } });
 }
 
 export async function importedHistory(db: D1Database) {

@@ -144,6 +144,38 @@ Rename an export's headers to these if it names a column differently.
 are synthetic files in the Certify and Chrome River shapes. Users, categories and ordered approval chains move in through the reviewed
 configuration envelope below. Coaster makes no calls to Emburse.
 
+## Emburse Nexonia detailed Expenses CSV
+
+In Nexonia, go to **Reporting → Create Report**, choose **Expenses**, and set
+**Summary** to **No**. Use the column names below as the CSV labels. Leave the
+report header and footer blank, with the column labels on the first row and
+one row per expense item. Then use **Actions → Run**, choose the people and date
+range you want, select **CSV**, and download the generated file in UTF-8.
+[Create a report](https://help.nexonia.com/hc/en-us/articles/115003668667-How-To-Create-Reports) ·
+[Nexonia's expense columns](https://help.nexonia.com/hc/en-us/article_attachments/115007595267) ·
+[Run and download the report](https://help.nexonia.com/hc/en-us/articles/115002472228-How-To-Run-Reports)
+
+- Required columns are **ID** (expense item ID), **Expense Report - ID**,
+  **Transaction Date**, **User - Email Address**, **Original Amount** and
+  **Item Currency**. Select **Original Amount** and **Item Currency** together
+  to export the amount and currency before conversion.
+- Optional columns are **Card Transaction Vendor**, **Memo**, **Expense Category -
+  Name**, **Account - Code**, **Expense Report - Title**, **Status** and **Paid By**.
+  Leave card numbers and bank details out of the export.
+
+In Coaster, sign in as the owner and open **Move in → Expense history from
+Emburse → Nexonia**. Upload the CSV, choose its date format (defaults to
+**MM/DD/YYYY**), preview, and import. Coaster keeps the expense lines and their
+source report IDs as read-only history. This export covers expense history only.
+Keep Nexonia's receipt images and account configuration separately. Preview
+names extra columns kept only in the original CSV. Exact repeats within a file
+are flagged and skipped. Preview counts identical rows already in history and
+blocks a changed row with a previously imported expense ID. Use the same
+columns and date format when exporting overlapping ranges. Foreign amounts
+use the owner-enabled ECB conversion and keep their original amount, currency
+and rate. Download the original CSV or undo the job under **Imports**.
+[Synthetic example](tests/fixtures/nexonia-expenses.csv)
+
 ## Emburse people, categories and ordered approval chains
 
 Choose **Emburse configuration JSON** on Move in after translating the product's

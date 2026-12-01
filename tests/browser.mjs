@@ -14,6 +14,7 @@ import { perDiemJourney } from './browser-per-diem.mjs'
 import { captureJourney, assertRestoredInbox } from './browser-capture.mjs'
 import { prepareArchiveData } from './archive-data.mjs'
 import { concurJourney, expensifyJourney } from './journeys/screens-installation-concur.mjs'
+import { nexoniaJourney } from './journeys/screens-installation-nexonia.mjs'
 import { cutoverJourney, cutoverCarryJourney } from './journeys/screens-installation-cutover.mjs'
 import { captureJourney as installationReceiptScreens, expandedReasonJourney } from './journeys/screens-installation-receipts.mjs'
 import { captureFiles } from './fixtures/capture-files.mjs'
@@ -118,6 +119,7 @@ try {
   for(const width of [1440,390])journeys.push(await perDiemJourney(browser,root,server.origin,owner,width,evidence,shots))
   for(const width of [1440,390])await concurJourney(owner,server.origin,width,evidence,shots)
   for(const width of [1440,390])await expensifyJourney(owner,server.origin,width,evidence,shots)
+  for(const width of [1440,390])await nexoniaJourney(owner, server.origin, width)
   for(const width of [1440,390]){
     await cutoverJourney(owner,server.origin,width,evidence,shots)
     await cutoverCarryJourney(browser,root,owner,server.origin,width,evidence,shots)

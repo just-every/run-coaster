@@ -1,0 +1,16 @@
+ID,Expense Report - ID,Transaction Date,User - Email Address,Original Amount,Item Currency,Card Transaction Vendor,Memo,Expense Category - Name,Account - Code,Expense Report - Title,Status,Paid By
+784001,99514,02/16/2026,SAM@harbourfinch.example,38.40,USD,"Café Tōrō, LLC","Lunch with ""Field Ops"", north office",Meals,6300,"Denver, February",Approved,Company
+784002,99514,02/16/2026,sam@harbourfinch.example,21.60,USD,,Airport shuttle,Ground Transportation,6230,"Denver, February",Approved,Employee
+784003,99514,02/17/2026,sam@harbourfinch.example,"1,208.4300",USD,Front Range Hotel,"Client onboarding
+Two nights, tax included",Lodging,6250,"Denver, February",Approved,Company
+784004,99514,02/17/2026,sam@harbourfinch.example,18.30,USD,RailLink,,Ground Transportation,6230,"Denver, February",Approved,Company
+784005,99514,02/18/2026,sam@harbourfinch.example,-12.75,USD,Front Range Hotel,Parking refund,Parking,6240,"Denver, February",Approved,Company
+784006,99528,02/19/2026,alex@harbourfinch.example,62,USD,,Office supplies,Office Supplies,6500,Fabrication kickoff,Submitted,Employee
+784007,99528,02/20/2026,alex@harbourfinch.example,109.59,USD,Workshop Supply,Rivets and gloves,Materials,6510,Fabrication kickoff,Submitted,Company
+784008,99528,02/20/2026,alex@harbourfinch.example,4.25,USD,,Toll,Ground Transportation,,Fabrication kickoff,Submitted,Employee
+784009,99528,02/21/2026,alex@harbourfinch.example,80.10,USD,Plan & Print,Site plans,Printing,6520,Fabrication kickoff,Submitted,Company
+784010,99542,02/22/2026,sam@harbourfinch.example,91.90,USD,Petrol Stop,Fuel for rental van,Car Rental,6200,Vendor visits,Draft,Company
+784011,99542,02/23/2026,sam@harbourfinch.example,29.80,USD,"Mercado São João",Coffee and breakfast,Meals,6300,Vendor visits,Draft,Company
+784012,99542,02/24/2026,sam@harbourfinch.example,14.95,USD,,,,,Vendor visits,Draft,Employee
+784013,99542,02/25/2026,sam@harbourfinch.example,36.0,USD,,Mileage to vendor,Mileage,6400,Vendor visits,Draft,Employee
+784004,99514,02/17/2026,sam@harbourfinch.example,18.30,USD,RailLink,,Ground Transportation,6230,"Denver, February",Approved,Company

@@ -16,8 +16,8 @@ export function refuseConcurConfigurationData(value: unknown) {
 }
 
 /** Erased source identities cannot be admitted again, even after the old job was undone. */
-export async function refuseErasedConcurSource(db: D1Database, source: SourceBundle) {
+export async function refuseErasedConcurSource(db: D1Database, source: SourceBundle, label = 'Concur') {
   const identities = source.records.map(r => sourceIdentity('main', r.namespace, r.kind, r.sourceId));
   const retired = await db.prepare("SELECT 1 FROM ik_d1_erased_sources WHERE destination='main' AND identity IN (SELECT value FROM json_each(?)) LIMIT 1").bind(JSON.stringify(identities)).first();
-  requireThat(!retired, 'This Concur source contains erased records and cannot be imported again', 409);
+  requireThat(!retired, 'This ' + label + ' source contains erased records and cannot be imported again', 409);
 }
