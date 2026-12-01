@@ -63,6 +63,9 @@ test('CARD-002 a $40 personal statement charge settles once against a $100 reimb
     assert.deepEqual(review.people.map(p => [p.amountMinor, p.cardDeductionMinor]), [[6000, 4000]])
     assert.deepEqual(review.lines.map(l => l.amountMinor), [10000, -4000])
     assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 4000, reservedMinor: 4000, settledMinor: 0 }])
+    const read = async table => (await h.db.prepare(`SELECT * FROM ${table}`).all()).results
+    await validateLiabilityArchive(read)
+    await assert.rejects(validateLiabilityArchive(table => table === 'c_card_repayments' ? [] : read(table)), /coaster_card_liability/)
     const current = (await h.get(`claims/${report.claim.id}`, t.sam)).claim
     await h.post(classify, { ...classification, version: current.version, personal: false }, t.sam, 409)
     await h.post(`${path}/approve`, { version: batch.version, expectedTotal: 10000 }, t.morgan, 409)
@@ -92,7 +95,6 @@ test('CARD-002 a $40 personal statement charge settles once against a $100 reimb
     const next = await approvedCash(h, t, t.sam, 'Synthetic Conference', '55.00')
     assert.equal((await h.post('batches', { claims: [next.id] }, t.morgan)).total_minor, 5500)
 
-    const read = async table => (await h.db.prepare(`SELECT * FROM ${table}`).all()).results
     await validateLiabilityArchive(read)
     await assert.rejects(validateLiabilityArchive(async table => {
       const rows = await read(table)

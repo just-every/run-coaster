@@ -63,31 +63,40 @@ export async function validateLiabilityArchive(read) {
   for (const id of personalIds) check(activeCharges.get(id)?.liability === 'company' && marked.get(id) === true);
   for (const [id, mark] of marked) check(mark === personalIds.has(id));
   for (const [id, item] of currentItems) if (liability(item) === 'company') check(personal(item) === Number(personalIds.has(id)));
-  const byCharge = new Map(), byClaim = new Map(), paid = new Map();
+  const batchById = new Map(batches.map(b => [b.id, b]));
+  const claimById = new Map(claims.map(c => [c.id, c]));
+  const advanceByClaim = new Map(advances.map(a => [a.claim_id, a]));
+  const batchClaimKey = (batch, claim) => JSON.stringify([batch, claim]);
+  const batchClaimByKey = new Map(batchClaims.map(bc => [batchClaimKey(bc.batch_id, bc.claim_id), bc]));
+  const revisionByKey = new Map(revisions.map(r => [JSON.stringify([r.claim_id, r.revision]), r]));
+  const byCharge = new Map(), byBatchClaim = new Map(), paid = new Map();
   for (const r of repayments) {
     const source = activeCharges.get(r.charge_id);
-    const batch = batches.find(b => b.id === r.batch_id), claim = claims.find(c => c.id === r.claim_id);
-    const bc = batchClaims.find(bc => bc.batch_id === r.batch_id && bc.claim_id === r.claim_id);
+    const batch = batchById.get(r.batch_id), claim = claimById.get(r.claim_id);
+    const key = batchClaimKey(r.batch_id, r.claim_id), bc = batchClaimByKey.get(key);
     check(source && personalIds.has(r.charge_id) && Number.isSafeInteger(r.amount_minor) && r.amount_minor > 0);
     if (batch || claim || bc) {
       check(batch && claim && bc && claim.batch_id === batch.id && claim.employee_email === source.employee_email && batch.currency === source.currency);
       check(batch.status === 'reimbursed' ? r.paid_on === batch.paid_on && !!r.paid_on : r.paid_on == null);
-      byClaim.set(claim.id, (byClaim.get(claim.id) ?? 0) + r.amount_minor);
+      byBatchClaim.set(key, (byBatchClaim.get(key) ?? 0) + r.amount_minor);
     } else check(!!r.paid_on && expired.has(r.claim_id));
     byCharge.set(r.charge_id, (byCharge.get(r.charge_id) ?? 0) + r.amount_minor);
     if (r.paid_on) {
-      const key = JSON.stringify([r.charge_id, r.batch_id]), line = settlements.get(key);
+      const settlementKey = JSON.stringify([r.charge_id, r.batch_id]), line = settlements.get(settlementKey);
       check(line && line.paidOn === r.paid_on && line.currency === source.currency);
-      paid.set(key, (paid.get(key) ?? 0) + r.amount_minor);
+      if (batch) check(line.reference === batch.paid_reference);
+      paid.set(settlementKey, (paid.get(settlementKey) ?? 0) + r.amount_minor);
     }
   }
   for (const [id, amount] of byCharge) check(amount <= activeCharges.get(id).amount_minor);
   for (const [key, line] of settlements) check(paid.get(key) === line.amountMinor);
-  for (const [id, amount] of byClaim) {
-    const bc = batchClaims.find(bc => bc.claim_id === id);
-    const revision = revisions.find(r => r.claim_id === id && r.revision === bc.revision);
-    const advance = advances.find(a => a.claim_id === id);
-    check(revision && bc.amount_minor >= 0 && bc.amount_minor + amount ===
-      revision.total_minor - (advance ? Math.min(revision.total_minor, advance.amount_minor - advance.returned_minor) : 0));
+  for (const [key, bc] of batchClaimByKey) {
+    const claim = claimById.get(bc.claim_id), batch = batchById.get(bc.batch_id);
+    const revision = revisionByKey.get(JSON.stringify([bc.claim_id, bc.revision]));
+    check(claim && batch && revision && claim.batch_id === batch.id && claim.currency === batch.currency);
+    const advance = advanceByClaim.get(bc.claim_id);
+    const available = revision.total_minor - (advance ? Math.min(revision.total_minor, advance.amount_minor - advance.returned_minor) : 0);
+    check(Number.isSafeInteger(bc.amount_minor) && bc.amount_minor >= 0
+      && bc.amount_minor + (byBatchClaim.get(key) ?? 0) === available);
   }
 }
