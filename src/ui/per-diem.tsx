@@ -12,6 +12,19 @@ export function perDiemInput(config: D, values: D) {
   }, []) };
 }
 
+export function ProvidedMeals({ from, to, item, onChange }: { from: string; to: string; item?: D; onChange?: () => void }) {
+  const start = Date.parse(from), count = (Date.parse(to) - start) / 86_400_000 + 1;
+  if (!Number.isInteger(count) || count < 1 || count > 60) return null;
+  const days = Array.from({ length: count }, (_, i) => new Date(start + i * 86_400_000).toISOString().slice(0, 10));
+  return <fieldset className="field-wide">
+    <legend>Provided meals</legend>
+    <p className="muted">Mark meals furnished by the business or included in a registration fee. Leave complimentary hotel and common-carrier meals unmarked.</p>
+    {days.map(date => <div key={date}><p>{day(date)}</p>{MEALS.map(meal => <Field key={meal}
+      label={`${meal[0].toUpperCase() + meal.slice(1)} ${date}`} name={`meal:${date}:${meal}`} type="checkbox" required={false}
+      defaultValue={item?.per_diem?.days.find((d: D) => d.date === date)?.providedMeals.includes(meal)} onChange={onChange} />)}</div>)}
+  </fieldset>;
+}
+
 /** Existing expense-form controls, with an explicit company alternative to published government rates. */
 export function PerDiemFields({ date, config, onChange, companyRate, currency, fxEnabled, item }: { date: string; config: D; onChange: (v: D) => void; companyRate: number; currency: string; fxEnabled: boolean; item?: D }) {
   const [locations, setLocations] = useState<D[]>([]), [search, setSearch] = useState(''), [error, setError] = useState(''), [quote, setQuote] = useState<D>();
@@ -22,8 +35,6 @@ export function PerDiemFields({ date, config, onChange, companyRate, currency, f
   }, [config.method]);
   useEffect(() => setQuote(undefined), [date, config]);
   const change = (v: D) => onChange({ ...config, ...v });
-  const count = (Date.parse(config.endDate) - Date.parse(date)) / 86_400_000 + 1;
-  const days = Number.isInteger(count) && count > 0 && count <= 60 ? Array.from({ length: count }, (_, i) => new Date(Date.parse(date) + i * 86_400_000).toISOString().slice(0, 10)) : [];
   const selected = locations.find(l => l.id === config.locationId);
   return <>
     <Choice label="Per diem method" name="perDiemMethod" value={config.method} onChange={(e: any) => { change({ method: e.target.value, locationId: '' }); setSearch(''); }}>
@@ -45,7 +56,7 @@ export function PerDiemFields({ date, config, onChange, companyRate, currency, f
       <Choice label="Per diem covers" name="perDiemComponent" value={config.component} onChange={(e: any) => change({ component: e.target.value })}><option value="mie">Meals and incidental expenses</option><option value="lodging">Lodging nights</option><option value="both">Meals and lodging</option></Choice>
       {currency !== 'USD' && <Field label="Exchange rate (optional)" name="manualRate" inputMode="decimal" required={false} pattern="[0-9]+(\.[0-9]{1,12})?" defaultValue={item?.fx_source === 'rate entered by hand' ? item.fx_rate : ''} hint={`1 USD in ${currency}. ${fxEnabled ? 'Leave empty for the enabled ECB reference rate, not a card rate.' : 'ECB is off; enter a rate by hand.'} The approver sees the rate and source.`} />}
       <p className="muted field-wide">Published rates are in USD. Meals are 75% on the first and last travel day, reduced once for a one-day trip. Full provided-meal amounts are deducted after that reduction, keeping incidentals. Lodging covers each night before the return date. This calculates an allowance; it does not certify tax treatment.</p>
-      {config.component !== 'lodging' && days.length > 0 && <fieldset className="field-wide"><legend>Provided meals</legend><p className="muted">Mark meals furnished by the business or included in a registration fee. Leave complimentary hotel and common-carrier meals unmarked.</p>{days.map(date => <div key={date}><p>{day(date)}</p>{MEALS.map(meal => <Field key={meal} label={`${meal[0].toUpperCase() + meal.slice(1)} ${date}`} name={`meal:${date}:${meal}`} type="checkbox" required={false} defaultValue={item?.per_diem?.days.find((d: D) => d.date === date)?.providedMeals.includes(meal)} onChange={() => setQuote(undefined)} />)}</div>)}</fieldset>}
+      {config.component !== 'lodging' && <ProvidedMeals from={date} to={config.endDate} item={item} onChange={() => setQuote(undefined)} />}
       <button className="button field-wide" type="button" onClick={async e => {
         setError(''); setQuote(undefined);
         try {

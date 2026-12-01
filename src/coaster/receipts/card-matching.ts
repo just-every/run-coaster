@@ -96,7 +96,9 @@ async function basis(details: Data, charge: Charge, rule: Rule, business: {curre
   return {ruleVersion:rule.version,basis:kind,enteredTotalMinor:details.totalMinor,enteredCurrency:details.currency,enteredDate:details.date,differenceMinor:charged-reference,differenceCurrency:same?details.currency:business.currency,...conversion};
 }
 async function chargesFor(db:D1Database,employee:string) {
-  return (await db.prepare(`SELECT ch.*,i.claim_id,c.version,cd.last4 FROM c_card_charges ch JOIN c_items i ON i.id=ch.item_id AND i.card_charge_id=ch.id
+  return (await db.prepare(`SELECT ch.id,ch.transaction_key,ch.item_id,ch.amount_minor,ch.currency,ch.original_minor,ch.original_currency,
+    ch.descriptor,ch.transaction_on,ch.posted_on,i.claim_id,c.version,cd.last4
+    FROM c_card_charges ch JOIN c_items i ON i.id=ch.item_id AND i.card_charge_id=ch.id
     JOIN c_claims c ON c.id=i.claim_id JOIN c_cards cd ON cd.id=ch.card_id JOIN c_statement_files f ON f.id=ch.file_id
     WHERE ch.employee_email=? AND c.employee_email=ch.employee_email AND c.status IN ('draft','returned') AND i.receipt_id IS NULL
     AND ch.amount_minor>0 AND f.undone_at IS NULL`).bind(employee).all<Charge>()).results;

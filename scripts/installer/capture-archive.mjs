@@ -31,6 +31,8 @@ export async function validateCaptureArchive(read, manifest) {
   const lifecycle = await read('c_capture_lifecycle'), members = await read('c_members'), ended = new Map();
   const items = await read('c_items'), aliases = await read('c_receipts');
   const claimsById = new Map(claims.map(claim => [claim.id, claim]));
+  const chargeRecords = [...await read('c_card_charges'), ...await read('c_card_charge_undo_history')];
+  const chargesByItem = new Map(chargeRecords.map(charge => [charge.item_id, charge]));
   const tripMoves = new Map();
   for (const proposal of await read('c_proposals')) {
     if (proposal.status !== 'accepted' || !proposal.result_id || proposal.decided_by !== proposal.for_email) continue;
@@ -39,6 +41,9 @@ export async function validateCaptureArchive(read, manifest) {
     check(Array.isArray(payload.items), 'match_basis');
     for (const item of payload.items) {
       if (!item.receipt?.originalId) continue;
+      const charge = chargesByItem.get(item.id);
+      check(charge && charge.id === item.chargeId && charge.claim_id === item.sourceClaim
+        && charge.employee_email === proposal.for_email, 'match_basis');
       tripMoves.set(item.receipt.originalId, [...(tripMoves.get(item.receipt.originalId) ?? []), {
         item: item.id, receipt: item.receipt.id, source: item.sourceClaim, destination: proposal.result_id,
         owner: proposal.for_email, sha256: item.receipt.sha256,
@@ -89,8 +94,7 @@ export async function validateCaptureArchive(read, manifest) {
       check(event.reason === '' && event.survivor_id === null && typeof event.claim_id === 'string' && event.claim_id.length > 0
         && typeof event.item_id === 'string' && event.item_id.length > 0, 'attachment');
       if(event.channel==='schedule') {
-        const charges=[...await read('c_card_charges'),...await read('c_card_charge_undo_history')];
-        const charge=charges.find(c=>c.item_id===event.item_id);
+        const charge=chargesByItem.get(event.item_id);
         let data;try{data=JSON.parse(event.match_data);}catch{check(false,'match_basis');}
         check(rules.some(r=>r.version===data?.ruleVersion),'match_basis');
         check(data && Number.isSafeInteger(data.ruleVersion)&&['exact','tip','fx'].includes(data.basis)&&data.enteredTotalMinor>0,'match_basis');
@@ -178,7 +182,6 @@ export async function validateCaptureArchive(read, manifest) {
     check((item.card_match_basis??null)===(alias?.card_match_basis??null),'match_basis');
   }
   const rejections=await read('c_card_match_rejections');
-  const chargeRecords=[...await read('c_card_charges'),...await read('c_card_charge_undo_history')];
   for(const pair of rejections) {
     check(typeof pair.transaction_key==='string'&&pair.transaction_key.startsWith('card:')&&lifecycle.some(e=>e.receipt_id===pair.receipt_id&&e.sequence===pair.sequence&&['match-rejected','detached'].includes(e.kind)),'match_rejection');
     const charge=chargeRecords.find(c=>c.id===pair.charge_id);

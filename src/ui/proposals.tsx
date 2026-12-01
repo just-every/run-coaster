@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { apiHref, call, claimNumber, money, moment, plural, type D } from './api';
 import { Choice, Field, Form } from './parts';
 import { go } from './app';
-import { PerDiemBreakdown } from './per-diem';
+import { perDiemInput, PerDiemBreakdown, ProvidedMeals } from './per-diem';
 
 /** The pick's agent strip: the mark, what each agent prepared for this person in one sentence, and the person's two
     choices. Nothing happens until they accept; agents never submit, approve or pay. */
@@ -75,6 +75,7 @@ function CardTripAllowance({ payload, cardSpend }: { payload: D; cardSpend: numb
 function CardTripForm({ state, reload }: { state: D; reload: () => Promise<D> }) {
   const [open, setOpen] = useState(false), [locations, setLocations] = useState<D[]>([]);
   const [search, setSearch] = useState(''), [destination, setDestination] = useState('');
+  const [from, setFrom] = useState(''), [to, setTo] = useState('');
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const active = state.categories.filter((c: D) => c.active);
   const travel = active.find((c: D) => c.name.toLowerCase() === 'travel');
@@ -90,13 +91,15 @@ function CardTripForm({ state, reload }: { state: D; reload: () => Promise<D> })
   const options = locations.filter(l => l.id === destination || l.label.toLowerCase().includes(search.trim().toLowerCase()));
   return <details className="panel-block" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>Assemble a trip from card spend</summary>
-    <Form label="Prepare card trip proposal" onSubmit={async ({ from, to, destination, category, manualRate }) => {
+    <Form label="Prepare card trip proposal" onSubmit={async values => {
+      const { from, to, destination, category, manualRate } = values;
       setNotice('');
-      await call('preparations/trip', { from, to, destination, category, manualRate });
+      await call('preparations/trip', { from, to, destination, category, manualRate, providedMeals: perDiemInput({}, values).providedMeals });
       await reload();
       setNotice('Trip proposal ready under Prepared for you.');
     }}>
-      <Field label="Trip start" name="from" type="date" /><Field label="Trip end" name="to" type="date" />
+      <Field label="Trip start" name="from" type="date" value={from} onChange={(e: ChangeEvent<HTMLInputElement>) => setFrom(e.target.value)} />
+      <Field label="Trip end" name="to" type="date" value={to} onChange={(e: ChangeEvent<HTMLInputElement>) => setTo(e.target.value)} />
       <Field label="Find a destination" type="search" required={false} value={search} onChange={(e: ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)} />
       <Choice label="GSA destination" name="destination" required value={destination} onChange={(e: ChangeEvent<HTMLSelectElement>) => setDestination(e.target.value)}>
         <option value="">Choose…</option>{options.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
@@ -104,6 +107,7 @@ function CardTripForm({ state, reload }: { state: D; reload: () => Promise<D> })
       <Field label="Per diem category" name="category" defaultValue={travel?.id} options={active.map((c: D) => ({ value: c.id, label: c.name }))} />
       {currency !== 'USD' && <Field label="Exchange rate" name="manualRate" inputMode="decimal" required={!state.business.fx_enabled}
         hint={`1 USD in ${currency}.${state.business.fx_enabled ? ' Leave blank to use the enabled ECB rate.' : ''}`} />}
+      <ProvidedMeals from={from} to={to} />
     </Form>
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
