@@ -7676,7 +7676,7 @@
       "executable": false
     },
     "tests/journeys/screens-installation-sage.mjs": {
-      "sha256": "c59106ed25d37f6a1931197616c3be694842cefff0e7aa1f749991577389b1d6",
+      "sha256": "2b558771a976148e049e1b611b7d01e4d377b32037e41831f56a5a46f2c790c2",
       "executable": false
     },
     "tests/journeys/screens-reading.mjs": {

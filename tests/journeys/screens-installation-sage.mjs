@@ -9,6 +9,7 @@ export async function sageJourney(owner, origin, currency) {
   const csv = Buffer.from(`\uFEFF${header},Project\r\n${row.replace(',USD,', `,${currency},`)},Client travel\r\n`)
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(`${origin}/app#/move-in`)
+  await page.reload()
   const sage = page.getByRole('region', { name: 'Sage expense history' })
   const file = sage.getByLabel('Sage expenses CSV')
   const preview = sage.getByRole('button', { name: 'Preview Sage export' })
