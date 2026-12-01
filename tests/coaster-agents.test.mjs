@@ -69,7 +69,7 @@ test('AGENT-009 assembles owned card spend and a published GSA allowance into on
   const imported = await h.post('statements/commit', { ...statement, fingerprint: preview.fingerprint }, t.morgan)
   const charges = (await h.get('statements', t.morgan)).charges
   const bistro = charges.find(c => c.descriptor === 'Denver Bistro'), taxi = charges.find(c => c.descriptor === 'Denver Taxi')
-  const parking = charges.find(c => c.descriptor === 'Denver Parking')
+  const parking = charges.find(c => c.descriptor === 'Denver Parking'), beforeTrip = charges.find(c => c.descriptor === 'Before trip')
   const foreign = charges.find(c => c.descriptor === 'Other employee lunch')
   async function matchReceipt(fixture, name, merchant, date, total) {
     const bytes = Buffer.from((await receipt(fixture)).base64, 'base64'), form = new FormData()
@@ -143,6 +143,9 @@ test('AGENT-009 assembles owned card spend and a published GSA allowance into on
   assert.deepEqual((await h.get(`claims/${bistro.claim_id}`, t.sam)).items.map(i => i.merchant), ['Before trip', 'After trip'])
   assert.deepEqual((await h.get(`claims/${foreign.claim_id}`, t.alex)).items.map(i => i.card_charge_id), [foreign.id])
   assert.equal((await h.get('state', t.sam)).claims.length, claimsBefore + 1)
+  const undo = await h.post(`statements/${imported.file}/undo`, {}, t.morgan)
+  assert.ok(undo.kept.some(c => c.charge === parking.id && c.reason === 'it was grouped into a trip'))
+  assert.ok(!(await h.get('statements', t.morgan)).charges.some(c => c.id === beforeTrip.id))
   const late = await matchReceipt('uber', 'denver-taxi.png', 'Denver Taxi', '2026-10-08', '28.00')
   const lateQuestion = await h.get(`receipt-inbox/${late.original.id}/card-match-question`, t.sam)
   assert.deepEqual(lateQuestion.candidates.map(c => [c.chargeId, c.claimId, c.itemId]), [[taxi.id, claim.id, taxi.item_id]])
@@ -163,6 +166,4 @@ test('AGENT-009 assembles owned card spend and a published GSA allowance into on
     payload.items[0].chargeId = taxi.id
     return { ...row, payload: JSON.stringify(payload) }
   }), manifest), /coaster_capture_match_basis/)
-  const undo = await h.post(`statements/${imported.file}/undo`, {}, t.morgan)
-  assert.ok(undo.kept.some(c => c.charge === parking.id && c.reason === 'it was grouped into a trip'))
 }))

@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "src/coaster/receipts/card-matching.ts": {
-      "sha256": "b08506b89d0def2c03ae6b47f3efb2582e41edad79a51ef03a4d0b4e82ab959b",
+      "sha256": "b1630c792b2ddb42183fb3f1f7270c95c7503040a1d29503bbafe824904fd539",
       "executable": false
     },
     "src/coaster/receipts/cash-drafts.ts": {
@@ -5276,7 +5276,7 @@
       "executable": false
     },
     "tests/coaster-agents.test.mjs": {
-      "sha256": "70311cc8a554fecbb428ccafd389980f07871870084180a00a38f41858566061",
+      "sha256": "aca259daee75f297edeeb7364f941f845d25ee2d3f75feae05648895414d159a",
       "executable": false
     },
     "tests/coaster-api.test.mjs": {
