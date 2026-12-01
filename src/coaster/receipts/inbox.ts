@@ -1,9 +1,15 @@
 import { prepareTarget, targetSuggestions } from '../coding/automatic/storage';
 import { all, authority, commit, need, sha256Hex } from '../session';
-import { now, requireThat, uid, type Actor } from '../types';
+import { amount, now, requireThat, uid, type Actor } from '../types';
 import { originalBytes, receiptBucket, storeReceipt, type StoredReceipt } from './storage';
 import { MATCH_NOTICE } from './match-notice';
 import { receiptUpload } from './upload';
+import { readHotelFolio } from './reading/hotel-folio';
+import { readingLine } from './reading/history';
+import { LOCAL_FOLIO_METHOD } from './reading/model';
+import { safePrefill } from './reading/normalize';
+import { matchDefaultStill, readingMatchDefault } from './reading/standing';
+import { privateMatchLine } from './card-matching';
 
 type InboxReceipt = StoredReceipt & {
   id: string; owner_email: string; name: string; media_type: string;
@@ -81,16 +87,28 @@ export async function receiveReceipt(db: D1Database, originalBucket: R2Bucket | 
   const saved = await replay();
   if (saved) return saved;
   const bucket = receiptBucket(originalBucket), id = uid(), at = now(), key = `receipt-inbox/${id}/${hash}`, uploader = actor.delegate?.email ?? actor.email;
+  // An unreadable PDF still belongs in the inbox for manual entry or explicit AI reading.
+  const folio = upload.mediaType === 'application/pdf' ? await readHotelFolio(upload.bytes).catch(() => null) : null;
+  const state = folio && Object.values(folio.fields).every(field => !field.review) ? 'read' : 'needs-attention';
+  const reason = !folio ? ATTENTION : state === 'read' ? 'Hotel folio read from all pages' : 'Review the flagged hotel folio fields';
   const history: InboxEvent[] = [
     { receipt_id: id, sequence: 1, state: 'received', reason: '', at, actor_email: uploader, on_behalf_of: actor.delegate ? actor.email : null, channel: 'app' },
-    { receipt_id: id, sequence: 2, state: 'needs-attention', reason: ATTENTION, at, actor_email: uploader, on_behalf_of: actor.delegate ? actor.email : null, channel: 'app' },
+    { receipt_id: id, sequence: 2, state, reason, at, actor_email: uploader, on_behalf_of: actor.delegate ? actor.email : null, channel: 'app' },
   ];
-  const coding=upload.merchant?await prepareTarget(db,{kind:'receipt',id,employee:actor.email,merchant:upload.merchant},{},{},[],true):null;
+  const prefill = folio ? safePrefill(folio.fields) : {};
+  const choice = prefill.merchant && prefill.date && prefill.total && prefill.currency ? await readingMatchDefault(db, actor.email) : null;
+  const details = choice?.enabled ? {
+    merchant: prefill.merchant, date: prefill.date, totalMinor: amount(prefill.total), currency: prefill.currency, last4: null,
+  } : null;
+  const codingMerchant = upload.merchant ?? details?.merchant;
+  const coding=codingMerchant?await prepareTarget(db,{kind:'receipt',id,employee:actor.email,merchant:codingMerchant},{},{},[],true):null;
   await storeReceipt(bucket, key, upload.bytes, upload.mediaType, hash);
   try {
-    await commit(db, all(auth,...(coding?[coding.guard]:[])), [
+    await commit(db, all(auth,...(coding?[coding.guard]:[]),...(details?[matchDefaultStill(actor.email,choice!.version)]:[])), [
       db.prepare('INSERT INTO c_capture_receipts(id,owner_email,name,media_type,size,sha256,object_key,source,uploaded_by,uploaded_at,upload_key) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
         .bind(id, actor.email, upload.name, upload.mediaType, upload.bytes.length, hash, key, upload.source, uploader, at, uploadKey),
+      ...(folio ? [readingLine(db, actor, { id, sha256: hash }, 1, 'read', uid(), 0, '', folio.fields, { pages: folio.pages, method: LOCAL_FOLIO_METHOD })] : []),
+      ...(details ? [privateMatchLine(db,id,1,'match-details',uploader,history[0].on_behalf_of,details,at)] : []),
       ...(coding?.writes??[]),
       ...history.map(e => db.prepare('INSERT INTO c_capture_receipt_events(receipt_id,sequence,state,reason,at,actor_email,on_behalf_of,channel) VALUES(?,?,?,?,?,?,?,?)')
         .bind(id,e.sequence,e.state,e.reason,e.at,e.actor_email,e.on_behalf_of,e.channel)),
@@ -105,9 +123,12 @@ export async function receiveReceipt(db: D1Database, originalBucket: R2Bucket | 
     if (saved) return saved;
     throw error;
   }
-  return { ...(coding?{codingSuggestions:await targetSuggestions(db,'receipt',id),codingContext:{version:coding.version,merchant:upload.merchant,values:coding.values}}:{}),receipt: summary({ id, owner_email: actor.email, name: upload.name, media_type: upload.mediaType,
+  const lifecycle: Lifecycle[] = details ? [{
+    ...history[0], kind: 'match-details', survivor_id: null, claim_id: null, item_id: null, match_data: JSON.stringify(details),
+  }] : [];
+  return { ...(coding?{codingSuggestions:await targetSuggestions(db,'receipt',id),codingContext:{version:coding.version,merchant:codingMerchant,values:coding.values}}:{}),receipt: summary({ id, owner_email: actor.email, name: upload.name, media_type: upload.mediaType,
     size: upload.bytes.length, sha256: hash, object_key: key, source: upload.source as 'upload' | 'camera',
-    uploaded_by: uploader, uploaded_at: at, state: 'needs-attention', reason: ATTENTION }, history) };
+    uploaded_by: uploader, uploaded_at: at, state, reason }, history, lifecycle) };
 }
 
 export async function inboxReceiptFile(db: D1Database, originalBucket: R2Bucket | undefined, actor: Actor, id: string, inline = false) {

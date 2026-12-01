@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { agency, harness } from './harness.mjs'
 import { captureFiles } from './fixtures/capture-files.mjs'
+import { hotelFolio } from './fixtures/hotel-folio.mjs'
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const SAM = 'sam@harbourfinch.example'
@@ -78,6 +79,107 @@ test('MOBILE-002 queued receipt bytes survive a lost D1 commit acknowledgment', 
     assert.equal((await send()).id, original.id)
     assert.deepEqual((await h.get('receipt-inbox', sam)).receipts.map(row => row.id), [original.id])
     assert.deepEqual((await download(h, sam, original.id)).bytes, photo.bytes)
+  } finally { await h.close() }
+})
+
+test('CAPTURE-003 upload reads a complete hotel stay locally and withholds conflicting totals', async () => {
+  const h = await harness({ bindings: { AI_ENABLED: 'false' } })
+  try {
+    const team = await agency(h)
+    assert.equal((await h.get('settings/receipt-reading')).enabled, false)
+    await h.post('settings/business', { name: 'Harbour & Finch Studio', currency: 'USD', timezone: 'America/Chicago', receiptThreshold: '', perDiem: '75', salesTaxAccount: 'Lodging tax' })
+    const outbound = h.outbound.length
+    const pdf = await hotelFolio()
+    const { receiptQueueAccount } = await h.get('state', team.sam)
+    const headers = { 'idempotency-key': crypto.randomUUID(), 'x-coaster-receipt-account': receiptQueueAccount }
+    const sendFolio = () => upload(h, team.sam, 'blake-street.pdf', pdf, { headers })
+    const original = await sendFolio()
+    assert.equal((await sendFolio()).id, original.id, 'retrying the folio keeps its original and reading')
+    assert.equal(original.state, 'read')
+    assert.equal(original.matchChoice.enabled, false)
+    const path = `receipt-inbox/${original.id}/reading`
+    const reading = await h.get(path, team.sam)
+    assert.equal(reading.method, 'local-hotel-folio')
+    assert.equal(reading.history[0].usage.pages, 2)
+    assert.equal(reading.state, 'read')
+    const { merchant, date, total, amount, subtotal, salesTax, currency, lineItems } = reading.prefill
+    assert.deepEqual({ merchant, date, total, amount, subtotal, salesTax, currency }, {
+      merchant: 'Blake Street Hotel', date: '2026-10-08', total: '412.80', amount: '412.80', subtotal: '358.00', salesTax: '54.80', currency: 'USD',
+    })
+    assert.deepEqual(lineItems.map(i => [i.amount, i.regions[0].page]), [['179.00', 1], ['179.00', 2]])
+    assert.deepEqual(reading.fields.salesTax.regions.map(r => r.page), [1, 2])
+    assert.deepEqual(reading.fields.total.regions.map(r => [r.page, r.text]), [[2, 'Folio total $412.80']])
+    assert.ok(reading.fields.total.regions.every(r => r.x + r.width <= 1 && r.y + r.height <= 1 && r.width > 0 && r.height > 0))
+    assert.deepEqual((await download(h, team.sam, original.id)).bytes, pdf)
+    await h.get(path, team.alex, 404)
+    await h.get(path, h.owner, 404)
+    assert.deepEqual((await h.get('state', team.sam)).claims, [], 'upload prepares values in the inbox')
+    const claim = await h.post('expenses', { kind: 'receipt', merchant, date, amount, currency, salesTax, allocations: [{ category: team.c.travel }] }, team.sam)
+    const [expense] = (await h.get(`claims/${claim.id}`, team.sam)).items
+    assert.equal(expense.amount_minor, 41280)
+    assert.equal(expense.sales_tax_minor, 5480)
+    assert.equal(expense.allocations[0].amount_minor, 35800)
+
+    const balance = await upload(h, team.sam, 'folio-with-balance.pdf', await hotelFolio({ balance: true }))
+    const balanceReading = await h.get('receipt-inbox/' + balance.id + '/reading', team.sam)
+    assert.equal(balanceReading.prefill.amount, '412.80')
+    assert.deepEqual(balanceReading.fields.total.regions.map(r => r.text), ['Balance $412.80'])
+
+    const ambiguous = await upload(h, team.sam, 'conflicting-folio.pdf', await hotelFolio({ ambiguous: true }))
+    assert.equal(ambiguous.state, 'needs-attention')
+    const ambiguousPath = `receipt-inbox/${ambiguous.id}/reading`
+    const pending = await h.get(ambiguousPath, team.sam)
+    assert.equal(pending.fields.total.value, null)
+    assert.equal(pending.fields.total.review, true)
+    assert.match(pending.fields.total.reasons.join(' '), /conflicting stay totals/)
+    assert.deepEqual(pending.fields.total.regions.map(r => [r.page, r.text]), [[1, 'Folio total $206.40'], [2, 'Folio total $412.80']])
+    assert.equal(pending.prefill.amount, undefined)
+    assert.equal(pending.prefill.total, undefined)
+    assert.equal(pending.prefill.subtotal, undefined)
+    assert.equal(pending.prefill.salesTax, undefined)
+    assert.equal(pending.prefill.lineItems, undefined)
+    assert.equal(pending.prefill.merchant, merchant)
+    const partialStay = await h.post(`${ambiguousPath}/corrections`, {
+      expectedSequence: ambiguous.lifecycleSequence, expectedReadingSequence: pending.sequence, values: { total: '206.40' },
+    }, team.sam)
+    assert.equal(partialStay.prefill.amount, '206.40')
+    assert.equal(partialStay.prefill.subtotal, undefined)
+    assert.equal(partialStay.prefill.salesTax, undefined)
+    assert.match(partialStay.fields.salesTax.reasons.join(' '), /do not reconcile/)
+    const confirmed = await h.post(`${ambiguousPath}/corrections`, {
+      expectedSequence: ambiguous.lifecycleSequence, expectedReadingSequence: partialStay.sequence, values: { total: '412.80' },
+    }, team.sam)
+    assert.equal(confirmed.prefill.amount, '412.80')
+    assert.equal(confirmed.prefill.subtotal, '358.00')
+    assert.equal(confirmed.prefill.salesTax, '54.80')
+    assert.equal(confirmed.fields.total.source, 'person')
+    assert.deepEqual(confirmed.history[0].fields.total, pending.fields.total)
+    assert.equal(confirmed.method, 'local-hotel-folio')
+
+    const noCurrency = await upload(h, team.sam, 'folio-with-dollar-signs.pdf', await hotelFolio({ currency: '' }))
+    assert.equal(noCurrency.state, 'needs-attention')
+    const noCurrencyReading = await h.get(`receipt-inbox/${noCurrency.id}/reading`, team.sam)
+    assert.equal(noCurrencyReading.prefill.amount, '412.80')
+    assert.equal(noCurrencyReading.prefill.currency, undefined)
+    assert.equal(noCurrencyReading.fields.currency.review, true)
+
+    const standing = 'settings/receipt-reading/matching'
+    const notice = original.matchChoice.notice
+    await h.post(standing, { version: 0, enabled: true, consent: true, notice }, team.sam)
+    const optedIn = await upload(h, team.sam, 'standing-folio.pdf', pdf)
+    assert.equal(optedIn.matchChoice.enabled, true)
+    assert.deepEqual(optedIn.matchChoice.details, { merchant, date, totalMinor: 41280, currency, last4: null })
+    assert.equal(optedIn.lifecycleSequence, 1)
+    assert.equal((await upload(h, team.alex, 'other-employee-folio.pdf', pdf)).matchChoice.enabled, false)
+    const chosen = await upload(h, team.sam, 'standing-conflict.pdf', await hotelFolio({ ambiguous: true }))
+    assert.equal(chosen.matchChoice.enabled, false)
+    await h.post(`receipt-inbox/${chosen.id}/reading/corrections`, {
+      expectedSequence: 0, expectedReadingSequence: 1, values: { total: '412.80' },
+    }, team.sam)
+    assert.equal((await h.get('receipt-inbox', team.sam)).receipts.find(r => r.id === chosen.id).matchChoice.enabled, true)
+    await h.post(standing, { version: 1, enabled: false }, team.sam)
+    assert.equal((await upload(h, team.sam, 'standing-revoked.pdf', pdf)).matchChoice.enabled, false)
+    assert.equal(h.outbound.length, outbound, 'local reading and confirmation make no outbound requests')
   } finally { await h.close() }
 })
 

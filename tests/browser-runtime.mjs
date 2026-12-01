@@ -84,14 +84,14 @@ async function previewSite(root) {
   })
 }
 
-export async function start(root,port,{readingEdge,site=false,clock}={}){
+export async function start(root,port,{readingEdge,site=false,clock,receiptAiEnabled=true}={}){
   const origin=`http://127.0.0.1:${port}`,messages=[]
   const {worker,externalWorkers}=await builtWorker(root,origin),bank=bankFixture(),label=JSON.parse(await readFile('tests/fixtures/receipts/reader/synthetic-coaster-1001.json','utf8'))
   if(clock!==undefined) {
     const entry=worker.modules[0];
     entry.contents=`const NativeDate=globalThis.Date; globalThis.Date=class extends NativeDate { constructor(...args) { if(args.length)super(...args); else super(${clock}); } static now() { return ${clock}; } };\n`+await readFile(entry.path,'utf8');
   }
-  worker.bindings={...worker.bindings,MAIL_PROVIDER:'resend',MAIL_API_KEY:'synthetic-browser-mail',MAIL_FROM:'Coaster <coaster@harbourfinch.example>',AI_ENABLED:'true',AI_API_KEY:'synthetic-archive-reader'}
+  worker.bindings={...worker.bindings,MAIL_PROVIDER:'resend',MAIL_API_KEY:'synthetic-browser-mail',MAIL_FROM:'Coaster <coaster@harbourfinch.example>',AI_ENABLED:String(receiptAiEnabled),AI_API_KEY:receiptAiEnabled?'synthetic-archive-reader':''}
   worker.outboundService=async request=>{
     if(readingEdge && (request.url.startsWith(readingEdge.url + '/') || new URL(request.url).hostname==='api.openai.com')){
       const path=new URL(request.url).pathname.replace(/^\/v1/,'')
@@ -101,6 +101,7 @@ export async function start(root,port,{readingEdge,site=false,clock}={}){
     }
     if(new URL(request.url).hostname==='sandbox.plaid.com')return bank.fetch(request)
     if(new URL(request.url).hostname==='api.openai.com'){
+      if(!receiptAiEnabled)throw new Error('A local upload must not contact the AI provider')
       if(new URL(request.url).pathname!=='/v1/responses'||request.method!=='POST'||(await request.json()).store!==false)throw new Error('Receipt reading must use the declared no-store provider door')
       const regions=[{page:1,x:.1,y:.1,width:.5,height:.1}],fields=Object.fromEntries(Object.entries(label.values).map(([name,value])=>[name,{value:name==='lineItems'?value.map(item=>({...item,description:`${item.description} × ${item.quantity}`,confidence:.99,regions})):value,confidence:.99,regions}]))
       return Response.json({status:'completed',model:'synthetic-archive-reader',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(fields)}]}],usage:{input_tokens:100,output_tokens:100,total_tokens:200}})

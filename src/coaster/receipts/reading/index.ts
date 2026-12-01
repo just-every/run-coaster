@@ -48,10 +48,10 @@ export async function correctReading(db:D1Database,a:Actor,id:string,b:Data) {
   const r=await ownOriginal(db,a,id),latest=await latestReading(db,id);expected(b,r,latest);
   requireThat(latest&&latest.kind!=='started','Read this original first, or wait for the running reading',409);
   const prior=Object.keys(JSON.parse(latest.fields_json)).length?JSON.parse(latest.fields_json) as Fields:Object.fromEntries(FIELD_NAMES.map(name=>[name,{value:null,confidence:0,regions:[],review:true,reasons:['Not read'],source:'reader'}])) as unknown as Fields;
-  const pages=JSON.parse(latest.usage_json).pages??1,fields=correctedFields(prior,b.values,pages,await crossSources(db,id));
+  const usage=JSON.parse(latest.usage_json),pages=usage.pages??1,fields=correctedFields(prior,b.values,pages,await crossSources(db,id),usage.method);
   const state=Object.values(fields).some(f=>f.review)?'needs-attention':'read';
   await commit(db,originalStill(a,r,b.expectedSequence,latest.sequence),[
-    readingLine(db,a,r,latest.sequence+1,'corrected',latest.attempt_id,latest.settings_version,latest.model,fields,{pages,mailComparison:mailComparison(r.mailReadings,JSON.parse(latest.usage_json).mailComparison,Object.keys(b.values))}),
+    readingLine(db,a,r,latest.sequence+1,'corrected',latest.attempt_id,latest.settings_version,latest.model,fields,{pages,method:usage.method,mailComparison:mailComparison(r.mailReadings,usage.mailComparison,Object.keys(b.values))}),
     captureState(db,a,id,state,state==='read'?'Receipt fields confirmed by the person':'Receipt correction kept; review the remaining flagged fields'),
   ]);
   await applyReadingMatchDefault(db,a,id);
@@ -60,7 +60,7 @@ export async function correctReading(db:D1Database,a:Actor,id:string,b:Data) {
 /** Trusted handoff: CODE-002 callers must include this guard in their own exact commit. Never accepts client OCR facts. */
 export async function readingCodingInput(db:D1Database,a:Actor,id:string):Promise<{guard:Sql;receiptId:string;employee:string;merchant:string;lineItems:LineItem[];prefill:Data}> {
   const r=await ownOriginal(db,a,id),latest=await latestReading(db,id);requireThat(latest&&['read','corrected'].includes(latest.kind),'A completed receipt reading is required',409);
-  const fields=currentFields(JSON.parse(latest.fields_json) as Fields,await crossSources(db,id)),prefill=safePrefill(fields);
+  const fields=currentFields(JSON.parse(latest.fields_json) as Fields,await crossSources(db,id),JSON.parse(latest.usage_json).method),prefill=safePrefill(fields);
   requireThat(typeof prefill.merchant==='string','Confirm the merchant before preparing receipt-based coding',409);
   return {guard:originalStill(a,r,r.lifecycle_sequence,latest.sequence),receiptId:id,employee:a.email,merchant:prefill.merchant,lineItems:prefill.lineItems??[],prefill};
 }
