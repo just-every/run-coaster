@@ -9,7 +9,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { command, fresh, freePort, report, start, startCli } from './browser-runtime.mjs'
-import { PEOPLE, api, eraseEmployee, journey, ownerScreens, session, setUp } from './browser-journey.mjs'
+import { PEOPLE, api, checkTimeZoneSetup, eraseEmployee, journey, ownerScreens, session, setUp } from './browser-journey.mjs'
 import { perDiemJourney } from './browser-per-diem.mjs'
 import { captureJourney, assertRestoredInbox } from './browser-capture.mjs'
 import { prepareArchiveData } from './archive-data.mjs'
@@ -113,6 +113,7 @@ try {
   for(const path of ['/missing','/api/missing'])assert.equal((await fetch(server.origin+path)).status,404)
   browser = await launch()
   const owner = await session(browser, root, server.origin, 'owner', 1440)
+  await checkTimeZoneSetup(owner, server.origin)
   await setUp(owner, server.origin)
   for(const width of [1440,390])journeys.push(await journey(browser,root,server.origin,width,evidence,shots))
   await ownerScreens(owner, server.origin, 1440, evidence, shots, true)

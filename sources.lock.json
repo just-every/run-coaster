@@ -5224,7 +5224,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "363fa749a1afd0ac43f4e7cb06556768b5ab1e1d254cd1db214a3c456a202a31",
+      "sha256": "ae2aa99d4e8fe3b94af0d201da33dfee4ad09e8dcefbabd9c9b1d783e7f22023",
       "executable": false
     },
     "tests/browser-payroll.mjs": {
@@ -5248,7 +5248,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "deffef1a3fa8b2426d438aba32c04072fa0b55eccd11a4a665069e52a01ab220",
+      "sha256": "d17e30319d5125985d8bb5b6f6c166e1d20322e116acdfbcad6c592d8a46f0ce",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {

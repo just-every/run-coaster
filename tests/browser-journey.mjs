@@ -39,8 +39,7 @@ export async function inviteRestoredPerson(context,origin,email){
   assert.equal(response.status(),202,'the destination owner invites the restored person')
 }
 
-/** The synthetic Harbour & Finch Studio: policy, categories and three dev personas with roles. */
-export async function setUp(owner, origin) {
+export async function checkTimeZoneSetup(owner, origin) {
   await nav(owner.page, 'Settings')
   const business = owner.page.locator('section.business')
   const zone = business.getByLabel('Time zone', { exact: true })
@@ -61,6 +60,10 @@ export async function setUp(owner, origin) {
   await owner.page.reload()
   assert.equal(await customZone.inputValue(), 'America/Toronto')
   assert.equal((await api(owner.context, origin, 'state')).business.timezone, 'America/Toronto')
+}
+
+/** The synthetic Harbour & Finch Studio: policy, categories and three dev personas with roles. */
+export async function setUp(owner, origin) {
   await api(owner.context, origin, 'settings/business', { name: 'Harbour & Finch Studio', currency: 'AUD', timezone: 'Australia/Sydney', perDiem: '', receiptThreshold: '' })
   await api(owner.context, origin, 'settings/mileage-rates', { effectiveFrom: '2000-01-01', rate: '0.88' })
   for (const [name, accountCode, taxCode, limit] of [['Meals', '6300', 'GST', '120.00'], ['Travel', '6200', 'GST', ''], ['Car', '6400', 'GST Free', ''], ['Office supplies', '6500', 'GST', '']])
