@@ -5,9 +5,9 @@ import { event, ruleEvent } from './events';
 import { business, requireBusiness, type Business } from './settings';
 import { claimNumber } from './claims';
 import { localDate } from './reports';
-import { businessDaysBetween, isBusinessDay } from './business-days';
+import { businessDayAfter, businessDaysBetween, isBusinessDay } from './business-days';
 import { operatorMail } from '../mail.server.mjs';
-import { escalate } from './escalations';
+import { escalate, escalationDays, escalationRoute } from './escalations';
 import type { Bindings } from '../auth.server';
 import { now, requireThat, type Actor, type Data } from './types';
 
@@ -63,6 +63,68 @@ export const localHour = (at: Date, timezone: string) => Number(new Intl.DateTim
 /** Quiet hours run from `from` to `until` and may wrap midnight; equal hours mean none. */
 const quiet = (hour: number, from: number, until: number) => from === until ? false : from > until ? hour >= from || hour < until : hour >= from && hour < until;
 
+const reminderAllowed = (at: Date, day: string, settings: Business) =>
+  isBusinessDay(day) && !quiet(localHour(at, settings.timezone), settings.quiet_from, settings.quiet_until);
+
+/** Find the first hourly tick on or after both the due day and the time of the read. Walk actual UTC ticks so
+ * the time zone's clock changes and partial-hour offsets behave exactly as they do on the scheduled worker. */
+function nextReminderRun(at: Date, dueDay: string, settings: Business) {
+  const hour = 3_600_000, minuteOffset = 17 * 60_000; // The hourly trigger in wrangler.jsonc.
+  // Begin before the due day in every supported time zone, without walking from an old posting date.
+  const earliest = Math.max(at.getTime(), Date.parse(dueDay + 'T00:00:00Z') - 24 * hour);
+  const tick = new Date(Math.ceil((earliest - minuteOffset) / hour) * hour + minuteOffset);
+  for (;;) {
+    const day = localDate(tick.toISOString(), settings.timezone);
+    if (day >= dueDay && reminderAllowed(tick, day, settings)) return tick.toISOString();
+    tick.setTime(tick.getTime() + hour);
+  }
+}
+
+/** Finance's live view of the same open posted-charge tasks the hourly worker chases. */
+export async function cardExpenseChaseQueue(db: D1Database, actor: Actor, at = new Date()) {
+  requireThat(actor.kind === 'person' && (actor.roles.finance || actor.roles.owner), 'Finance or owner access required', 403);
+  const settings = await requireBusiness(db);
+  const [items, history] = await Promise.all([
+    cardEvidenceChases(db, settings),
+    db.prepare(`SELECT r.key,
+      (SELECT MAX(step) FROM c_reminders WHERE key=r.key) AS reminder_step,
+      (SELECT MAX(sent_at) FROM c_reminders WHERE key=r.key) AS last_reminder_at,
+      (SELECT MAX(level) FROM c_escalations WHERE key=r.key) AS escalation_level
+      FROM c_reminder_items r WHERE r.key GLOB 'card-evidence:*'`).all<{
+        key: string; reminder_step: number | null; last_reminder_at: string | null; escalation_level: number | null;
+      }>(),
+  ]);
+  const progress = new Map(history.results.map(row => [row.key, row]));
+  const routes = new Map<string, ReturnType<typeof escalationRoute>>();
+  const runs = new Map<string, string>();
+  const rows = await Promise.all(items.map(async ({ key, person, claim, number, postedOn, missing, charge, merchant, amountMinor, currency, employeeName, status }) => {
+    const record = progress.get(key);
+    let days = settings.reminder_days[record?.reminder_step ?? 0];
+    let kind: 'reminder' | 'escalation' = 'reminder';
+    if (days === undefined) {
+      kind = 'escalation';
+      const levels = escalationDays(settings, key), sent = record?.escalation_level ?? 0;
+      if (sent < levels.length) {
+        const route = routes.get(person) ?? escalationRoute(db, person);
+        routes.set(person, route);
+        if (sent < (await route).levels) days = levels[sent];
+      }
+    }
+    let nextChase: { at: string; kind: typeof kind } | null = null;
+    if (days !== undefined) {
+      const dueDay = businessDayAfter(postedOn, days);
+      const next = runs.get(dueDay) ?? nextReminderRun(at, dueDay, settings);
+      runs.set(dueDay, next);
+      nextChase = { at: next, kind };
+    }
+    // The posted charge can be chased before its employee shares the claim.
+    const visibleClaim = status !== 'draft' || actor.email === person ? { id: claim, number } : null;
+    return { charge, claim: visibleClaim, merchant, amountMinor, currency, person, employeeName, postedOn, missing,
+      lastReminderAt: record?.last_reminder_at ?? null, nextChase };
+  }));
+  return { timezone: settings.timezone, rows };
+}
+
 /** The hourly run notes open items and sends each due email step on a US business day outside quiet hours.
  * Card evidence ages from its posting date; other tasks age from discovery. Complete evidence closes a card chase. */
 export async function runReminders(env: Bindings, at: Date) {
@@ -71,7 +133,7 @@ export async function runReminders(env: Bindings, at: Date) {
   const items = await openItems(db, settings);
   if (items.length) await db.batch(items.map(i => db.prepare('INSERT INTO c_reminder_items(key,person,claim_id,first_seen_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING').bind(i.key, i.person, i.claim, at.toISOString())));
   const today = localDate(at.toISOString(), settings.timezone);
-  if (!isBusinessDay(today) || quiet(localHour(at, settings.timezone), settings.quiet_from, settings.quiet_until)) return;
+  if (!reminderAllowed(at, today, settings)) return;
   const seen = new Map((await db.prepare('SELECT r.key,r.first_seen_at,(SELECT MAX(step) FROM c_reminders s WHERE s.key=r.key) AS sent FROM c_reminder_items r').all<Data>()).results.map(r => [r.key, r]));
   const mail = operatorMail(env);
   for (const item of items) {

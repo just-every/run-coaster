@@ -598,6 +598,17 @@ Both reminder branches retain the shared escalation service: after the last remi
 plus the configured gap, the evidence task escalates to its manager, then finance.
 Card evidence uses posting age for these steps; the independent unsubmitted-claim
 task continues to use discovery age. Each task records its own once-only history.
+
+In Settings under Reports, the Card expense chase queue reads
+`GET /api/coaster/reports/card-expense-chases` in the owner or finance session.
+It returns the business `timezone` and one row per open charge with its posting
+date, cardholder, source amount and merchant, missing receipt, memo and required
+fields, and `lastReminderAt` from the reminder ledger (null before the first
+reminder). `nextChase` gives the next eligible hourly tick and its kind
+(`reminder` or `escalation`), or null once all configured steps have run.
+The queue links to a claim when the reader can open it. Refreshing the queue
+rechecks the current evidence and reminder schedule.
+
 An employee may append a missing receipt to their own posted card expense after
 submission through `POST claims/:id/receipts`, with the exact current `version`
 and `item`. This narrow door cannot replace a receipt or change expense facts,

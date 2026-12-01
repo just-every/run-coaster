@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "a5fa134108fcc791fb59743ed8bee1d11d772473c3e2612c4712d5bec6a49d88",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "52d6655bfd914287925e940491574bcc0e84607ae9b4c90de96e2f50d9fa6f4d",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "ce5edde13931f30f6ee779e5c044385ea7edbdddf9cec8af100a28bb93c4b9ea",
       "executable": false
     },
     "DEMO.md": {
@@ -1512,7 +1512,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "96dc7d3645c102361d1a629ce7e8c7d19a489297a695a3a775beff1627490d67",
+      "sha256": "375ba22ba566369c91a1d01b40e5599cf8ef767d579a65b7ef17d853338374cb",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -1572,7 +1572,7 @@
       "executable": false
     },
     "src/coaster/business-days.ts": {
-      "sha256": "9cf1b0b04fb63c215ed7fec827a56ed253d602861092830ce438210473984113",
+      "sha256": "2c0e5542953e2ad06b9ff22e2fc253cbd497783de7080d07e011d5e5c875be6d",
       "executable": false
     },
     "src/coaster/card-duplicates.ts": {
@@ -1580,7 +1580,7 @@
       "executable": false
     },
     "src/coaster/card-evidence-chases.ts": {
-      "sha256": "f82e53ae0b8a4378cc7291df9ceb73a43c4592765d4e24791efb7ea4266e6d3e",
+      "sha256": "fea4ddead8f20de0362db3d76a08ed77af2601875dafb5c5ba711cca00a381da",
       "executable": false
     },
     "src/coaster/card-expenses.ts": {
@@ -1732,7 +1732,7 @@
       "executable": false
     },
     "src/coaster/escalations.ts": {
-      "sha256": "0f52b5943a3a82e7c0b8b0ca587ebe993ecf9f82c32aa9d200963c0b6b872518",
+      "sha256": "df18faff5aeec0377ae9f73a579291277936a4dde691e4c9f163cc5f709483a4",
       "executable": false
     },
     "src/coaster/events.ts": {
@@ -2176,7 +2176,7 @@
       "executable": false
     },
     "src/coaster/reminders.ts": {
-      "sha256": "8ed5f3e0162352b6e4542886466bea3783e945de426426ca9d3a745170c06052",
+      "sha256": "07aab8643b198d0d49697e9a3912b8a76f3ebeb1a78c60a52b6c8fcd68a2b05a",
       "executable": false
     },
     "src/coaster/report-schedules.ts": {
@@ -5088,7 +5088,7 @@
       "executable": false
     },
     "src/ui/reports.tsx": {
-      "sha256": "317cd008ce0c7bd2513ba6ab6c303f1e296643f8ffedfd94208a704276563593",
+      "sha256": "a16108485fb5238943035c49b511acfd4740154ff55e16c64a65c006c450c30a",
       "executable": false
     },
     "src/ui/requests.tsx": {
@@ -5100,7 +5100,7 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "2512d9ffefe4231e4bc73b1bc031f90734852bd5dd4df74aca5e8b0079b8e794",
+      "sha256": "dd51ec52bac617c81bfab25b92c8d282f959ac2d78a4527bb97491fc19e3b2b6",
       "executable": false
     },
     "src/ui/shell.tsx": {
@@ -5228,7 +5228,7 @@
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
-      "sha256": "fd86a09d27455abb97f53fec633ee04098376af5ed8ea2a1474e07905ad3d0c5",
+      "sha256": "8c721f08f82a6aa47b4cb370e3de76549505591966ff43d615746b4131d07ebe",
       "executable": false
     },
     "tests/card-chases.mjs": {
@@ -5296,7 +5296,7 @@
       "executable": false
     },
     "tests/coaster-card-chases.test.mjs": {
-      "sha256": "8cfcc1793a697a7e140cada466b4cebf8d5dddcb4e954435baf726b6df752fab",
+      "sha256": "af701bdd8793a1d468caa9adb7f1f537b6cac030e5dde200823181e24b2ebd32",
       "executable": false
     },
     "tests/coaster-card-matching-volume.test.mjs": {
@@ -7644,7 +7644,7 @@
       "executable": false
     },
     "tests/journeys/screens-card-chases.mjs": {
-      "sha256": "185dcb23bc98c24c02e2b300994f63ac12bf5eab46ed8217608cd6778125476e",
+      "sha256": "442dad4a025e80513d0846fe8168c9457af25152d7b6a1c32fd5896b894aebf6",
       "executable": false
     },
     "tests/journeys/screens-cash-attachment.mjs": {

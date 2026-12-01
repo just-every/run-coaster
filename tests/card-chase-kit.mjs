@@ -1,7 +1,7 @@
 import { agency, receipt } from './harness.mjs';
 
 export const apiPath = (...parts) => parts.join('/');
-export async function cardChaseFixture(h, { memo = 'Client supplies', required = false, field = 'Client' } = {}) {
+export async function cardChaseFixture(h, { memo = 'Client supplies', required = false, field = 'Client', year = 2026 } = {}) {
   const t = await agency(h);
   await h.post(apiPath('settings', 'business'), { name: 'Harbour & Finch Studio', currency: 'USD', timezone: ['America', 'Chicago'].join('/'), receiptThreshold: '75.00' });
   await h.post(apiPath('settings', 'reminders'), { days: '1,3,5', quietFrom: '20', quietUntil: '8', escalateAfter: '' }, t.morgan);
@@ -9,7 +9,7 @@ export async function cardChaseFixture(h, { memo = 'Client supplies', required =
   await h.post(apiPath('settings', 'categories'), { name: 'Unrelated category', accountCode: '6599', taxCode: 'None', requiredFields: ['Unrelated field'] });
   await h.post(apiPath('statements', 'cards'), { issuer: 'Synthetic Card', last4: '1201', employee: 'sam@harbourfinch.example' });
   const input = { format: 'ofx', name: 'synthetic-coaster-120.ofx', issuer: 'Synthetic Card', category,
-    content: `<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>USD<CCACCTFROM><ACCTID>1201</CCACCTFROM><BANKTRANLIST><DTSTART>20260601<DTEND>20260630<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260601<DTUSER>20260529<TRNAMT>-12.00<FITID>synthetic-coaster-120<NAME>Client supplies<MEMO>${memo}</STMTTRN></BANKTRANLIST></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>` };
+    content: `<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>USD<CCACCTFROM><ACCTID>1201</CCACCTFROM><BANKTRANLIST><DTSTART>${year}0601<DTEND>${year}0630<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>${year}0601<DTUSER>${year}0529<TRNAMT>-12.00<FITID>synthetic-coaster-120<NAME>Client supplies<MEMO>${memo}</STMTTRN></BANKTRANLIST></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>` };
   const preview = await h.post(apiPath('statements', 'preview'), input, t.morgan);
   const result = await h.post(apiPath('statements', 'commit'), { ...input, fingerprint: preview.fingerprint }, t.morgan);
   const id = result.claims[0];

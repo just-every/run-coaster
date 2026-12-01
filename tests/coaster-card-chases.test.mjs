@@ -3,7 +3,45 @@ import assert from 'node:assert/strict';
 import { harness, receipt } from './harness.mjs';
 import { apiPath, cardChaseFixture } from './card-chase-kit.mjs';
 
-// ScheduledController.scheduledTime is fixed by the fixture; authentication keeps its ordinary live session clock.
+test('FOLLOWUP-003 the finance queue forecasts the next eligible chase and drops completed card evidence', async () => {
+  const h = await harness({ clock: Date.parse('2032-06-18T12:17:00Z') });
+  try {
+    const f = await cardChaseFixture(h, { memo: '', required: true, year: 2032 });
+    await h.post('policy', { rules: [{ kind: 'required-field', category: f.category, field: 'Project' }] }, f.morgan);
+    await h.post('settings/reminders', { days: '12,13,14', quietFrom: '20', quietUntil: '8', escalateAfter: '' }, f.morgan);
+    const path = 'reports/card-expense-chases', queue = () => h.get(path, f.morgan);
+    const item = (await f.detail()).items[0];
+    const expected = {
+      charge: item.card_charge_id, claim: null, merchant: 'Client supplies', amountMinor: 1200, currency: 'USD',
+      person: 'sam@harbourfinch.example', employeeName: 'sam', postedOn: '2032-06-01',
+      missing: { receipt: true, memo: true, fields: ['Client', 'Project'] },
+      lastReminderAt: null, nextChase: { kind: 'reminder', at: '2032-06-21T13:17:00.000Z' },
+    };
+    assert.deepEqual(await queue(), { timezone: 'America/Chicago', rows: [expected] }, 'an overdue step waits for the first tick after the holiday, weekend and quiet hours');
+    assert.deepEqual(await h.get(path), await queue());
+    await h.get(path, '', 401);
+    await h.get(path, f.sam, 403);
+    await h.get(path, f.priya, 403);
+    const auditor = await h.person('auditor@harbourfinch.example', { auditor: true });
+    await h.get(path, auditor, 403);
+
+    assert.equal((await f.tick('2032-06-17')).length, 1);
+    const [reminded] = (await queue()).rows;
+    assert.deepEqual(reminded, { ...expected, lastReminderAt: '2032-06-17T14:17:00.000Z' });
+    assert.deepEqual(await f.tick('2032-06-18'), [], 'Juneteenth is observed on Friday');
+    assert.deepEqual(await f.tick('2032-06-19'), [], 'the weekend is skipped');
+    assert.deepEqual(await f.tick('2032-06-21', 12), [], '07:17 Central is quiet');
+    assert.equal((await f.tick('2032-06-21', 13)).length, 1, 'the next chase goes out at the forecast tick');
+    assert.deepEqual((await queue()).rows[0].nextChase, { kind: 'reminder', at: '2032-06-22T13:17:00.000Z' });
+
+    await f.attach();
+    assert.deepEqual((await queue()).rows[0].missing, { receipt: false, memo: true, fields: ['Client', 'Project'] });
+    await f.edit({ description: 'Reviewed supplies', fields: { Client: 'Synthetic client', Project: 'Synthetic project' } });
+    assert.deepEqual((await queue()).rows, [], 'completing the last missing evidence immediately clears the queue');
+    assert.deepEqual(await f.tick('2032-06-22', 13), [], 'the next pending step is suppressed');
+    assert.equal((await f.reminders()).length, 2);
+  } finally { await h.close(); }
+});
 
 test('Posted card evidence sends three distinct seven-day mail steps from posting, even below the receipt threshold, and closes on native attachment', async () => {
   const h = await harness();
@@ -75,7 +113,12 @@ test('A posted card chase remains open for missing memo or configured fields and
       assert.deepEqual((await f.reminders()).map(e => e.detail.step), [1, 2, 3]);
       assert.deepEqual(await f.tick('2026-06-08'), []);
       if (kind === 'memo') {
-        for (const day of ['2026-06-09', '2026-06-10']) { await f.tick(day); await f.tick(day); }
+        const next = async () => (await h.get('reports/card-expense-chases', f.morgan)).rows[0].nextChase;
+        assert.equal((await next()).kind, 'escalation', 'the manager chase follows the last reminder');
+        await f.tick('2026-06-09'); await f.tick('2026-06-09');
+        assert.equal((await next()).kind, 'escalation', 'finance is still scheduled after the manager');
+        await f.tick('2026-06-10'); await f.tick('2026-06-10');
+        assert.equal(await next(), null, 'all scheduled chase steps are complete');
         const escalations = (await f.detail()).events.filter(e => e.action === 'escalated' && e.detail.item.startsWith('card-evidence:'));
         assert.deepEqual(escalations.map(e => [e.detail.level, e.detail.to, e.detail.businessDays, e.detail.mail]),
           [[1, ['priya@harbourfinch.example'], 6, 'accepted'], [2, ['jordan@harbourfinch.example', 'morgan@harbourfinch.example'], 7, 'accepted']]);

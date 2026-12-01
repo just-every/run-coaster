@@ -14,6 +14,18 @@ export function federalHolidays(year: number) {
 }
 export const isBusinessDay = (day: string) => ![0, 6].includes(weekday(day)) && !federalHolidays(Number(day.slice(0, 4))).has(day);
 
+/** The date on which the given number of business days has passed since posting. */
+export function businessDayAfter(from: string, days: number) {
+  const date = new Date(from + 'T00:00:00Z');
+  let day = from;
+  while (days > 0) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    day = date.toISOString().slice(0, 10);
+    if (isBusinessDay(day)) days--;
+  }
+  return day;
+}
+
 /** The first or last business day of the month holding `day`. */
 export function businessDayOfMonth(day: string, which: 'first' | 'last') {
   const y = Number(day.slice(0, 4)), m = Number(day.slice(5, 7)) - 1, days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();

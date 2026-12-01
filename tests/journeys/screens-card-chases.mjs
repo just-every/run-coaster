@@ -9,12 +9,14 @@ export async function cardChaseScreens(browser,root,server,owner,importRows,evid
   for(const width of [1440,390]) {
     const employee=await session(browser,root,server.origin,'employee',width)
     const manager=await session(browser,root,server.origin,'manager',width)
+    const finance=await session(browser,root,server.origin,'finance',width)
     try {
       const posted=width===1440?'2026-06-01':'2026-06-15'
-      const result=await importRows(`late-evidence-${width}.csv`,'12.00','Client supplies',1,posted)
+      const merchant=`Late card evidence ${width}`
+      const result=await importRows(`late-evidence-${width}.csv`,'12.00',merchant,1,posted)
       const id=result.claims[0], detail=()=>api(employee.context,server.origin,`claims/${id}`)
       // The consolidated fixture uses Sydney: 02:17 UTC is outside its quiet hours.
-      const ticks=width===1440?['2026-06-02','2026-06-04','2026-06-08']:['2026-06-16','2026-06-18','2026-06-22']
+      const ticks=width===1440?['2026-06-02','2026-06-04','2026-06-08']:['2026-06-16','2026-06-18','2026-06-23']
       for(const day of ticks) await server.scheduled(new Date(day+'T02:17:00Z').getTime())
       const reminders=d=>d.events.filter(e=>e.action==='reminder-sent'&&e.detail.item.startsWith('card-evidence:'))
       let before=await detail()
@@ -25,6 +27,14 @@ export async function cardChaseScreens(browser,root,server,owner,importRows,evid
       const submitted=await api(employee.context,server.origin,`claims/${id}/submit`,{version:before.claim.version})
       await api(manager.context,server.origin,`claims/${id}/decision`,{version:submitted.version,revision:submitted.revision,decision:'approved',acknowledge:true})
       const frozen=(await detail()).revisions, page=employee.page
+      await finance.page.goto(server.origin+'/app#/settings')
+      const queue=finance.page.getByRole('region',{name:'Card expense chase queue'})
+      const chase=queue.getByRole('row').filter({hasText:merchant})
+      await expect(chase.getByRole('cell',{name:'Receipt',exact:true})).toBeVisible()
+      await expect(chase.locator('time')).toHaveAttribute('datetime',ticks.at(-1)+'T02:17:00.000Z')
+      await expect(chase.getByRole('cell',{name:'Schedule complete'})).toBeVisible()
+      await expect(chase.getByRole('link')).toHaveAttribute('href',`#/claims/${id}`)
+      assert.equal(await queue.evaluate(el=>el.scrollWidth>el.clientWidth),false,'finance queue fits its panel')
       await page.goto(server.origin+'/app#/claims/'+id)
       await expect(page.getByRole('button',{name:'Attach card receipt',exact:true})).toBeVisible()
       if(width===1440) {
@@ -39,6 +49,10 @@ export async function cardChaseScreens(browser,root,server,owner,importRows,evid
       await page.getByLabel('Missing card receipt',{exact:true}).setInputFiles('tests/fixtures/receipts/officeworks.png')
       await page.getByRole('button',{name:'Attach card receipt',exact:true}).click()
       await expect(page.getByRole('link',{name:'Open receipt officeworks.png',exact:true})).toBeVisible()
+      await queue.getByRole('button',{name:'Refresh chase queue'}).click()
+      await expect(queue.getByText('Loading card expense chases…',{exact:true})).toHaveCount(0)
+      await expect(queue.getByRole('alert')).toHaveCount(0)
+      await expect(chase).toHaveCount(0)
       if(width===1440) {
         await tooltipProof(page,page.getByRole('link',{name:'Open receipt officeworks.png',exact:true}))
         await api(owner.context,server.origin,'settings/reminders',{days:'1,3,5,6',quietFrom:'20',quietUntil:'8',escalateAfter:''})
@@ -50,7 +64,7 @@ export async function cardChaseScreens(browser,root,server,owner,importRows,evid
         await api(owner.context,server.origin,'settings/reminders',{days:'1,3,5',quietFrom:'20',quietUntil:'8',escalateAfter:''})
       }
       await shot('evidence-attached')
-    } finally {await employee.context.close();await manager.context.close()}
+    } finally {await employee.context.close();await manager.context.close();await finance.context.close()}
   }
 }
 

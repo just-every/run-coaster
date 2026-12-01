@@ -96,7 +96,7 @@ export function Settings({ state, reload }: ViewProps) {
     {b && (reader || roles.cardAdmin) && <CardReconciliation state={state} />}
     {b && (reader || roles.manager) && <SpendAnalytics currency={b.currency} />}
     {b && reader && <Budgets state={state} canSet={admin || roles.finance} />}
-    {reader && <Reports owner={owner} schedules={owner || roles.finance} />}
+    {reader && <Reports owner={owner} schedules={owner || roles.finance} chases={!!b && (owner || roles.finance)} />}
     {(admin || roles.finance || roles.auditor) && <AuditRecords state={state} />}
     {admin && b && <WorkflowEditor state={state} reload={reload} />}
     {admin && b && <Section title="Approval by rule">

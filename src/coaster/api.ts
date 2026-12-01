@@ -39,7 +39,7 @@ import { saveEnvelope } from './approval-envelopes';
 import { reviewFeedback } from './policy-review-feedback';
 import { saveApprovalRule } from './auto-approval';
 import { report } from './reports';
-import { saveReminderSettings } from './reminders';
+import { cardExpenseChaseQueue, saveReminderSettings } from './reminders';
 import { saveSpendView, spend } from './spend';
 import { budgetReport, importBudgets, saveBudget } from './budgets';
 import { addExpense, saveAutoSubmit } from './auto-reports';
@@ -281,6 +281,7 @@ api.post('/api/coaster/legal-holds/:id/release', as(async (a, c) => releaseLegal
 api.post('/api/coaster/settings/reminders', as(async (a, c) => saveReminderSettings(db(c), a, await body(c))));
 api.post('/api/coaster/settings/audit-sample', as(async (a, c) => saveAuditSample(db(c), a, await body(c))));
 api.post('/api/coaster/audit-samples/finding', as(async (a, c) => recordFinding(db(c), a, await body(c))));
+api.get('/api/coaster/reports/card-expense-chases', as(async (a, c) => cardExpenseChaseQueue(db(c), a)));
 api.get('/api/coaster/reports/:name', as(async (a, c) => report(db(c), a, param(c, 'name'), c.req.query())));
 api.get('/api/coaster/report-schedules', as(async (a, c) => { requireThat(a.roles.finance || a.roles.auditor || a.roles.owner, 'Finance, auditor or owner access required', 403); return reportSchedules(db(c)); }));
 api.post('/api/coaster/report-schedules', as(async (a, c) => scheduleReport(db(c), a, await body(c))));
