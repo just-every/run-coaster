@@ -5,7 +5,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { command, fresh, freePort, start } from '../browser-runtime.mjs'
 import { api, session, setUp, PEOPLE, inviteRestoredPerson } from '../browser-journey.mjs'
-import { attachmentJourney, cashWindowJourney } from './screens-cash-attachment.mjs'
+import { attachmentJourney, cashWindowJourney, createExpenseJourney } from './screens-cash-attachment.mjs'
 import { records, rows, tampered } from '../browser-archive.mjs'
 
 /** Called by the surviving receipt journey; no standalone test registration. */
@@ -41,6 +41,7 @@ export async function runCashAttachmentJourney({ evidence = resolve('.cache/coas
     const cashOwner=await session(browser,cash,server.origin,'owner',1440)
     await inviteRestoredPerson(cashOwner.context,server.origin,PEOPLE.employee);await cashOwner.context.close()
     await cashWindowJourney(browser,cash,server.origin,evidence,shots,()=>server.scheduled());
+    await createExpenseJourney(browser,cash,server.origin,evidence,shots);
     await attachmentJourney(browser,cash,server.origin,evidence,shots,server.siteOrigin);
     // The entered expense now belongs to FOLLOWUP-001 as well. Finish its first hourly cycle before taking the replay baseline.
     const settled=await server.scheduled();assert.equal(settled.status,200,await settled.text());
@@ -69,7 +70,7 @@ export async function runCashAttachmentJourney({ evidence = resolve('.cache/coas
     await inviteRestoredPerson(restoredOwner.context,server.origin,PEOPLE.employee);await restoredOwner.context.close()
     const employeeRestored=await session(browser,restoredCash,server.origin,'employee',390);
     const restoredInbox=(await api(employeeRestored.context,server.origin,'receipt-inbox')).receipts;
-    const active=restoredInbox.find(r=>r.attachment);assert.ok(active,'the final attached original survives restore');
+    const active=restoredInbox.find(r=>r.cashDraft&&r.attachment);assert.ok(active,'the final attached original survives restore');
     const restoredClaim=await api(employeeRestored.context,server.origin,`claims/${active.attachment.claimId}`);
     const restoredFile=await employeeRestored.context.request.get(server.origin+`/api/coaster/receipts/${restoredClaim.items[0].receipt_id}`);
     assert.equal(restoredFile.status(),200);assert.deepEqual(await restoredFile.body(),await readFile('tests/fixtures/receipts/bistro.png'));

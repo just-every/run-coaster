@@ -20,7 +20,7 @@ import { automaticRules, saveAutomaticRule } from './coding/automatic/rules';
 import { automaticPreview, receiptCoding, suggestionsFor, decideSuggestion } from './coding/automatic/requests';
 import { codingRates } from './coding/automatic/rates';
 import { publicApi } from './public-api/routes';
-import { changeAttachment } from './receipts/attachments';
+import { changeAttachment, createExpenseFromReceipt } from './receipts/attachments';
 import { Hono, type Context } from 'hono';
 import { deploymentHealth } from '../base/deployment-health';
 import { operatorAuth, runtimeBindings, type Bindings } from '../auth.server';
@@ -166,6 +166,7 @@ api.post('/api/coaster/receipt-inbox/:id/discard', as(async (a, c) => discardRec
 api.post('/api/coaster/receipt-inbox/:id/merge', as(async (a, c) => mergeReceipt(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/receipt-inbox/:id/attach', as(async (a, c) => changeAttachment(db(c), a, param(c, 'id'), await body(c), false)));
 api.post('/api/coaster/receipt-inbox/:id/detach', as(async (a, c) => changeAttachment(db(c), a, param(c, 'id'), await body(c), true)));
+api.post('/api/coaster/receipt-inbox/:id/expense', as(async (a, c) => createExpenseFromReceipt(db(c), a, param(c, 'id'), await body(c))));
 api.get('/api/coaster/receipt-inbox/:id', as(async (a, c) => inboxReceiptFile(db(c), runtimeBindings(c.env).COASTER_RECEIPTS, a, param(c, 'id'), c.req.query('inline') === '1')));
 
 api.get('/api/coaster/state', as(async (a, c) => workspace(db(c), a)));

@@ -90,10 +90,10 @@ export async function readingScreens(browser, root, origin, evidence, edge) {
       await shot(employee.page, expense, evidence, 'reading-expense-prefill', width)
       await expense.getByLabel('Expense category', { exact: true }).selectOption({ label: 'Meals' })
       await expense.getByLabel('Conversion rate', { exact: true }).fill('1.52')
-      await expense.getByRole('button', { name: 'Add to report', exact: true }).click()
+      await expense.getByRole('button', { name: 'Save draft expense', exact: true }).click()
       await employee.page.waitForURL(/#\/claims\//)
       const detail = await api(employee.context, origin, `claims/${new URL(employee.page.url()).hash.split('/').at(-1)}`)
-      assert.ok(detail.items.some(item => item.merchant === edge.label.values.merchant && item.original_minor === 5828 && item.original_currency === 'USD'))
+      assert.ok(detail.items.some(item => item.merchant === edge.label.values.merchant && item.original_minor === 5828 && item.original_currency === 'USD' && item.receipt_sha256 === uploaded.sha256))
       await shot(employee.page, employee.page.getByRole('button', { name: `Change ${edge.label.values.merchant}`, exact: true }).last().locator('..').locator('..').locator('..'), evidence, 'reading-expense-saved', width)
     } finally { edge.fail = false; await owner.context.close(); await employee.context.close() }
   }

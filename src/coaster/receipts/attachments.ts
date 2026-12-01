@@ -1,9 +1,15 @@
 import { receiptTransfer, chargeEvidenceForReceipt } from '../coding/automatic/transfer';
 import { all, authority, commit } from '../session';
-import { claimState, claimTotal, loadClaim, claimItems } from '../claims';
+import { claimState, claimTotal, loadClaim, claimItems, insertClaim, insertItem } from '../claims';
+import { prepareItemInput, requestFields } from '../coding/automatic/intake';
+import { humanObservation } from '../coding/automatic/storage';
+import { checkedCoding } from '../coding/validation';
+import { categories, pricedItem } from '../items';
+import { linkableRequest } from '../requests';
+import { requireBusiness } from '../settings';
 import { requireThat, uid, type Actor, type Data } from '../types';
 import { openOriginal, terminal } from './lifecycle';
-import { ruleEvent } from '../events';
+import { event, ruleEvent } from '../events';
 import { matchRule, privateMatchLine } from './card-matching';
 import { listInbox } from './inbox';
 
@@ -11,11 +17,63 @@ import { listInbox } from './inbox';
 export const attachedSql = `SELECT i.id AS itemId,c.id AS claimId,c.version,c.status,c.title AS claimTitle,i.merchant
  FROM c_items i JOIN c_receipts a ON a.id=i.receipt_id JOIN c_claims c ON c.id=i.claim_id WHERE a.capture_receipt_id=?`;
 
+const EDITABLE = ['draft', 'returned'];
+const editableCashClaim = `FROM c_capture_cash_drafts d JOIN c_claims c ON c.id=d.claim_id
+ WHERE d.receipt_id=? AND c.employee_email=? AND c.status IN ('draft','returned')`;
+
+function receiptAlias(db: D1Database, id: string, claimId: string, alias: string) {
+  return db.prepare(`INSERT INTO c_receipts(id,claim_id,owner_email,name,media_type,size,sha256,bytes,source,uploaded_by,uploaded_at,capture_receipt_id)
+    SELECT ?,?,owner_email,name,media_type,size,sha256,X'',source,uploaded_by,uploaded_at,id FROM c_capture_receipts WHERE id=?`).bind(alias,claimId,id);
+}
+
+function attachmentLine(db: D1Database, actor: Actor, id: string, sequence: number, at: string, claimId: string, itemId: string, detach = false) {
+  return db.prepare(`INSERT INTO c_capture_lifecycle(receipt_id,sequence,kind,reason,claim_id,item_id,at,actor_email,on_behalf_of,channel) VALUES(?,?,?,'',?,?,?,?,?,'app')`)
+    .bind(id,sequence+1,detach?'detached':'attached',claimId,itemId,at,actor.delegate?.email??actor.email,actor.delegate?actor.email:null);
+}
+
+/** Save the expense and attach the stored original together, including when opening a new draft. */
+export async function createExpenseFromReceipt(db: D1Database, actor: Actor, id: string, b: Data) {
+  const { sequence, at } = await terminal(db, actor, id, b, ['expectedSequence', 'date', 'merchant', 'amount', 'category', 'currency', 'manualRate', 'salesTax', 'request']);
+  requireThat(!await db.prepare(attachedSql).bind(id).first(), 'This receipt is already attached to an expense; reload the inbox', 409);
+  requireThat(typeof b.category === 'string' && b.category, 'Choose an expense category');
+  const draft = await db.prepare(`SELECT c.id, c.version ${editableCashClaim}`).bind(id, actor.email).first<{ id: string; version: number }>();
+  const claimId = draft?.id ?? uid(), itemId = uid(), alias = uid();
+  const title = 'Receipt expense', business = await requireBusiness(db);
+  const input = { ...b, kind: 'receipt' };
+  const automatic = await prepareItemInput(db, actor.email, claimId, itemId, input);
+  const request = await linkableRequest(db, actor.email, b.request);
+  const priced = await pricedItem(automatic.input, business, await categories(db));
+  const coding = await checkedCoding(db, [{ ...priced, request_id: request }]);
+  const item = coding.items[0];
+  const count = draft ? await db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(position),-1) AS last FROM c_items WHERE claim_id=?')
+    .bind(claimId).first<{ n: number; last: number }>() : null;
+  requireThat((count?.n ?? 0) < 100, 'A claim holds at most 100 expenses');
+  const position = (count?.last ?? -1) + 1;
+
+  await commit(db, all(authority(actor, 'employee'), openOriginal(actor, id, sequence, at),
+    { sql: `NOT EXISTS(${attachedSql})`, params: [id] },
+    { sql: `(SELECT c.id ${editableCashClaim}) IS ?`, params: [id, actor.email, draft?.id ?? null] },
+    { sql: 'EXISTS(SELECT 1 FROM c_business WHERE id=1 AND currency=?)', params: [business.currency] },
+    ...(draft ? [claimState(claimId, draft.version, EDITABLE)] : []),
+    ...(request ? [{ sql: "EXISTS(SELECT 1 FROM c_requests WHERE id=? AND employee_email=? AND status='approved')", params: [request, actor.email] }] : []),
+    automatic.guard, coding.guard), [
+    ...(!draft ? [insertClaim(db, claimId, actor.email, title, business.currency, null), event(db, actor, 'claim-created', { claim: claimId }, { title })] : []),
+    receiptAlias(db, id, claimId, alias),
+    ...insertItem(db, claimId, itemId, position, item, alias),
+    ...automatic.writes,
+    ...humanObservation(db, automatic.target, requestFields(input), item.spent_on),
+    attachmentLine(db, actor, id, sequence, at, claimId, itemId),
+    claimTotal(db, claimId),
+    event(db, actor, 'expense-added', { claim: claimId }, { item: itemId, merchant: item.merchant, amountMinor: item.amount_minor, request }),
+  ]);
+  return loadClaim(db, claimId);
+}
+
 export async function changeAttachment(db: D1Database, actor: Actor, id: string, b: Data, detach: boolean) {
   const { sequence, at } = await terminal(db, actor, id, b, ['expectedSequence','claimId','itemId','version']);
   const claim = await loadClaim(db, b.claimId);
   requireThat(claim.employee_email === actor.email, 'Claim not found', 404);
-  requireThat(['draft','returned'].includes(claim.status) && b.version === claim.version, 'Reload an editable draft or returned claim', 409);
+  requireThat(EDITABLE.includes(claim.status) && b.version === claim.version, 'Reload an editable draft or returned claim', 409);
   requireThat(typeof b.itemId === 'string', 'Choose an expense');
   const item = await db.prepare('SELECT id,kind,receipt_id,card_charge_id FROM c_items WHERE id=? AND claim_id=?').bind(b.itemId,claim.id).first<{ id: string; kind: string; receipt_id: string | null; card_charge_id: string | null }>();
   requireThat(item, 'Expense not found', 404);
@@ -24,11 +82,9 @@ export async function changeAttachment(db: D1Database, actor: Actor, id: string,
   requireThat(detach ? current?.itemId === item.id && current.claimId === claim.id : !current && !item.receipt_id,
     detach ? 'This original is not attached to that expense' : 'Detach the existing receipt before attaching another', 409);
   const alias = uid();
-  const statements: D1PreparedStatement[] = detach ? [] : [db.prepare(`INSERT INTO c_receipts(id,claim_id,owner_email,name,media_type,size,sha256,bytes,source,uploaded_by,uploaded_at,capture_receipt_id)
-    SELECT ?,?,owner_email,name,media_type,size,sha256,X'',source,uploaded_by,uploaded_at,id FROM c_capture_receipts WHERE id=?`).bind(alias,claim.id,id)];
+  const statements: D1PreparedStatement[] = detach ? [] : [receiptAlias(db,id,claim.id,alias)];
   statements.push(db.prepare('UPDATE c_items SET receipt_id=?,receipt_resolution=NULL WHERE id=? AND claim_id=?').bind(detach ? null : alias,item.id,claim.id),
-    db.prepare(`INSERT INTO c_capture_lifecycle(receipt_id,sequence,kind,reason,claim_id,item_id,at,actor_email,on_behalf_of,channel) VALUES(?,?,?,'',?,?,?,?,?,'app')`)
-      .bind(id,sequence+1,detach?'detached':'attached',claim.id,item.id,at,actor.delegate?.email??actor.email,actor.delegate?actor.email:null),claimTotal(db,claim.id));
+    attachmentLine(db,actor,id,sequence,at,claim.id,item.id,detach),claimTotal(db,claim.id));
   if (item.card_charge_id) {
     const evidence = detach ? await db.prepare('SELECT card_match_basis FROM c_receipts WHERE id=?').bind(item.receipt_id).first<{card_match_basis:string|null}>() : null;
     const version = evidence?.card_match_basis ? JSON.parse(evidence.card_match_basis).ruleVersion : (await matchRule(db))!.version;
@@ -45,6 +101,6 @@ export async function changeAttachment(db: D1Database, actor: Actor, id: string,
   statements.push(...coding.writes);
   const association = detach ? {sql:`EXISTS(SELECT 1 FROM c_items i JOIN c_receipts a ON a.id=i.receipt_id WHERE i.id=? AND i.claim_id=? AND a.capture_receipt_id=?)`,params:[item.id,claim.id,id]}
     : {sql:`EXISTS(SELECT 1 FROM c_items WHERE id=? AND claim_id=? AND kind='receipt' AND receipt_id IS NULL) AND NOT EXISTS(${attachedSql})`,params:[item.id,claim.id,id]};
-  await commit(db,all(authority(actor,'employee'),openOriginal(actor,id,sequence,at),...evidence.guards,...coding.guards,claimState(claim.id,claim.version,['draft','returned']),association),statements);
+  await commit(db,all(authority(actor,'employee'),openOriginal(actor,id,sequence,at),...evidence.guards,...coding.guards,claimState(claim.id,claim.version,EDITABLE),association),statements);
   return {receipt:(await listInbox(db,actor)).receipts.find(r=>r.id===id),claim:await loadClaim(db,claim.id)};
 }

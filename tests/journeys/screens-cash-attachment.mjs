@@ -1,30 +1,93 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { api, session } from '../browser-journey.mjs'
 
-/** CAPTURE-004: use the inbox controls after manually completing the dated cash draft. */
+/** CAPTURE-004: the same save completes a cash reservation or opens a new draft with its original. */
+export async function createExpenseJourney(browser, root, origin, evidence, shots) {
+  for (const width of [1440, 390]) {
+    const employee = await session(browser, root, origin, 'employee', width)
+    try {
+      const cash = width === 1440
+      const name = cash ? 'cash-receipt.png' : 'counter-receipt.png'
+      const bytes = await readFile(cash ? 'tests/fixtures/receipts/bistro.png' : 'tests/fixtures/receipts/reader/synthetic-coaster-1001.png')
+      await employee.page.goto(origin + '/app#/claims')
+      const inbox = employee.page.getByRole('region', { name: 'Receipt inbox', exact: true })
+      if (!cash) await inbox.getByLabel('Upload receipts').setInputFiles({ name, mimeType: 'image/png', buffer: bytes })
+      const card = inbox.locator('.receipt-inbox-list > li').filter({ has: employee.page.getByRole('link', { name, exact: true }) })
+      await card.getByText(`Create an expense from ${name}`, { exact: true }).click()
+      const original = (await api(employee.context, origin, 'receipt-inbox')).receipts.find(r => r.name === name)
+      const before = (await api(employee.context, origin, 'state')).claims
+      const reservation = original.cashDraft?.claim_id
+      assert.equal(Boolean(reservation), cash)
+      const form = card.locator('form').filter({ has: employee.page.getByLabel('Paid to', { exact: true }) })
+      const date = form.getByLabel('Expense date', { exact: true })
+      if (cash) assert.equal(await date.inputValue(), original.cashDraft.expense_date)
+      else await date.fill('2026-10-20')
+      const merchant = cash ? 'Harbour View Bistro' : 'Harbour Counter'
+      await form.getByLabel('Paid to', { exact: true }).fill(merchant)
+      await form.getByLabel('Expense category', { exact: true }).selectOption({ label: 'Meals' })
+      assert.equal(await form.locator('input[type=file]').count(), 0, 'the form reuses the inbox original')
+      await card.getByText('Approvers and finance can see this receipt once the expense is submitted.', { exact: false }).waitFor()
+      const path = join(evidence, `receipt-expense-form-${width}.png`)
+      await card.scrollIntoViewIfNeeded(); await card.screenshot({ path }); shots.push({ path, width })
+      const endpoint = `/api/coaster/receipt-inbox/${original.id}/expense`
+      const save = form.getByRole('button', { name: 'Save draft expense', exact: true })
+      const waitForSave = () => employee.page.waitForResponse(response => new URL(response.url()).pathname === endpoint && response.request().method() === 'POST')
+      const amount = form.getByLabel('Amount paid', { exact: true })
+      await amount.fill('0')
+      const refused = waitForSave()
+      await save.click()
+      assert.equal((await refused).status(), 400)
+      await form.getByRole('alert').waitFor()
+      assert.deepEqual((await api(employee.context, origin, 'state')).claims, before)
+      if (cash) assert.deepEqual((await api(employee.context, origin, `claims/${reservation}`)).items, [])
+      await amount.fill('64.50')
+      const saved = waitForSave()
+      await save.click()
+      const result = await saved
+      assert.equal(result.status(), 200, await result.text())
+      const claim = await result.json()
+      if (cash) assert.equal(claim.id, reservation)
+      await employee.page.waitForURL(`**/#/claims/${claim.id}`)
+      await employee.page.getByRole('link', { name: `Open receipt ${name}`, exact: true }).waitFor()
+
+      const replay = await employee.context.request.post(origin + endpoint, { headers: { origin }, data: result.request().postDataJSON() })
+      assert.equal(replay.status(), 409)
+      const detail = await api(employee.context, origin, `claims/${claim.id}`)
+      assert.equal(detail.claim.status, 'draft')
+      assert.equal(detail.claim.total_minor, 6450)
+      assert.equal(detail.items.length, 1, 'save and replay leave one expense')
+      const [item] = detail.items
+      assert.equal(item.merchant, merchant)
+      assert.equal(item.spent_on, cash ? original.cashDraft.expense_date : '2026-10-20')
+      assert.equal(item.receipt_sha256, createHash('sha256').update(bytes).digest('hex'))
+      assert.equal(item.receipt_sha256, original.sha256)
+      const downloaded = await employee.context.request.get(origin + `/api/coaster/receipts/${item.receipt_id}`)
+      assert.equal(downloaded.status(), 200)
+      assert.deepEqual(await downloaded.body(), bytes)
+      const after = (await api(employee.context, origin, 'receipt-inbox')).receipts.find(r => r.id === original.id)
+      assert.equal(after.attachment.itemId, item.id)
+      assert.deepEqual(after.lifecycle.map(event => event.kind), ['attached'])
+      assert.equal((await api(employee.context, origin, 'state')).claims.length, before.length + (cash ? 0 : 1))
+    } finally { await employee.context.close() }
+  }
+}
+
+/** CAPTURE-004: manual detach and reattach still work on the completed cash draft. */
 export async function attachmentJourney(browser,root,origin,evidence,shots,siteOrigin) {
   for(const width of [1440,390]) {
     const employee=await session(browser,root,origin,'employee',width)
     try {
       const receipt=(await api(employee.context,origin,'receipt-inbox')).receipts.find(r=>r.cashDraft)
       let detail=await api(employee.context,origin,`claims/${receipt.cashDraft.claim_id}`)
-      const state=await api(employee.context,origin,'state')
-      if(!detail.items.length) {
-        await employee.page.goto(origin+`/app#/claims/${detail.claim.id}`)
-        await employee.page.getByRole('button',{name:'Add expense',exact:true}).click()
-        const form=employee.page.locator('form.item-form')
-        await form.getByLabel('Date',{exact:true}).fill(receipt.cashDraft.expense_date)
-        await form.getByLabel('Merchant',{exact:true}).fill('Harbour View Bistro')
-        await form.getByLabel('Amount',{exact:true}).fill('64.50')
-        await form.getByLabel('Category',{exact:true}).selectOption(state.categories.find(c=>c.name==='Meals'&&c.active===1).id)
-        await form.getByRole('button',{name:'Add expense',exact:true}).click()
-        await form.waitFor({state:'detached'})
-        detail=await api(employee.context,origin,`claims/${detail.claim.id}`)
-        // Returning to the inbox keeps the same app and proves the claim choices update after editing.
-        await employee.page.getByRole('link',{name:'Back to claims',exact:true}).click()
-      } else await employee.page.goto(origin+'/app#/claims')
+      await employee.page.goto(origin+'/app#/claims')
       const card=employee.page.getByRole('region',{name:'Receipt inbox',exact:true}).locator('.receipt-inbox-list > li').filter({has:employee.page.getByRole('link',{name:receipt.name,exact:true})})
+      if (receipt.attachment) {
+        await card.getByText(`Detach ${receipt.name}`, { exact: true }).click()
+        await card.getByRole('button', { name: 'Detach receipt', exact: true }).click()
+      }
       await card.getByText(`Attach ${receipt.name} to an expense`,{exact:true}).click()
       await card.getByLabel('Claim',{exact:true}).selectOption(detail.claim.id)
       await card.getByLabel('Expense',{exact:true}).selectOption(detail.items[0].id)
