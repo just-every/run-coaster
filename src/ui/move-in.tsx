@@ -32,6 +32,11 @@ export function MoveIn({ state, reload }: ViewProps) {
     link.href = url; link.download = artifact.name; link.click();
     URL.revokeObjectURL(url);
   }
+  async function undoImport(j: D) {
+    const { job } = await call('import/undo', { source: j.source, id: j.id, mappingVersion: j.mappingVersion });
+    setNotice(job.state === 'undone' ? 'Import undone.' : 'Undo is in progress. Continue undo in Imports.');
+    await refresh();
+  }
   async function look(mapping = statuses) {
     const result = await call('import/preview', { ...input(), mapping: { date, statuses: mapping } });
     const filled = { ...mapping };
@@ -69,7 +74,7 @@ export function MoveIn({ state, reload }: ViewProps) {
             <span>{SOURCE_NAMES[j.source] ?? j.source} · {JOB_WORDS[j.state] ?? 'Import'} · {j.state === 'completed' || j.state === 'undone' ? `${j.total} records` : `${j.checkpoint} of ${j.total} records`}</span>
             <span className="actions">{j.source === 'sage' && j.state === 'completed' && <button className="button small" disabled={busy} onClick={() => run(() => downloadSageCsv(j))}>Download original CSV</button>}
               {['queued', 'applying', 'failed'].includes(j.state) && <button className="button small" disabled={busy} onClick={() => run(async () => { await call('import/resume', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); await refresh(); })}>Resume</button>}
-              {j.state === 'completed' && <button className="button small" disabled={busy} onClick={() => run(async () => { await call('import/undo', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); setNotice('Import undone.'); await refresh(); })}>Undo import</button>}</span>
+              {['completed', 'undoing'].includes(j.state) && <button className="button small" disabled={busy} onClick={() => run(() => undoImport(j))}>{j.state === 'undoing' ? 'Continue undo' : 'Undo import'}</button>}</span>
           </li>)}</ul> : <Empty title="Nothing imported yet">Each import is listed here with its records, and can be undone.</Empty>}
         </Section>
       </div>

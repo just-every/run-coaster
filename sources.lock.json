@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "6498532c97b799864636eaf98dd4671621683aa08e6298ce05d47ba15cd20563",
+      "sha256": "1fc020994f83eb72f9ad705a092a7a86a61a3845f33271cccbc73806592081cb",
       "executable": false
     },
     "LICENSE": {
@@ -5004,7 +5004,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "b9fa32001559d93fd01f5062e8c21edac06af41e0073383dd5cd551c86f00921",
+      "sha256": "99c3a89f511536ca6dee16ea3d28a281869851e29404035f7ff14721c782139a",
       "executable": false
     },
     "src/ui/parts.tsx": {
@@ -5380,7 +5380,7 @@
       "executable": false
     },
     "tests/coaster-sage-import.test.mjs": {
-      "sha256": "b0e529541368f3c8680e6058aceb0e310d6b289c37061ed78e64c6e8907f0b8e",
+      "sha256": "e6403d2bc8d9facc9c8f5b74fb1d42accf2021e6a47cbba793a282dce90d44c2",
       "executable": false
     },
     "tests/coaster-statements.test.mjs": {

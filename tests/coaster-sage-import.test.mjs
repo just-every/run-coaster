@@ -116,6 +116,25 @@ test('Sage refuses banking columns and cannot reintroduce an erased expense', as
   assert.match((await h.post('import/preview', data, undefined, 409)).error, /contains erased records/)
 })
 
+test('A 201-row Sage export can resume import and undo across requests', async t => {
+  const h = await harness()
+  t.after(() => h.close())
+  await setup(h, 'Harbour & Finch Studio')
+  const rows = Array.from({ length: 201 }, (_, i) => spend.replace(expenseId, `expense-${i + 1}`))
+  const started = await upload(h, input(`${columns}\n${rows.join('\n')}\n`))
+  const status = statusOf(started)
+  let { job } = started
+  assert.equal(job.state, 'applying')
+  for (let attempt = 0; attempt < 8 && job.state === 'applying'; attempt++) job = (await h.post('import/resume', status)).job
+  assert.equal(job.state, 'completed')
+  assert.equal((await h.get('import')).history.length, rows.length)
+  job = (await h.post('import/undo', status)).job
+  assert.equal(job.state, 'undoing')
+  for (let attempt = 0; attempt < 8 && job.state === 'undoing'; attempt++) job = (await h.post('import/undo', status)).job
+  assert.equal(job.state, 'undone')
+  assert.deepEqual((await h.get('import')).history, [])
+})
+
 test('Sage history and job authority stay within the signed-in Coaster installation', async t => {
   const first = await harness()
   t.after(() => first.close())

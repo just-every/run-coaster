@@ -196,7 +196,8 @@ Resolve any row errors, then click **Import**. Overlapping exports reuse
 unchanged rows with the same Sage expense ID. If a previously imported row
 has changed, preview asks you to remove that row from the new file or undo
 the earlier import before replacing it. **Imports** lets you download the
-original CSV byte for byte and undo the import. Member erasure withdraws
+original CSV byte for byte and undo the import. For a large file, use **Resume**
+to finish an import or **Continue undo** to finish reversing one. Member erasure withdraws
 affected originals and prevents the erased expense IDs from returning.
 
 Expenses are retained as read-only history. Receipt links stay in the original
