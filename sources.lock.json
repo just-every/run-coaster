@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "a2efff6477b48f2cc19245ae25f72c279074df25b4de3c0e067a2adb3ed67331",
+      "sha256": "a95751565c7d5674ec68eebf9d1df447f2853968482604e1d9cfe781d7e98537",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
@@ -1872,7 +1872,7 @@
       "executable": false
     },
     "src/coaster/imports/nexonia.ts": {
-      "sha256": "67f92625becd877b459d6012f2e2fb2924138d428bf358cae66865cb31157869",
+      "sha256": "9034f13136c2a8e9a0afb70596f98e300759b7a3af6ab5859fc2d03838885d0d",
       "executable": false
     },
     "src/coaster/imports/redaction.ts": {

@@ -31,7 +31,8 @@ export function nexoniaAmount(value: string): string {
   if (amount) return amount[1] + amount[2].replaceAll(',', '') + (amount[3] ?? '');
   return value;
 }
-import { canonicalJson, sha256, type ImportPlan } from '../../modules/import-kit/src/d1/index';
+import { canonicalJson, sha256, type ImportMapping, type SourceBundle } from '../../modules/import-kit/src/d1/index';
+import { sourceIdentity } from '../../modules/import-kit/src/provenance/identity';
 import { requireThat } from '../types';
 import { refuseConcurFinancialData } from './concur-custody';
 import { day } from './expensify';
@@ -59,22 +60,23 @@ export function checkNexoniaFinancialData(headers: string[], rows: Record<string
 }
 
 /** Check overlaps before creating a job so a known conflict cannot halt a partially applied export. */
-export async function nexoniaOverlaps(db: D1Database, plan: ImportPlan) {
+export async function nexoniaOverlaps(db: D1Database, source: SourceBundle, mapping: ImportMapping) {
+  const identities = source.records.map(record => sourceIdentity('main', record.namespace, record.kind, record.sourceId));
   const { results } = await db.prepare(`
     SELECT s.identity, s.source_hash, s.mapping_version, s.effects_hash
     FROM json_each(?) i JOIN ik_sources s ON s.identity = i.value
-  `).bind(JSON.stringify(plan.entries.map(entry => entry.identity))).all<{
+  `).bind(JSON.stringify(identities)).all<{
     identity: string; source_hash: string; mapping_version: string; effects_hash: string;
   }>();
   const prior = new Map(results.map(row => [row.identity, row]));
   const errors: string[] = [];
   let alreadyImported = 0;
-  for (const entry of plan.entries) {
-    const row = prior.get(entry.identity);
+  for (const [index, record] of source.records.entries()) {
+    const row = prior.get(identities[index]);
     if (!row) continue;
-    if (row.source_hash === entry.source.payloadHash && row.mapping_version === plan.mappingVersion
-        && row.effects_hash === sha256(canonicalJson(entry.effects))) alreadyImported++;
-    else errors.push(`Row ${entry.source.location.row}: Nexonia expense ${entry.source.sourceId} differs from imported history. Remove that row or undo its earlier import before retrying.`);
+    if (row.source_hash === record.payloadHash && row.mapping_version === mapping.version
+        && row.effects_hash === sha256(canonicalJson(mapping.map(record).effects))) alreadyImported++;
+    else errors.push(`Row ${record.location.row}: Nexonia expense ${record.sourceId} differs from imported history. Remove that row or undo its earlier import before retrying.`);
   }
   return { alreadyImported, errors };
 }
