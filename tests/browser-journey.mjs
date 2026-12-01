@@ -27,7 +27,11 @@ export async function session(browser, root, origin, as, width) {
 }
 
 export async function api(context, origin, path, body) {
-  const response = body === undefined ? await context.request.get(`${origin}/api/coaster/${path}`) : await context.request.post(`${origin}/api/coaster/${path}`, { headers: { origin }, data: body })
+  const url = `${origin}/api/coaster/${path}`
+  // Playwright retries only ECONNRESET here, which can happen when a local socket closes between requests.
+  const response = body === undefined
+    ? await context.request.get(url, { maxRetries: 1 })
+    : await context.request.post(url, { headers: { origin }, data: body })
   const value = await response.json()
   assert.equal(response.status(), 200, `${path}: ${JSON.stringify(value)}`)
   return value

@@ -5320,7 +5320,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "c01e7f3435829b40d9f90be11bd9dde1dcf758a8976c2d051bbf6815a9a900bf",
+      "sha256": "2a4d93475858d124a7d81a3f303c2a50c4709c70ca9d13d3279e7e7d497f58cd",
       "executable": false
     },
     "tests/browser-payment-recovery.mjs": {
