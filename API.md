@@ -107,6 +107,19 @@ The existing owner-only import doors accept `source:"concur"`. Configuration is 
 `settings/business` accepts owner-only `fxEnabled: boolean` (off by default, preserved when omitted). Receipt-item input accepts `currency` (installation currency when omitted), `amount`, optional sales tax and split amounts in that original currency. Optional `manualRate` is explicit decimal business units per original unit, positive with up to 12 decimal places; without it ECB must be enabled and available. The returned item and frozen revisions expose `original_minor`, `original_currency`, `fx_rate`, `fx_date`, `fx_source`, `original_sales_tax_minor`; each split retains `original_minor`. Amounts are hundredths of units. FX exports add `original_amount`, `original_currency`, `exchange_rate`, `rate_date`, `rate_source`. Original source/report/transaction amounts remain separate on Concur history. See CONTRACT.md for exact rounding and publication-date semantics.
 
 
+## Mileage (CLAIM-001)
+
+On the native item-save door, `kind:"mileage"` takes gross miles in `distance`
+and optional `commuteDistance`, both in miles with up to two decimal places.
+The deductible commute must leave a positive distance. An optional
+`odometerPhoto: {name,base64}` adds or replaces the expense's photo in the same
+save. It accepts JPEG, PNG, WebP or HEIC up to 1.5 MB. Send the existing
+`receipt` id to keep that photo on an edit, or supply a new `odometerPhoto`
+to replace it. Items and submitted revisions expose gross, commute and
+reimbursable distances in hundredths of a mile, the rate in effect on the trip
+date, and the distance source. The original photo uses the claim's usual
+receipt access. Earlier revisions retain their original calculation and photo.
+
 ## Per diem (CLAIM-002)
 
 `GET per-diem/locations?method=gsa|state|high-low` returns explicit published locality ids and labels. `POST per-diem/quote` accepts `{date, perDiem:{method,locationId,endDate,component:"mie"|"lodging"|"both",providedMeals?:[{date,meals:["breakfast"|"lunch"|"dinner"]}]}}` from a signed-in employee and writes nothing. Supply that same `perDiem` object on the normal item-save, automatic-expense or agent-draft door with `kind:"per_diem"`; client totals and rates are ignored. The server returns the copied `per_diem` daily breakdown on the expense and frozen revision. USD government rates use the existing explicit `manualRate` or enabled ECB path for another business currency. Without `perDiem`, the existing owner-set company allowance remains `days × perDiem` in business currency. Government date coverage, overnight lodging and meal semantics are in CONTRACT.md. The accounting template field `per_diem` contains the exact JSON daily evidence; it is also readable in the claim PDF.

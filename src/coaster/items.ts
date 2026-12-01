@@ -16,6 +16,7 @@ export type ItemInput = Partial<FxConversion> & {
   per_diem?: PerDiemTrip;
   kind: 'receipt' | 'mileage' | 'per_diem' | 'stipend'; spent_on: string; merchant: string; description: string; amount_minor: number;
   distance_hundredths: number | null; days: number | null; rate_thousandths: number | null; explanation: string; allocations: Allocation[];
+  gross_distance_hundredths?: number; commute_distance_hundredths?: number;
   sales_tax_minor: number; sales_tax_account: string; sales_tax_code: string; attendees?: Attendee[]; fields?: Record<string, string>; request_id?: string | null;
   /** A stipend's allowance, or the cap a purchase is claimed against with the receipt's amount when it was capped (CLAIM-009). */
   allowance_id?: string | null; claimed_minor?: number | null;
@@ -38,6 +39,7 @@ export function itemInput(b: Data, business: Business, known: Category[]): ItemI
   const kind = b.kind as 'receipt' | 'mileage' | 'per_diem';
   const spent_on = isoDate(b.date, 'Expense date');
   let per_diem: PerDiemTrip | undefined;
+  let mileage: Pick<ItemInput, 'gross_distance_hundredths' | 'commute_distance_hundredths'> = {};
   let amount_minor: number, distance_hundredths: number | null = null, days: number | null = null, rate_thousandths: number | null = null, merchant: string, sales_tax_minor = 0;
   if (kind === 'receipt') {
     merchant = text(b.merchant, 'Merchant', 200);
@@ -47,7 +49,11 @@ export function itemInput(b: Data, business: Business, known: Category[]): ItemI
     requireThat(!sales_tax_minor || business.sales_tax_account, 'Ask the owner to set the sales tax account before recording sales tax');
   } else if (kind === 'mileage') {
     requireThat(business.mileage_rates.length, 'Mileage is not enabled for this business');
-    distance_hundredths = distance(b.distance);
+    const gross = distance(b.distance);
+    const commute = optionalAmount(b.commuteDistance, 'Commute deduction in miles') ?? 0;
+    requireThat(commute < gross, 'The commute deduction must be less than the gross distance');
+    distance_hundredths = gross - commute;
+    mileage = { gross_distance_hundredths: gross, commute_distance_hundredths: commute };
     rate_thousandths = rateOn(business.mileage_rates, spent_on);
     requireThat(rate_thousandths, `No mileage rate is in force on ${spent_on}; ask the owner to add one`);
     amount_minor = mileageMinor(distance_hundredths, rate_thousandths);
@@ -81,7 +87,7 @@ export function itemInput(b: Data, business: Business, known: Category[]): ItemI
   const billable = b.billable === true, customer = optionalText(b.customer, 'Customer', 200), project = optionalText(b.project, 'Project', 200);
   const coding = codingInput(b.coding);
   requireThat(!billable || customer || Object.keys(coding).length, 'A billable expense needs a customer');
-  return { ...(per_diem ? { per_diem } : {}), kind, spent_on, merchant, description: optionalText(b.description, 'Description', 500), amount_minor, distance_hundredths, days, rate_thousandths, explanation: optionalText(b.explanation, 'Explanation', 1000), allocations, billable, customer, project, coding,
+  return { ...(per_diem ? { per_diem } : {}), ...mileage, kind, spent_on, merchant, description: optionalText(b.description, 'Description', 500), amount_minor, distance_hundredths, days, rate_thousandths, explanation: optionalText(b.explanation, 'Explanation', 1000), allocations, billable, customer, project, coding,
     sales_tax_minor, sales_tax_account: sales_tax_minor ? business.sales_tax_account : '', sales_tax_code: sales_tax_minor ? business.sales_tax_code : '', attendees: attendees(b.attendees), fields: customFields(b.fields) };
 }
 

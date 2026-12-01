@@ -23,11 +23,13 @@ const normal = (merchant: string) => merchant.trim().toLowerCase().replace(/\s+/
 /** Money as Coaster shows it: $1,234.56 for USD, otherwise the currency code first. */
 export const money = (minor: number, currency: string) => { const text = (minor / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return currency === 'USD' ? `$${text}` : `${currency} ${text}`; };
 
-/** The one key an exact expense reimburses under: its receipt bytes, or without a receipt its full description; for card spend the
- * card transaction itself (COA-005, FEED-004). */
-export function exactKey(employee: string, item: ClaimItem) {
-  if (item.card_transaction_key) return `card:${item.card_transaction_key}`;
-  return item.receipt_sha256 ? `receipt:${item.receipt_sha256}` : `expense:${employee}|${item.spent_on}|${item.kind}|${normal(item.merchant)}|${item.amount_minor}`;
+/** A mileage trip still matches its unphotographed entry when it carries odometer proof. */
+export function exactKeys(employee: string, item: ClaimItem) {
+  if (item.card_transaction_key) return [`card:${item.card_transaction_key}`];
+  const tripOrPurchase = `expense:${employee}|${item.spent_on}|${item.kind}|${normal(item.merchant)}|${item.amount_minor}`;
+  if (!item.receipt_sha256) return [tripOrPurchase];
+  const receipt = `receipt:${item.receipt_sha256}`;
+  return item.distance_source === 'employee-with-odometer-photo' ? [receipt, tripOrPurchase] : [receipt];
 }
 
 /** Each per-person limit an expense meets: the expense's total share in that category divided by everyone listed at it
@@ -92,5 +94,10 @@ export async function findExceptions(db: D1Database, claim: { id: string; employ
 /** Expenses of one claim that share an exact key: only one of them could ever be reimbursed, so the claim cannot be submitted. */
 export function repeatedInClaim(employee: string, items: ClaimItem[]) {
   const seen = new Set<string>();
-  return items.filter(item => { const key = exactKey(employee, item); if (seen.has(key)) return true; seen.add(key); return false; });
+  return items.filter(item => {
+    const keys = exactKeys(employee, item);
+    const repeated = keys.some(key => seen.has(key));
+    keys.forEach(key => seen.add(key));
+    return repeated;
+  });
 }

@@ -59,7 +59,7 @@ async function variant(name, tag, software) {
   await writeFile(path, Buffer.concat([software ? addTextMetadata(original, 'Software', software) : original, Buffer.from(`\n${tag}\n`)]))
   return path
 }
-const PLAN = { 1440: { bistro: '64.50', rockpool: '180.00', km: '142' }, 390: { bistro: '58.20', rockpool: '176.00', km: '96' } }
+const PLAN = { 1440: { bistro: '64.50', rockpool: '180.00', miles: 120 }, 390: { bistro: '58.20', rockpool: '176.00', miles: 96 } }
 const minor = text => Math.round(Number(text) * 100)
 
 const nav = (page, name) => page.getByRole('navigation', { name: 'Coaster' }).getByRole('link', { name, exact: true }).click()
@@ -67,10 +67,15 @@ const fill = (page, label, value) => page.getByLabel(label, { exact: true }).fil
 const shot = async (page, evidence, name, width, shots) => { await assertAccessible(page, name); const path = join(evidence, `${name}-${width}.jpg`); await page.screenshot({ path, fullPage: true, type: 'jpeg', quality: 85 }); shots.push({ screen: name, viewport: width, path }) }
 async function noOverflow(page, width) { assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `No page overflow at ${width}px on ${page.url()}`) }
 
-async function addExpense(page, { kind = 'Purchase with receipt', merchant, amount, distance, category, receipt, explanation }) {
+async function addExpense(page, { kind = 'Purchase with receipt', merchant, amount, distance, commute, odometerPhoto, category, receipt, explanation }) {
   await page.getByRole('button', { name: 'Add expense', exact: true }).click()
   await page.getByLabel('Type', { exact: true }).selectOption({ label: kind })
-  if (distance) { await fill(page, 'Route', merchant); await fill(page, 'Distance (mi)', distance) }
+  if (distance) {
+    await fill(page, 'Route', merchant)
+    await fill(page, 'Gross distance (mi)', distance)
+    await fill(page, 'Commute deduction (mi)', commute)
+    await page.getByLabel('Odometer photo (optional)', { exact: true }).setInputFiles(odometerPhoto)
+  }
   else { await fill(page, 'Merchant', merchant); await fill(page, 'Amount', amount) }
   await page.getByLabel('Category', { exact: true }).selectOption({ label: category })
   if (receipt) await page.getByLabel('Receipt photo or PDF', { exact: true }).setInputFiles(receipt)
@@ -85,7 +90,9 @@ export async function journey(browser, root, origin, width, evidence, shots) {
   try {
     for (const as of ['employee', 'manager', 'finance']) people[as] = await session(browser, root, origin, as, width)
     const { employee, manager, finance } = people, title = `Sydney client workshop ${width}`, plan = PLAN[width]
-    const total = minor(plan.bistro) + minor(plan.rockpool) + Math.floor((Number(plan.km) * 100 * 88 + 50) / 100)
+    const netMiles = plan.miles - 20, mileageMinor = netMiles * 88
+    const total = minor(plan.bistro) + minor(plan.rockpool) + mileageMinor
+    const odometerPhoto = await variant('uber', `odometer-${width}`)
     // An agent prepares a draft from an emailed receipt; the employee sees it waiting.
     const key = await api(employee.context, origin, 'agent-keys', { label: 'Receipt inbox agent' })
     const categories = (await api(employee.context, origin, 'state')).categories, travel = categories.find(c => c.name === 'Travel').id
@@ -101,7 +108,12 @@ export async function journey(browser, root, origin, width, evidence, shots) {
     await page.getByRole('heading', { name: title }).waitFor()
     await addExpense(page, { merchant: 'Harbour View Bistro', amount: plan.bistro, category: 'Meals', receipt: await variant('bistro', width) })
     await addExpense(page, { merchant: 'Rockpool Dining', amount: plan.rockpool, category: 'Meals', receipt: await variant('hotel', width, 'Adobe Photoshop 2026'), explanation: 'Client dinner for four, agreed with Priya' })
-    await addExpense(page, { kind: 'Mileage at the rate for its date', merchant: 'Studio to client', distance: plan.km, category: 'Car' })
+    await addExpense(page, { kind: 'Mileage at the rate for its date', merchant: 'Studio to client', distance: plan.miles, commute: 20, odometerPhoto, category: 'Car' })
+    await page.getByRole('button', { name: 'Change Studio to client' }).click()
+    assert.equal(await page.getByLabel('Gross distance (mi)', { exact: true }).inputValue(), plan.miles.toFixed(2))
+    assert.equal(await page.getByLabel('Commute deduction (mi)', { exact: true }).inputValue(), '20.00')
+    await page.getByRole('button', { name: 'Save expense' }).click()
+    await page.locator('form.item-form').waitFor({ state: 'detached' })
     await page.getByText('Over the Meals limit of AUD 120.00').waitFor()
     await page.getByRole('button', { name: 'Submit for approval' }).click()
     await page.locator('.detail .badge', { hasText: 'Submitted' }).waitFor()
@@ -111,6 +123,13 @@ export async function journey(browser, root, origin, width, evidence, shots) {
     await manager.page.reload(); await nav(manager.page, 'Approvals')
     await manager.page.getByRole('link', { name: new RegExp(title) }).click()
     await manager.page.getByRole('heading', { name: title }).waitFor()
+    await manager.page.getByText(`${plan.miles} mi gross − 20 mi commute = ${netMiles} mi reimbursable`, { exact: true }).waitFor()
+    await manager.page.getByText(`${netMiles} mi × AUD 0.88/mi = AUD ${(mileageMinor / 100).toFixed(2)}`, { exact: true }).waitFor()
+    await manager.page.getByText('Distance source: employee-entered miles with odometer photo', { exact: true }).waitFor()
+    const proof = manager.page.getByRole('link', { name: `Odometer photo: uber-odometer-${width}.png` })
+    const original = await manager.context.request.get(origin + await proof.getAttribute('href'))
+    assert.equal(original.status(), 200)
+    assert.deepEqual(await original.body(), await readFile(odometerPhoto))
     await fill(manager.page, 'Reason (required if returning or rejecting)', 'The bistro receipt shows a different date; attach the right one')
     await manager.page.getByRole('radio', { name: 'Return for correction' }).check()
     await manager.page.getByRole('button', { name: 'Return for correction' }).click()

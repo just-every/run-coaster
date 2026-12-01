@@ -574,6 +574,12 @@
       "name": "0093_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0094_mileage_evidence.sql",
+      "sha256": "ab8a2b151da309ddfbd6e775d9cad7adff2b08eee4e67967a3f2a8aa69ae303d",
+      "sql": "-- Earlier mileage items already store the eligible distance, with no commute deduction.\nALTER TABLE c_items ADD COLUMN gross_distance_hundredths INTEGER;\nALTER TABLE c_items ADD COLUMN commute_distance_hundredths INTEGER;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

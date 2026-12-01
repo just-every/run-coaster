@@ -30,14 +30,16 @@ export function ItemForm({ claim, state, item, onDone, onCancel }: { claim: D; s
   const kinds = [{ value: 'receipt', label: 'Purchase with receipt' }, ...(business.mileage_rates.length ? [{ value: 'mileage', label: 'Mileage at the rate for its date' }] : []), { value: 'per_diem', label: 'Per diem · location or company rate' }];
   async function save(v: D) {
     let version = claim.version, receipt = item?.receipt_id ?? null;
+    if (kind !== item?.kind && (kind === 'mileage' || item?.kind === 'mileage')) receipt = null;
     const file = v.receiptFile as File | undefined;
-    if (file && file.size) {
+    if (kind === 'receipt' && file?.size) {
       const uploaded = await call(`claims/${claim.id}/receipts`, { version, name: file.name, base64: await fileBase64(file), source: 'upload' });
       version = uploaded.claim.version; receipt = uploaded.receipt;
     }
     const allocations = split ? split.map(p => ({ category: p.category, costCentre: p.costCentre, amount: p.amount, description: p.description })) : [{ category: v.category, costCentre: v.costCentre }];
     const fields = Object.fromEntries(fieldNames.map(name => [name, v[`field:${name}`] ?? '']));
-    await call(`claims/${claim.id}/items`, { version, item: item?.id, kind, date: v.date, merchant: v.merchant, currency: kind === 'receipt' ? currency : business.currency, manualRate: v.manualRate, amount: v.amount, salesTax: v.salesTax, distance: v.distance, days: v.days, ...(kind === 'per_diem' && perDiem.method !== 'company' ? { perDiem: perDiemInput(perDiem, v) } : {}), description: v.description, explanation: v.explanation, receipt, allocations, attendees: parseAttendees(v.attendees ?? ''), fields, request: v.request || null, allowance: kind === 'receipt' ? v.allowance || null : null, billable: !!v.billable, customer: v.customer, project: v.project, coding });
+    const odometerPhoto = kind === 'mileage' && file?.size ? { name: file.name, base64: await fileBase64(file) } : undefined;
+    await call(`claims/${claim.id}/items`, { version, item: item?.id, kind, date: v.date, merchant: v.merchant, currency: kind === 'receipt' ? currency : business.currency, manualRate: v.manualRate, amount: v.amount, salesTax: v.salesTax, distance: v.distance, commuteDistance: v.commuteDistance, odometerPhoto, days: v.days, ...(kind === 'per_diem' && perDiem.method !== 'company' ? { perDiem: perDiemInput(perDiem, v) } : {}), description: v.description, explanation: v.explanation, receipt: odometerPhoto ? null : receipt, allocations, attendees: parseAttendees(v.attendees ?? ''), fields, request: v.request || null, allowance: kind === 'receipt' ? v.allowance || null : null, billable: !!v.billable, customer: v.customer, project: v.project, coding });
     await onDone();
   }
   const first = item?.allocations?.[0];
@@ -52,7 +54,15 @@ export function ItemForm({ claim, state, item, onDone, onCancel }: { claim: D; s
       {currency !== business.currency && <Field label="Exchange rate (optional)" name="manualRate" inputMode="decimal" required={false} pattern="[0-9]+(\.[0-9]{1,12})?" defaultValue={item?.fx_source === 'rate entered by hand' ? item.fx_rate : ''} hint={`1 ${currency} in ${business.currency}, up to 12 decimal places. ${business.fx_enabled ? 'Leave empty to use the ECB reference rate, not your card’s rate. Enter a rate by hand if the reference rate is unavailable.' : 'ECB conversion is off; enter a rate to convert this purchase.'} A supplied rate is shown to your approver as “rate entered by hand”.`} />}
       {business.sales_tax_account && <Field label="Sales tax" name="salesTax" inputMode="decimal" required={false} placeholder="0.00" defaultValue={amountText(item?.original_sales_tax_minor ?? item?.sales_tax_minor) || ''} hint={`Part of the amount in ${currency}; split the rest across categories`} />}
     </>}
-    {kind === 'mileage' && <><Field label="Route" name="merchant" required={false} placeholder="Office to client site" defaultValue={item?.kind === 'mileage' ? item.merchant : ''} /><Field label="Distance (mi)" name="distance" inputMode="decimal" defaultValue={item?.distance_hundredths ? String(item.distance_hundredths / 100) : ''} /></>}
+    {kind === 'mileage' && <>
+      <Field label="Route" name="merchant" required={false} placeholder="Office to client site" defaultValue={item?.kind === 'mileage' ? item.merchant : ''} />
+      <Field label="Gross distance (mi)" name="distance" inputMode="decimal" defaultValue={amountText(item?.gross_distance_hundredths ?? item?.distance_hundredths)} />
+      <Field label="Commute deduction (mi)" name="commuteDistance" inputMode="decimal" required={false} defaultValue={amountText(item?.commute_distance_hundredths)} />
+      <div className="field-wide">
+        <Field label="Odometer photo (optional)" name="receiptFile" type="file" required={false} accept="image/jpeg,image/png,image/webp,image/heic"
+          hint={item?.distance_source === 'employee-with-odometer-photo' ? `Current photo ${item.receipt_name}. Choose a new file to replace it.` : undefined} />
+      </div>
+    </>}
     {kind === 'per_diem' && <PerDiemFields date={date} config={perDiem} onChange={setPerDiem} companyRate={business.per_diem_minor} currency={business.currency} fxEnabled={!!business.fx_enabled} item={item} />}
     <Field label="Description" name="description" required={false} defaultValue={item?.description} />
     {!selectedCatalog('customer') && <Field label="Customer" name="customer" required={false} defaultValue={item?.customer} />}

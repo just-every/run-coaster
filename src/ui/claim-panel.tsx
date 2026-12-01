@@ -25,6 +25,21 @@ function Receipt({ item }: { item: D }) {
   </a>;
 }
 
+function MileageEvidence({ item, currency }: { item: D; currency: string }) {
+  const miles = item.distance_hundredths / 100;
+  const gross = (item.gross_distance_hundredths ?? item.distance_hundredths) / 100;
+  const commute = (item.commute_distance_hundredths ?? 0) / 100;
+  const photo = item.distance_source === 'employee-with-odometer-photo';
+  const receiptId = item.receipt?.id ?? item.receipt_id;
+  const name = item.receipt?.name ?? item.receipt_name;
+  return <>
+    <span className="split-line">{gross} mi gross − {commute} mi commute = {miles} mi reimbursable</span>
+    <span className="split-line">{miles} mi × {rate(item.rate_thousandths, currency)}/mi = {money(item.amount_minor, currency)}</span>
+    <span className="split-line">Distance source: employee-entered miles{photo ? ' with odometer photo' : ''}</span>
+    {photo && receiptId && <span className="split-line"><a href={apiHref(`receipts/${receiptId}?inline=1`)} target="_blank" rel="noreferrer">Odometer photo: {name}</a></span>}
+  </>;
+}
+
 function split(item: D, currency: string) {
   return item.allocations.map((a: D) => <span key={a.position} className="split-line">{a.description ? `${a.description} · ` : ''}{a.category_name}{a.cost_centre ? ` · ${a.cost_centre}` : ''}{item.allocations.length > 1 ? ` · ${money(a.amount_minor, currency)}` : ''}</span>);
 }
@@ -43,7 +58,7 @@ function matchBasis(item: D) {
 function merchantLine(item: D, currency: string) {
   if (item.card_charge_id && item.card_liability === 'individual') return `${item.merchant} · individual liability ····${item.card_last4} · ${item.card_personal ? 'personal, excluded from reimbursement' : 'business, reimbursable to employee'}`;
   if (item.card_charge_id) return `${item.merchant} · company card ····${item.card_last4} · paid by the company, not reimbursed`;
-  if (item.kind === 'mileage') return `${item.merchant} · ${item.distance_hundredths / 100} mi at ${rate(item.rate_thousandths, currency)}`;
+  if (item.kind === 'mileage') return item.merchant;
   if (item.per_diem) return `${item.merchant} · ${plural(item.days, 'day')} · ${item.per_diem.method} allowance`;
   if (item.kind === 'per_diem') return `${item.merchant} · ${plural(item.days, 'day')} at ${rate(item.rate_thousandths, currency)}`;
   if (item.kind === 'stipend') return `${item.merchant} · ${item.description}`;
@@ -115,6 +130,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
       <h3>Expenses</h3>
       {items.length ? <ul className="lines">{items.map((item: D) => {
         const flags = exceptions.filter((x: D) => x.item === item.id);
+        const frozen = submitted?.snapshot.items.find((i: D) => i.id === item.id);
         return <li className="line" key={item.id}>
           <Receipt item={item} />
           <div className="line-main"><strong>{merchantLine(item, currency)}</strong><span className="muted">{day(item.spent_on)}{item.description ? ` · ${item.description}` : ''}</span>{split(item, currency)}{matchBasis(item) && <p className="muted">{matchBasis(item)}</p>}{item.receipt_resolution&&<p className="muted">Receipt answer confirmed: {JSON.parse(item.receipt_resolution).receiptTotal} {JSON.parse(item.receipt_resolution).receiptCurrency}. Posted card amount unchanged.</p>}
@@ -125,12 +141,13 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
               await done();
             }}><Field label="Missing card receipt" name="receiptFile" type="file" accept={['jpeg', 'png', 'webp', 'heic'].map(type => ['image', type].join('/')).concat([['application', 'pdf'].join('/')]).join(',')} /></Form>}
             {conversion(item, currency) && <span className="split-line">{money(item.amount_minor, currency)} · {conversion(item, currency)}</span>}
+            {item.kind === 'mileage' && <MileageEvidence item={['draft', 'returned'].includes(claim.status) ? item : frozen ?? item} currency={currency} />}
             {item.per_diem && <PerDiemBreakdown trip={item.per_diem} />}
             {(item.customer || item.project) && <span className="split-line">{billing(item)}</span>}
             {item.attendees?.length > 0 && <span className="split-line">Attendees: {item.attendees.map((a: D) => a.kind === 'guest' ? `${a.name} (guest)` : a.name).join(', ')}</span>}
             {(item.per_person ?? []).map((p: D) => <span key={p.category} className="split-line">{money(p.share_minor, currency)} a person · {p.over ? 'over' : p.amount_minor === p.limit_minor * p.people ? 'at' : 'under'} {money(p.limit_minor, currency)}</span>)}
             {Object.entries(item.fields ?? {}).map(([name, value]) => <span key={name} className="split-line">{name}: {String(value)}</span>)}
-            <ExpenseCorrections claim={claim} item={submitted?.snapshot.items.find((i:D)=>i.id===item.id)??item} rows={detail.codingCorrections??[]} actor={state.actor} onDone={done}/><CodingSuggestions claim={claim} item={item} state={state} editable={editable || deciding} onDone={done} /></div>
+            <ExpenseCorrections claim={claim} item={frozen ?? item} rows={detail.codingCorrections??[]} actor={state.actor} onDone={done}/><CodingSuggestions claim={claim} item={item} state={state} editable={editable || deciding} onDone={done} /></div>
           <span className="amount">{amount(item.amount_minor)}</span>
           {(flags.length > 0 || editable) && <span className="line-extra">
             {flags.map((f: D) => <Warning key={f.code}>{exceptionWords[f.code] ?? f.code}</Warning>)}
@@ -189,7 +206,10 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
       <h3>History</h3>
       <ol className="timeline">{[...detail.events].reverse().map((e: D, i: number) => <li key={i}><span>{describe(e, names)}</span><time dateTime={e.at}>{moment(e.at)}</time></li>)}</ol>
       {detail.revisions.length > 0 && <Details label="Earlier revisions and receipts">
-        {detail.revisions.map((r: D) => <div key={r.revision} className="revision"><h3>Revision {r.revision} · {money(r.total_minor, currency)} · submitted {moment(r.submitted_at)}</h3><ul className="ruled-list">{r.snapshot.items.map((i: D) => <li key={i.id}>{day(i.spent_on)} · {merchantLine(i, currency)} · {money(i.amount_minor, currency)}{conversion(i, currency) ? ` · ${conversion(i, currency)}` : ''}{billing(i) ? ` · ${billing(i)}` : ''}{matchBasis(i) ? ` · ${matchBasis(i)}` : ''}{i.receipt ? <> · <a href={apiHref(`receipts/${i.receipt.id}`)}>{i.receipt.name}</a></> : ' · no receipt'}</li>)}</ul>{r.snapshot.exceptions.length > 0 && <p className="muted">Exceptions: {r.snapshot.exceptions.map((x: D) => x.message).join('; ')}</p>}</div>)}
+        {detail.revisions.map((r: D) => <div key={r.revision} className="revision"><h3>Revision {r.revision} · {money(r.total_minor, currency)} · submitted {moment(r.submitted_at)}</h3><ul className="ruled-list">{r.snapshot.items.map((i: D) => <li key={i.id}>{day(i.spent_on)} · {merchantLine(i, currency)}{i.kind !== 'mileage' && ` · ${money(i.amount_minor, currency)}`}{conversion(i, currency) ? ` · ${conversion(i, currency)}` : ''}{billing(i) ? ` · ${billing(i)}` : ''}{matchBasis(i) ? ` · ${matchBasis(i)}` : ''}
+          {i.kind === 'mileage' && <MileageEvidence item={i} currency={currency} />}
+          {i.distance_source !== 'employee-with-odometer-photo' && (i.receipt ? <> · <a href={apiHref(`receipts/${i.receipt.id}`)}>{i.receipt.name}</a></> : i.kind !== 'mileage' && ' · no receipt')}
+        </li>)}</ul>{r.snapshot.exceptions.length > 0 && <p className="muted">Exceptions: {r.snapshot.exceptions.map((x: D) => x.message).join('; ')}</p>}</div>)}
         <h3>All receipts on this claim</h3>
         <ul className="ruled-list">{detail.receipts.map((r: D) => <li key={r.id}><a href={apiHref(`receipts/${r.id}`)}>{r.name}</a> · {Math.ceil(r.size / 1024)} KB · {r.source === 'agent' ? `prepared by ${r.uploaded_by}` : `uploaded by ${names[r.uploaded_by] ?? r.uploaded_by}`} · {moment(r.uploaded_at)}<span className="machine" title={r.sha256}>Fingerprint (SHA-256) {r.sha256.slice(0, 16)}…</span></li>)}</ul>
       </Details>}

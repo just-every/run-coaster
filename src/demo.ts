@@ -1,7 +1,7 @@
 import type { Bindings } from './auth.server';
 import { claimItems, claimNumber, insertItem } from './coaster/claims';
 import { batchNumber } from './coaster/batches';
-import { exactKey, findExceptions } from './coaster/exceptions';
+import { exactKeys, findExceptions } from './coaster/exceptions';
 import { itemInput, type Category } from './coaster/items';
 import { IRS_MILEAGE_RATES, seedIrsRates } from './coaster/mileage';
 import { sha256Hex } from './coaster/session';
@@ -112,7 +112,9 @@ export async function seedDemo(env: Bindings, { ownerEmail, now }: { ownerEmail:
     if (batch) {
       history.push(db.prepare('UPDATE c_claims SET batch_id=? WHERE id=? AND batch_id IS NULL').bind(batch.id, c.id));
       history.push(db.prepare('INSERT INTO c_batch_claims(batch_id,claim_id,revision,amount_minor) VALUES(?,?,1,?) ON CONFLICT DO NOTHING').bind(batch.id, c.id, total));
-      for (const item of items) history.push(db.prepare('INSERT INTO c_reimbursement_keys(key,batch_id,claim_id,item_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING').bind(exactKey(employee, item), batch.id, c.id, item.id));
+      for (const item of items) for (const key of exactKeys(employee, item)) {
+        history.push(db.prepare('INSERT INTO c_reimbursement_keys(key,batch_id,claim_id,item_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING').bind(key, batch.id, c.id, item.id));
+      }
       event(`${c.id}-batched`, at(batch.created, (batch.minutes ?? 0) + 30 + claimNo - firstClaimNumber), email(batch.createdBy), 'claim-batched', { claim: c.id, batch: batch.id }, { claim: claimNumber(claimNo), batch: batchNumber(batch.number) });
     }
   }

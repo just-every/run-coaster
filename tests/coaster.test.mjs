@@ -764,6 +764,74 @@ test('Migration previews exact source bytes, preserves read-only history, flags 
 }, {fxRates:'<Cube><Cube time="2026-04-10"><Cube currency="USD" rate="1.1"/></Cube></Cube>'}))()
 })
 
+test('CLAIM-001 deducts commute miles at the trip date’s rate and retains the original odometer photo', async () => {
+  const h = await harness()
+  try {
+    await h.post('settings/business', { name: 'Harbour & Finch US', timezone: 'America/Chicago' })
+    const { id: car } = await h.post('settings/categories', { name: 'Car', accountCode: '6400', taxCode: 'NONE' })
+    const manager = await h.person('priya@harbourfinch.example', { manager: true })
+    const employee = await h.person('sam@harbourfinch.example', { employee: true }, 'priya@harbourfinch.example')
+    const other = await h.person('alex@harbourfinch.example', { employee: true })
+    const photo = { ...await receipt('uber'), name: 'odometer.png' }
+    const original = Buffer.from(photo.base64, 'base64')
+    let trip = await h.post('claims', { title: 'Client site visit' }, employee)
+    const path = `claims/${trip.id}`
+    const mileage = { kind: 'mileage', date: '2025-12-30', merchant: 'Studio to client', distance: '120', commuteDistance: '20', amount: '0.01', allocations: [{ category: car }] }
+    const draft = await h.get(path, employee)
+    for (const commuteDistance of ['-1', '20.001', '120', '121']) {
+      await h.post(`${path}/items`, { ...mileage, version: trip.version, commuteDistance, odometerPhoto: photo }, employee, 400)
+    }
+    const pdf = { name: 'odometer.png', base64: Buffer.from('%PDF-1.7').toString('base64') }
+    await h.post(`${path}/items`, { ...mileage, version: trip.version, odometerPhoto: pdf }, employee, 400)
+    await h.post(`${path}/items`, { ...mileage, version: trip.version, odometerPhoto: photo }, other, 403)
+    assert.deepEqual(await h.get(path, employee), draft, 'refused saves leave no expense, photo or history')
+
+    trip = await h.post(`${path}/items`, { ...mileage, version: trip.version, odometerPhoto: photo }, employee)
+    const saved = await h.get(path, employee)
+    const [item] = saved.items
+    const photoPath = `/api/coaster/receipts/${item.receipt_id}`
+    assert.equal((await h.send(photoPath, undefined, manager)).status, 403, 'draft proof stays private')
+    trip = await submit(h, employee, saved)
+    assert.equal(trip.total_minor, 7000)
+    const [revision] = (await h.get(path, manager)).revisions
+    const [frozen] = revision.snapshot.items
+    assert.deepEqual(
+      [frozen.gross_distance_hundredths, frozen.commute_distance_hundredths, frozen.distance_hundredths, frozen.rate_thousandths, frozen.amount_minor, frozen.distance_source],
+      [12000, 2000, 10000, 700, 7000, 'employee-with-odometer-photo'],
+    )
+    assert.equal(frozen.allocations[0].amount_minor, 7000)
+    assert.deepEqual(frozen.receipt, { id: item.receipt_id, name: photo.name, media_type: 'image/png', size: original.length, sha256: sha(original) })
+    assert.equal((await h.send(photoPath, undefined, other)).status, 403)
+    const download = async () => {
+      const response = await h.mf.dispatchFetch(h.origin + photoPath, { headers: { cookie: manager } })
+      assert.equal(response.status, 200)
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), original)
+    }
+    await download()
+    await h.post(`${path}/items`, { ...mileage, version: trip.version, item: item.id }, employee, 409)
+
+    trip = await h.post(`${path}/decision`, { version: trip.version, revision: trip.revision, decision: 'returned', reason: 'Please add a clearer photo' }, manager)
+    trip = await h.post(`${path}/items`, { ...mileage, version: trip.version, item: item.id, distance: '125', commuteDistance: '25', odometerPhoto: await receipt('officeworks') }, employee)
+    trip = await h.post(`${path}/submit`, { version: trip.version }, employee)
+    await h.post('settings/mileage-rates', { effectiveFrom: '2025-01-01', rate: '0.99' })
+    trip = await approve(h, manager, trip)
+    const reviewed = await h.get(path, manager)
+    assert.deepEqual(reviewed.revisions[0], revision, 'replacement and rate changes preserve the earlier revision')
+    const [replacement] = reviewed.revisions[1].snapshot.items
+    assert.notEqual(replacement.receipt.id, frozen.receipt.id)
+    assert.deepEqual([replacement.gross_distance_hundredths, replacement.commute_distance_hundredths, replacement.amount_minor], [12500, 2500, 7000])
+    await download()
+    const batch = await h.post('batches', { claims: [trip.id] })
+    assert.equal(batch.total_minor, 7000)
+
+    await h.post('settings/mileage-rates', { effectiveFrom: '2025-01-01', rate: '0.70' })
+    const duplicate = await claim(h, employee, 'Same trip without a photo', [{ ...mileage, commuteDistance: undefined, distance: '100', explanation: 'The earlier claim includes a photo' }])
+    assert.equal(duplicate.items[0].distance_source, 'employee-entered')
+    const duplicateApproval = await approve(h, manager, await submit(h, employee, duplicate), { acknowledge: true })
+    await h.post('batches', { claims: [duplicateApproval.id] }, h.owner, 409)
+  } finally { await h.close() }
+})
+
 test('A US business pre-approves an itemized client trip, prices dated mileage and published per diem, then reimburses its exact tax and split lines', async () => {
   await preservePerDiem()
   await preserveForeignImports()

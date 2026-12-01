@@ -5,7 +5,7 @@ import { finalApproval } from './approval-chain';
 import { event, ruleEvent } from './events';
 import { business } from './settings';
 import { claimNumber, claimItems, type Claim } from './claims';
-import { exactKey } from './exceptions';
+import { exactKeys } from './exceptions';
 import { isCardExpense, isReimbursable } from './card-expenses';
 import { normalDescriptor } from './cards/statement';
 import { advanceNumber, advancesUnchanged, appliedTo } from './advances';
@@ -46,7 +46,7 @@ async function reimbursementKeys(db: D1Database, claims: Claim[]) {
       // Refuse if another batch reserves a possible alias between this read and the committing transaction.
       alias={receipt:item.receipt_sha256??null,employee:claim.employee_email,date:item.spent_on,amount:item.amount_minor,keys:JSON.stringify(candidates.map(c=>c.key).sort())};
     }
-    keys.push({ key: exactKey(claim.employee_email, item), claim, item: item.id, alias });
+    for (const key of exactKeys(claim.employee_email, item)) keys.push({ key, claim, item: item.id, alias });
   }
   const seen = new Map<string, Claim>();
   for (const k of keys) {

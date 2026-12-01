@@ -65,7 +65,7 @@ export function insertClaim(db: D1Database, id: string, employee: string, title:
 
 export function insertItem(db: D1Database, claimId: string, itemId: string, position: number, item: ItemInput, receiptId: string | null) {
   return [
-    db.prepare('INSERT INTO c_items(id,claim_id,position,kind,spent_on,merchant,description,amount_minor,distance_hundredths,days,rate_thousandths,receipt_id,explanation,sales_tax_minor,sales_tax_account,sales_tax_code,attendees,fields,request_id,allowance_id,claimed_minor,billable,customer,project,original_minor,original_currency,fx_rate,fx_date,fx_source,original_sales_tax_minor,per_diem,card_charge_id,coding,receipt_resolution,card_liability,card_personal) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(itemId, claimId, position, item.kind, item.spent_on, item.merchant, item.description, item.amount_minor, item.distance_hundredths, item.days, item.rate_thousandths, receiptId, item.explanation, item.sales_tax_minor, item.sales_tax_account, item.sales_tax_code, JSON.stringify(item.attendees ?? []), JSON.stringify(item.fields ?? {}), item.request_id ?? null, item.allowance_id ?? null, item.claimed_minor ?? null, item.billable ? 1 : 0, item.customer ?? '', item.project ?? '', item.original_minor ?? null, item.original_currency ?? '', item.fx_rate ?? '', item.fx_date ?? '', item.fx_source ?? '', item.original_sales_tax_minor ?? null, item.per_diem ? JSON.stringify(item.per_diem) : '', item.card_charge_id ?? null, JSON.stringify(item.coding ?? {}),item.receipt_resolution??null,item.card_liability??'company',item.card_personal??0),
+    db.prepare('INSERT INTO c_items(id,claim_id,position,kind,spent_on,merchant,description,amount_minor,distance_hundredths,days,rate_thousandths,receipt_id,explanation,sales_tax_minor,sales_tax_account,sales_tax_code,attendees,fields,request_id,allowance_id,claimed_minor,billable,customer,project,original_minor,original_currency,fx_rate,fx_date,fx_source,original_sales_tax_minor,per_diem,card_charge_id,coding,receipt_resolution,card_liability,card_personal,gross_distance_hundredths,commute_distance_hundredths) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(itemId, claimId, position, item.kind, item.spent_on, item.merchant, item.description, item.amount_minor, item.distance_hundredths, item.days, item.rate_thousandths, receiptId, item.explanation, item.sales_tax_minor, item.sales_tax_account, item.sales_tax_code, JSON.stringify(item.attendees ?? []), JSON.stringify(item.fields ?? {}), item.request_id ?? null, item.allowance_id ?? null, item.claimed_minor ?? null, item.billable ? 1 : 0, item.customer ?? '', item.project ?? '', item.original_minor ?? null, item.original_currency ?? '', item.fx_rate ?? '', item.fx_date ?? '', item.fx_source ?? '', item.original_sales_tax_minor ?? null, item.per_diem ? JSON.stringify(item.per_diem) : '', item.card_charge_id ?? null, JSON.stringify(item.coding ?? {}),item.receipt_resolution??null,item.card_liability??'company',item.card_personal??0, item.gross_distance_hundredths ?? null, item.commute_distance_hundredths ?? null),
     ...item.allocations.map((a: Allocation, i) => db.prepare('INSERT INTO c_allocations(item_id,position,category_id,cost_centre,amount_minor,description,original_minor) VALUES(?,?,?,?,?,?,?)').bind(itemId, i, a.category_id, a.cost_centre, a.amount_minor, a.description ?? '', a.original_minor ?? null)),
   ];
 }
@@ -99,7 +99,8 @@ async function ownReceipt(db: D1Database, claim: Claim, receiptId: unknown, item
 export async function saveItem(db: D1Database, actor: Actor, id: string, b: Data) {
   const claim = await loadClaim(db, id);
   editable(actor, claim, b);
-  const business = await requireBusiness(db), receiptId = await ownReceipt(db, claim, b.receipt, b.item);
+  const business = await requireBusiness(db);
+  let receiptId = await ownReceipt(db, claim, b.receipt, b.item);
   const proposedId=typeof b.item==='string'&&b.item?b.item:uid();
   const automatic=b.kind==='receipt'?await prepareItemInput(db,claim.employee_email,claim.id,proposedId,b):null;
   let item: ItemInput = { ...await pricedItem(automatic?.input??b, business, await categories(db)), request_id: await linkableRequest(db, claim.employee_email, b.request) };
@@ -129,6 +130,15 @@ export async function saveItem(db: D1Database, actor: Actor, id: string, b: Data
     const count = await db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(position),-1) AS last FROM c_items WHERE claim_id=?').bind(claim.id).first<{ n: number; last: number }>();
     requireThat((count?.n ?? 0) < 100, 'A claim holds at most 100 expenses');
     position = (count?.last ?? -1) + 1;
+  }
+  if (b.odometerPhoto !== undefined) {
+    requireThat(item.kind === 'mileage' && !receiptId, 'Upload an odometer photo only for a mileage expense without another attachment');
+    requireThat(b.odometerPhoto && typeof b.odometerPhoto === 'object' && !Array.isArray(b.odometerPhoto), 'Choose an odometer photo');
+    const photo = receiptBytes(b.odometerPhoto);
+    requireThat(photo.media.startsWith('image/'), 'The odometer proof must be a photo (JPEG, PNG, WebP or HEIC)');
+    const uploaded = await recordReceipt(db, actor, claim, photo, 'upload', itemId);
+    receiptId = uploaded.receiptId;
+    statements.push(...uploaded.writes);
   }
   if(automatic) {
     const fields=itemFields(item);
@@ -169,6 +179,14 @@ export function receiptBytes(b: Data) {
   return { bytes, media, name };
 }
 
+async function recordReceipt(db: D1Database, actor: Actor, claim: Claim, { bytes, media, name }: ReturnType<typeof receiptBytes>, source: 'camera' | 'upload', item: string | null, afterSubmission?: number) {
+  const receiptId = uid(), sha = await sha256Hex(bytes);
+  return { receiptId, writes: [
+    db.prepare('INSERT INTO c_receipts(id,claim_id,owner_email,name,media_type,size,sha256,bytes,source,uploaded_by,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(receiptId, claim.id, claim.employee_email, name, media, bytes.length, sha, bytes, source, actor.delegate?.email ?? actor.email, now()),
+    event(db, actor, 'receipt-added', { claim: claim.id }, { receipt: receiptId, name, sha256: sha, size: bytes.length, item, source, ...(afterSubmission === undefined ? {} : { afterSubmission }) }),
+  ] };
+}
+
 export async function uploadReceipt(db: D1Database, actor: Actor, id: string, b: Data) {
   const claim = await loadClaim(db, id);
   const supplement = !['draft', 'returned'].includes(claim.status);
@@ -178,16 +196,15 @@ export async function uploadReceipt(db: D1Database, actor: Actor, id: string, b:
     const item = typeof b.item === 'string' ? await db.prepare('SELECT card_charge_id,receipt_id FROM c_items WHERE id=? AND claim_id=?').bind(b.item, claim.id).first<{ card_charge_id: string | null; receipt_id: string | null }>() : null;
     requireThat(item?.card_charge_id && !item.receipt_id, 'Only a missing card receipt can be added after submission', 409);
   } else editable(actor, claim, b);
-  const { bytes, media, name } = receiptBytes(b), receiptId = uid(), sha = await sha256Hex(bytes);
-  const source = b.source === 'camera' ? 'camera' : 'upload';
-  const statements = [db.prepare('INSERT INTO c_receipts(id,claim_id,owner_email,name,media_type,size,sha256,bytes,source,uploaded_by,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(receiptId, claim.id, claim.employee_email, name, media, bytes.length, sha, bytes, source, actor.delegate?.email ?? actor.email, now())];
+  const { receiptId, writes: [insert, history] } = await recordReceipt(db, actor, claim, receiptBytes(b), b.source === 'camera' ? 'camera' : 'upload', b.item ?? null, supplement ? claim.revision : undefined);
+  const statements = [insert];
   if (b.item) {
     requireThat(!await db.prepare('SELECT 1 FROM c_items i JOIN c_receipts a ON a.id=i.receipt_id WHERE i.id=? AND i.claim_id=? AND a.capture_receipt_id IS NOT NULL').bind(b.item,claim.id).first(), 'Detach the inbox receipt before replacing it', 409);
     const item = await db.prepare('SELECT id FROM c_items WHERE id=? AND claim_id=?').bind(b.item, claim.id).first();
     requireThat(item, 'Expense not found on this claim', 404);
     statements.push(db.prepare('UPDATE c_items SET receipt_id=? WHERE id=?').bind(receiptId, b.item));
   }
-  statements.push(claimTotal(db, claim.id), event(db, actor, 'receipt-added', { claim: claim.id }, { receipt: receiptId, name, sha256: sha, size: bytes.length, item: b.item ?? null, source, ...(supplement ? { afterSubmission: claim.revision } : {}) }));
+  statements.push(claimTotal(db, claim.id), history);
   // Supplementary evidence preserves frozen revisions, decisions and financial facts. Exact version guards also
   // ensure two concurrent uploads cannot both fill the same missing receipt.
   await commit(db, all(authority(actor, 'employee'), claimState(claim.id, claim.version, supplement ? [claim.status] : ['draft', 'returned'])), statements);
@@ -197,7 +214,7 @@ export async function uploadReceipt(db: D1Database, actor: Actor, id: string, b:
 /** Current items with their allocations and receipt fingerprints. */
 export async function claimItems(db: D1Database, claimId: string): Promise<ClaimItem[]> {
   const [items, parts, advice] = await db.batch([
-    db.prepare('SELECT i.*, r.sha256 AS receipt_sha256, r.name AS receipt_name, r.media_type AS receipt_media, r.size AS receipt_size, r.card_match_basis, ch.transaction_key AS card_transaction_key, cd.issuer AS card_issuer, cd.last4 AS card_last4 FROM c_items i LEFT JOIN c_receipts r ON r.id=i.receipt_id LEFT JOIN c_card_charges ch ON ch.id=i.card_charge_id LEFT JOIN c_cards cd ON cd.id=ch.card_id WHERE i.claim_id=? ORDER BY i.position').bind(claimId),
+    db.prepare(`SELECT i.*, r.sha256 AS receipt_sha256, r.name AS receipt_name, r.media_type AS receipt_media, r.size AS receipt_size, r.card_match_basis, CASE WHEN i.kind='mileage' THEN CASE WHEN r.media_type LIKE 'image/%' THEN 'employee-with-odometer-photo' ELSE 'employee-entered' END END AS distance_source, ch.transaction_key AS card_transaction_key, cd.issuer AS card_issuer, cd.last4 AS card_last4 FROM c_items i LEFT JOIN c_receipts r ON r.id=i.receipt_id LEFT JOIN c_card_charges ch ON ch.id=i.card_charge_id LEFT JOIN c_cards cd ON cd.id=ch.card_id WHERE i.claim_id=? ORDER BY i.position`).bind(claimId),
     db.prepare('SELECT a.*, c.name AS category_name, c.account_code, c.tax_code,c.ledger_account_id,c.ledger_account_snapshot FROM c_allocations a JOIN c_items i ON i.id=a.item_id JOIN c_categories c ON c.id=a.category_id WHERE i.claim_id=? ORDER BY a.item_id, a.position').bind(claimId),
     db.prepare(suggestionSelect+" WHERE s.target_kind='item' AND s.target_id IN (SELECT id FROM c_items WHERE claim_id=?) ORDER BY s.created_at,s.rowid").bind(claimId),
   ]);
@@ -235,7 +252,7 @@ async function submission(db: D1Database, claim: Claim, by: string, auth: Sql, h
   requireThat(!missing.length, `Fill in the required ${missing.length === 1 ? 'field' : 'fields'} before submitting: ${missing.join('; ')} (policy v${active.version})`, 409);
   const business = await requireBusiness(db), { approver, onBehalfOf } = await routeFor(db, first, claim.employee_email, localDay(business.timezone));
   const repeated = repeatedInClaim(claim.employee_email, items);
-  requireThat(!repeated.length, `${repeated.map(i => i.merchant).join(', ')} appears twice on this claim with the same ${repeated.some(i => i.receipt_sha256) ? 'receipt' : 'date, merchant and amount and no receipt'}; only one could be reimbursed. Attach each one's own receipt, or correct or remove one, before submitting`, 409);
+  requireThat(!repeated.length, `${repeated.map(i => i.merchant).join(', ')} appears twice on this claim with the same expense details or proof; only one could be reimbursed. Correct or remove the duplicate before submitting`, 409);
   const exceptions = await findExceptions(db, claim, items, business, known, active), hard = exceptions.filter(e => e.hard);
   requireThat(!hard.length, `This claim breaks a hard policy rule and cannot be submitted: ${hard.map(e => e.message).join('; ')}`, 409);
   const unexplained = exceptions.filter(e => !items.find(i => i.id === e.item)?.explanation);
