@@ -35,13 +35,13 @@ export async function workspace(db: D1Database, actor: Actor) {
       c.total_minor,c.currency,c.prepared_by,c.batch_id,c.created_at,c.updated_at,
       EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,
       r.submitted_at,
-      CASE WHEN c.status IN ('draft','returned') THEN (
+      CASE WHEN c.status='draft' OR (c.status='returned' AND c.employee_email=?) THEN (
         SELECT json_group_array(DISTINCT i.project) FROM c_items i WHERE i.claim_id=c.id AND i.project<>''
       ) ELSE (
         SELECT json_group_array(DISTINCT json_extract(i.value,'$.project')) FROM json_each(r.snapshot,'$.items') i
         WHERE json_type(i.value,'$.project')='text' AND json_extract(i.value,'$.project')<>''
       ) END AS projects
-      FROM c_claims c LEFT JOIN c_revisions r ON r.claim_id=c.id AND r.revision=c.revision ORDER BY c.number DESC`),
+      FROM c_claims c LEFT JOIN c_revisions r ON r.claim_id=c.id AND r.revision=c.revision ORDER BY c.number DESC`).bind(actor.email),
     db.prepare('SELECT member_id,email,name,is_employee,is_manager,is_finance,is_auditor,is_admin,is_card_admin,is_bookkeeper,department_id,may_release,is_contractor,approver_email,active FROM c_members ORDER BY name'),
     db.prepare('SELECT id,kind,agent_label,payload,status,created_at,decided_at,result_id FROM c_proposals WHERE for_email=? ORDER BY created_at DESC').bind(actor.email),
     db.prepare('SELECT id,label,created_at,revoked_at FROM c_agent_keys WHERE member_email=? ORDER BY created_at DESC').bind(actor.email),

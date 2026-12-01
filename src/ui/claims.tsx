@@ -16,10 +16,10 @@ export type ViewProps = { state: D; reload: () => Promise<D>; id?: string; query
 
 const sum = (claims: D[]) => claims.reduce((n, c) => n + c.total_minor, 0);
 /** A claim matches the top bar's search on its number, title, person or projects. */
-export function matches(c: D, query: string) {
+export function matches(c: D, query: string): boolean {
   const term = query.trim().toLowerCase();
   return `${claimNumber(c.number)} ${c.title} ${c.employee_name}`.toLowerCase().includes(term)
-    || c.projects?.some((project: string) => project.toLowerCase().includes(term));
+    || (c.projects ?? []).some((project: string) => project.toLowerCase().includes(term));
 }
 
 function NewClaim({ reload, onClose }: { reload: () => Promise<D>; onClose: () => void }) {

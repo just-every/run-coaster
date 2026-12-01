@@ -41,9 +41,10 @@ on the level only if every expense needs a code.
 
 When someone adds an expense inside a claim, they select a value from the
 named field. The Claims table shows the distinct project values from its
-expenses under the claim number, and **Search claims** finds them. A
-submitted claim uses the value saved at submission, even if the catalog
-choice is later renamed or archived.
+expenses under the claim number, and **Search claims** finds them. Reviewers
+see the latest submitted value, even if the catalog choice is later renamed
+or archived. Employees see their current expense choices while correcting
+a returned claim.
 
 The **Project** type feeds the `project` column in a reviewed batch's
 accounting CSV or XLSX. Under **Batches → Exports**, finance can save an
