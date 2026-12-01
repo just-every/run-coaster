@@ -5,6 +5,7 @@ import { Icon } from './icons';
 import { ClaimPanel } from './claim-panel';
 import { ClaimsTable } from './claims-table';
 import { AgentStrip, PrepareNativeWork } from './proposals';
+import { AskCoaster } from './ask-coaster';
 import { SpendRequests } from './requests';
 import { CashAdvances } from './advances';
 import { ReceiptInbox } from './receipt-inbox';
@@ -56,7 +57,8 @@ export function Claims({ state, reload, id, query, creating, onCreating, onNewCl
       { label: 'Approved', value: approved.length, note: `${paid.length} reimbursed · ${money(sum(approved), state.business.currency)}` },
       { label: 'Waiting for approval', value: waiting.length, note: money(sum(waiting), state.business.currency), wash: true },
     ]} />
-    {state.actor.roles.employee && <AgentStrip proposals={proposals} reload={reload} currency={state.business.currency} idle={<><strong>Agents:</strong> nothing prepared for you right now. An agent with your key turns receipts into draft claims here for you to accept; it never submits, approves or pays. <a href="#/settings">Agent keys</a></>} />}
+    <AskCoaster key={state.actor.email} state={state} reload={reload} />
+    {state.actor.roles.employee && <AgentStrip proposals={proposals} reload={reload} currency={state.business.currency} categories={state.categories} idle={<><strong>Agents:</strong> nothing prepared for you right now. An agent with your key turns receipts into draft claims here for you to accept; it never submits, approves or pays. <a href="#/settings">Agent keys</a></>} />}
     <PrepareNativeWork state={state} reload={reload} />
     {shown.length
       ? <ClaimsTable claims={shown} selected={open} view="claims" label="Claims" foot={<>

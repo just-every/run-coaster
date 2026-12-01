@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { call, claimNumber, money, moment, plural, type D } from './api';
+import { call, claimNumber, day, money, moment, plural, type D } from './api';
 import { Field, Form } from './parts';
 import { go } from './app';
 
 /** The pick's agent strip: the mark, what each agent prepared for this person in one sentence, and the person's two
     choices. Nothing happens until they accept; agents never submit, approve or pay. */
-export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'USD' }: { proposals: D[]; reload: () => Promise<D>; claims?: D[]; idle?: ReactNode; currency?: string }) {
+export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'USD', categories = [] }: { proposals: D[]; reload: () => Promise<D>; claims?: D[]; idle?: ReactNode; currency?: string; categories?: D[] }) {
   const [error, setError] = useState('');
   async function decide(p: D, accept: boolean) {
     setError('');
@@ -47,6 +47,15 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
               {item.proposedCoding?.evidence?.length > 0 && <ul>{item.proposedCoding.evidence.map((e: D, i: number) => <li key={i}>Coding proposal: {e.field} · {e.source} · {e.reason}</li>)}</ul>}
               {item.issues?.length > 0 && <ul>{item.issues.map((issue: string) => <li key={issue}>{issue}</li>)}</ul>}
             </li>)}</ul>
+          </details>}
+          {p.payload.nativeConversation && <details>
+            <summary>Review receipts and meal allowance</summary>
+            <ul>{p.payload.items.map((item: D, i: number) => <li key={i}>
+              {item.kind === 'per_diem' ? <>GSA meals and incidentals · {day(item.date)} to {day(item.perDiem.endDate)}</> : <>{item.merchant} · {day(item.date)}</>}
+              {' · '}{money(item.amountMinor, currency)} · {categories.find(c => c.id === item.category)?.name ?? item.category}
+              {item.receiptId && ' · Receipt attached'}
+            </li>)}</ul>
+            <p>Review the business purpose and any furnished meals before submitting the draft.</p>
           </details>}
         </div>
         <div className="agent-actions"><button className="agent-pill" onClick={() => decide(p, true)}>{preparation === 'close' ? 'Accept checklist' : preparation === 'expense' ? 'Accept review plan' : 'Accept as draft' + (p.kind === 'batch' ? ' batch' : '')}</button><button className="link-button" onClick={() => decide(p, false)}>Decline</button></div>

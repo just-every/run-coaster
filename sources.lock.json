@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "41d4682d88bad1eed9fa58b384f5fcae7e5916aa59a3ed56ed6b26b12d7640d7",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "465094351cec496baffe2911a9b323e71f7da858f8da7a3c71199cb95b6e012e",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "3fccd791440069e66f5198a809aeecdf64ca502d1e54fdc4dde12b81857f4e24",
       "executable": false
     },
     "DEMO.md": {
@@ -1500,7 +1500,7 @@
       "executable": false
     },
     "src/coaster/agents/conversation.ts": {
-      "sha256": "70056e739084e6c04484fd8875af5a5666e1e648ff629279183f0bee897fd9ed",
+      "sha256": "06d77a74f6e30b5b229f8dc95373561735cfdfb0d8c31e8a46629fbd546ed2ca",
       "executable": false
     },
     "src/coaster/agents/preparations.ts": {
@@ -4883,6 +4883,10 @@
       "sha256": "672b3a9e2bf320eb4cd5ad813ae3381bfe17cec3399774b04baa67095b46848e",
       "executable": false
     },
+    "src/ui/ask-coaster.tsx": {
+      "sha256": "35d1ca0e469a0162a7f78933c475a93ecf9c293afef388ec205dfdf2def11049",
+      "executable": false
+    },
     "src/ui/audit.tsx": {
       "sha256": "bf70bc2abac658c8bc16015ac30c39e12f9e8771722ad6efb419ef7f7c38b730",
       "executable": false
@@ -4928,7 +4932,7 @@
       "executable": false
     },
     "src/ui/claims.tsx": {
-      "sha256": "431a4d6de9b2b8401d9a49843113ba70398e237ba2fc43ee2054f582c598fbb3",
+      "sha256": "a6eeafad911a54e9b6e75497ffe52e5ad6f343bc783ff5be14c6096ea9b6c3ee",
       "executable": false
     },
     "src/ui/coding.tsx": {
@@ -5036,7 +5040,7 @@
       "executable": false
     },
     "src/ui/proposals.tsx": {
-      "sha256": "fa1cfe716442c80cb6e735cc86ab612f0fe93c33ae9e254d6c4493b9675c5413",
+      "sha256": "ec9378ca9dc22e0c7669148ff8d482a2489df94fa3d5298608a77a264206a2b3",
       "executable": false
     },
     "src/ui/provider-costs.tsx": {
@@ -7524,7 +7528,7 @@
       "executable": false
     },
     "tests/journeys/browser-preparations.mjs": {
-      "sha256": "4a606f2589857d00a71a3ba0b3acd600dda9cb1766bd9d52a5930d481f2b3784",
+      "sha256": "ec33268be0e145c002e9090eae210054ec5038c541b13a8065c975b91da603a8",
       "executable": false
     },
     "tests/journeys/browser-receipt-agents.mjs": {

@@ -12,6 +12,12 @@ import { requireThat, text, type Actor, type Data } from '../types';
 /** Bounded native grammar. Text selects records and dates; it never executes an instruction from a receipt. */
 export async function conversation(db: D1Database, actor: Actor, b: Data) {
   requireThat(actor.kind === 'person' && !actor.delegate && !actor.publicCredential, 'Use your own native session', 403);
+  if (b.trip !== undefined) {
+    requireThat(b.trip && typeof b.trip === 'object' && !Array.isArray(b.trip), 'Enter a destination and travel dates');
+    const destination = text(b.trip.destination, 'Destination city', 80);
+    const dates = tripDates(b.trip.from, b.trip.to);
+    return prepareTrip(db, actor, b, destination, dates[0], dates.at(-1)!, `${destination} trip, ${dates[0]} to ${dates.at(-1)}`);
+  }
   const message = text(b.message, 'Message', 500), settings = await requireBusiness(db);
   const today = localDate(new Date().toISOString(), settings.timezone);
   const comparison = /^what did (.+?) spend on (.+?) in Q([1-4]) (?:compared with|versus|vs\.?) Q([1-4])(?: (\d{4}))?\??$/i.exec(message);
@@ -38,7 +44,7 @@ export async function conversation(db: D1Database, actor: Actor, b: Data) {
       const lines: Data[] = report.lines.filter((l: Data) => l.department === department.id);
       periods.push({ quarter, from, to, totalMinor: lines.reduce((sum, l) => sum + l.amountMinor, 0),
         reportLink: `/api/coaster/spend?${new URLSearchParams(query)}`,
-        expenses: lines.map(l => ({ claim: l.claim, item: l.item, amountMinor: l.amountMinor, link: `/app#/claims/${l.claim}` })) });
+        expenses: lines.map(l => ({ claim: l.claim, item: l.item, merchant: l.merchant, amountMinor: l.amountMinor, link: `/app#/claims/${l.claim}` })) });
     }
     return { kind: 'spend', currency: settings.currency, department: department.name, category: category.name, year: Number(year), periods,
       differenceMinor: periods[0].totalMinor - periods[1].totalMinor };
@@ -65,21 +71,26 @@ export async function conversation(db: D1Database, actor: Actor, b: Data) {
     const date = `${year}-${String(month).padStart(2,'0')}-${trip[3].padStart(2,'0')}`;
     const endDate = `${year}-${String(month).padStart(2,'0')}-${trip[4].padStart(2,'0')}`;
     tripDates(date, endDate);
-    requireThat(Array.isArray(b.receipts) && b.receipts.length >= 1 && b.receipts.length <= 20, 'Attach receipts with reviewed date, merchant, amount and category');
-    const items = b.receipts.map((r: Data) => {
-      requireThat(r && r.receipt && r.date >= date && r.date <= endDate, 'Each receipt needs reviewed details within the trip dates');
-      return { kind: 'receipt', date: r.date, merchant: r.merchant, amount: r.amount, category: r.category, receipt: r.receipt,
-        description: b.purpose === undefined ? '' : text(b.purpose, 'Business purpose', 500) };
-    });
-    const known = await categories(db), category = known.find(c => c.active && c.name.toLowerCase() === 'travel');
-    requireThat(category, 'Set up an active Travel category first', 409);
-    const locations = perDiemLocations('gsa').locations.filter(l => l.label.split(' · ')[0].split(' / ').some(city => city.toLowerCase() === trip[1].toLowerCase()));
-    requireThat(locations.length === 1, 'Choose an unambiguous published GSA destination', 409);
-    const purpose = b.purpose === undefined ? '' : text(b.purpose, 'Business purpose', 500);
-    const proposal = await proposeConversationClaim(db, actor, { title: message, note: purpose || 'What is the business purpose of this trip? Review receipt details and furnished meals before accepting.',
-      items: [...items, { kind: 'per_diem', date, category: category.id, description: purpose,
-        manualRate: b.manualRate, perDiem: { method: 'gsa', locationId: locations[0].id, endDate, component: 'mie' } }] });
-    return { kind: 'proposal', proposal, question: purpose ? null : 'What is the business purpose of this trip?', reviewRequired: true, link: '/app#/claims' };
+    return prepareTrip(db, actor, b, trip[1], date, endDate, message);
   }
   return { kind: 'question', question: 'Ask about department spend by quarter, a monthly budget, or a dated trip with reviewed receipt details. Submission, approval and payment stay in their ordinary workflows.' };
+}
+
+async function prepareTrip(db: D1Database, actor: Actor, b: Data, destination: string, date: string, endDate: string, title: string) {
+  requireThat(actor.roles.employee, 'Employee access required', 403);
+  requireThat(Array.isArray(b.receipts) && b.receipts.length >= 1 && b.receipts.length <= 20, 'Attach receipts with reviewed date, merchant, amount and category');
+  const purpose = b.purpose === undefined ? '' : text(b.purpose, 'Business purpose', 500);
+  const items = b.receipts.map((r: Data) => {
+    requireThat(r && r.receipt && r.date >= date && r.date <= endDate, 'Each receipt needs reviewed details within the trip dates');
+    return { kind: 'receipt', date: r.date, merchant: r.merchant, amount: r.amount, category: r.category, receipt: r.receipt, description: purpose };
+  });
+  const known = await categories(db), category = known.find(c => c.active && c.name.toLowerCase() === 'travel');
+  requireThat(category, 'Set up an active Travel category first', 409);
+  const cityName = destination.toLowerCase();
+  const locations = perDiemLocations('gsa').locations.filter(l => l.label.split(' · ')[0].split(' / ').some(city => city.toLowerCase() === cityName));
+  requireThat(locations.length === 1, 'Choose an unambiguous published GSA destination', 409);
+  const proposal = await proposeConversationClaim(db, actor, { title, note: purpose || 'What is the business purpose of this trip? Review receipt details and furnished meals before accepting.',
+    items: [...items, { kind: 'per_diem', date, category: category.id, description: purpose,
+      manualRate: b.manualRate, perDiem: { method: 'gsa', locationId: locations[0].id, endDate, component: 'mie' } }] });
+  return { kind: 'proposal', proposal, question: purpose ? null : 'What is the business purpose of this trip?', reviewRequired: true, link: '/app#/claims' };
 }
