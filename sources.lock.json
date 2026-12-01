@@ -276,7 +276,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "2bd613e27aff7e415ceab543adad9b03bd32d5b6e2983e67943f4ad1c8573d76",
+      "sha256": "8fe634bd6f535d8a2985c8a5cae409ec310c1b1ae6cb697b176cc5e07a519672",
       "executable": false
     },
     ".gitignore": {
@@ -5119,6 +5119,10 @@
       "sha256": "5ec9d8bf178730d56c71dd33ea15182b4cd5be13f7a77d14d593e313f0a03715",
       "executable": false
     },
+    "test-budget.json": {
+      "sha256": "8a15de42bb6d2cece21df7031bff65a320cfdb4f3d7d303ef892e32920fc9200",
+      "executable": false
+    },
     "tests/account-correction-kit.mjs": {
       "sha256": "2b6c25a702ce8e9f1ed0ab97bfd8b54256fd77a37634a5b0b93a95ee2f5e40f0",
       "executable": false
@@ -5224,7 +5228,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "7e2b2a66d902a786ea28965a0dc13906e893b161b37b8933725f08bdd5409da5",
+      "sha256": "9720a1584e314a2edc20ac50fe6dfc481a7b1071ee62f0b16c3ae44bd39dd275",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
@@ -5340,7 +5344,7 @@
       "executable": false
     },
     "tests/coaster-payroll.test.mjs": {
-      "sha256": "7f1ad569069d8ed8210f4b74fd9f2e8b0b09c76c90c27e682d4c85298cadc1b5",
+      "sha256": "c11d443e84d053e565a8d95ae43770095879d6865133c40050a4a49594101590",
       "executable": false
     },
     "tests/coaster-pdf.test.mjs": {
