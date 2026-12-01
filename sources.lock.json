@@ -356,7 +356,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "40162d44ec7eeefd5a9fbf96f91efcc2949f5f4dc6af9f6fc8b91ac3e366b278",
+      "sha256": "a98c4c20d4bc0bad08beb1086f0e45bf1ff31fd7dc9066fa546cda9a353a6ae8",
       "executable": false
     },
     "docs/batches.md": {
@@ -372,11 +372,11 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "7a2946ee1d41136823fab502a30352e21783bb5072a3dbc6e1e4c38227a75885",
+      "sha256": "db25b894a50f15d32fbca4da7674209acd1cdd4ac1b024abced41bf5c4a21d88",
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "0103889591b68430b51e0aaa188f166a7cca816e3845a37fe8f1937a4beca455",
+      "sha256": "fc858d004b3543b4e87b9b0fad61e8f933ccf07cff1ebd7f6fc5fa733dca2830",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -808,7 +808,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "cdb625fba564e87de4cc0242f29bcf427620e30e3e7958ad366d94c1ed8b1eae",
+      "sha256": "1cb932a0a4f7afe6135e1ac6a14ef5d12a68c7c5e052364127105d686503a25b",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -816,7 +816,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "40ba8029ef20e85271373e7a4b07b052314a319453f5792cc592555d45c52243",
+      "sha256": "bf417b17c6cbe161c94663eb8c6566722f8df394d1c17eeedec75803090d8c8a",
       "executable": false
     },
     "package.json": {
@@ -992,7 +992,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "3e630a1c51734787257e15799bfa0e7cc157ec1a4a000a32781383325c604930",
+      "sha256": "c37cfb448932ce87ced1d4e471af79ec3f19880b8b936267826f96159b890a88",
       "executable": false
     },
     "scripts/agent-docs.mjs": {

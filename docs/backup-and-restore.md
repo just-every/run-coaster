@@ -11,7 +11,8 @@ evidence, use the archive. CSVs cover their selected batches or periods.
 
 From the checkout that runs the business, commit any source changes you intend
 to recover, including branding in `src/branding.json`. Check that the working
-tree is clean before recording its revision and exporting:
+tree is clean before recording its revision and exporting. Stop preview too
+if it is running.
 
 ```sh
 git status --short
@@ -20,7 +21,7 @@ rer dev --stop
 rer export --output exports/before-upgrade.rer
 ```
 
-Stop preview too if it is running. If stop reports a lifecycle error, retry
+If stop reports a lifecycle error, retry
 with `rer dev --stop --json` and check that the app has stopped before export.
 Keep the archive and the exact source commit together in your private backups.
 Keep the source available in your business repository.

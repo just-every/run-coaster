@@ -15,8 +15,8 @@ rer dev
 ```
 
 Use the setup prompt instead of the owner-email flag when entering the real
-mailbox. Follow the newest ordinary sign-in message in the printed local
-outbox; no external email is sent. Stop `dev` with
+mailbox. Open the private `RER_OPEN` link printed by `rer dev` and confirm the
+owner at **Finish setup**. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 
@@ -75,7 +75,7 @@ the artifact alone. Generated package and artifact directories are disposable.
 
 Managed hosting assigns the `rer` mail provider, sender, relay URL and private
 installation key. Assisted hosting asks for a verified sender and credentials
-for the selected Resend, SendGrid or Cloudflare provider; Cloudflare also needs
-its account ID. Local development continues to use its private outbox. Never
+for the selected Resend, SendGrid or Cloudflare provider. Cloudflare also needs
+its account ID. Local development uses the [sign-in picker](docs/setup.md#people). Never
 put provider credentials in source or build output. Provider delivery still
 requires qualification through the configured provider boundary.
