@@ -31,12 +31,14 @@ const lastClosed = (db: D1Database, cardId: string) => db.prepare('SELECT id,per
 async function view(db: D1Database, s: StatementRecord, a?: Analysis) {
   const analysis = a ?? await analyse(db, s), closed = s.closed_at !== null;
   const ledger = closed ? (await db.prepare('SELECT seq,kind,debit_account,credit_account,amount_minor,ref,memo,posted_on FROM c_card_ledger WHERE statement_id=? ORDER BY seq').bind(s.id).all()).results : [];
+  const adjustments = closed ? (await db.prepare(`SELECT correction_id,purchase_id,sequence,kind,debit_account,credit_account,amount_minor,ref,posted_on
+    FROM c_card_ledger_adjustment_entries WHERE statement_id=? ORDER BY posted_on,posted_at,sequence,correction_id,kind DESC`).bind(s.id).all()).results : [];
   const cardAccount = closed ? await cardAccountMinor(db, analysis.card, s.closed_at!) : null;
   return {
     id: s.id, file: s.file_id, card: { id: analysis.card.id, issuer: analysis.card.issuer, last4: analysis.card.last4 }, period: { start: s.period_start, end: s.period_end },
     status: closed ? 'closed' : 'open', openedBy: s.opened_by, openedAt: s.opened_at, closedBy: s.closed_by, closedAt: s.closed_at,
     ...analysis.totals, differences: analysis.differences, unresolved: analysis.unresolved,
-    ledger: closed ? { cardAccountMinor: cardAccount, statementMinor: s.statement_minor, matches: cardAccount === s.statement_minor, entries: ledger } : null,
+    ledger: closed ? { cardAccountMinor: cardAccount, statementMinor: s.statement_minor, matches: cardAccount === s.statement_minor, entries: ledger, adjustments } : null,
   };
 }
 
@@ -138,11 +140,21 @@ export async function closeReconciliation(db: D1Database, actor: Actor, id: stri
   requireThat(!a.unresolved && a.totals.differenceMinor === 0, `Resolve the ${a.unresolved || 'remaining'} listed difference${a.unresolved === 1 ? '' : 's'} before closing; the period is ${a.totals.differenceMinor} minor units from its statement balance`, 409);
   const prior = await lastClosed(db, s.card_id);
   requireThat(!prior || (s.period_end > prior.period_end && s.opening_minor === prior.statement_minor), 'Earlier statements must close first, and this one must open from the previous closing balance', 409);
+  const claimVersions = `SELECT json_group_array(json_array(id,version)) AS versions FROM (
+    SELECT DISTINCT c.id,c.version FROM c_card_charges ch JOIN c_items i ON i.id=ch.item_id
+    JOIN c_claims c ON c.id=i.claim_id WHERE ch.card_id=? ORDER BY c.id)`;
+  const coding = (await db.prepare(claimVersions).bind(s.card_id).first<{ versions: string }>())!.versions;
   const lines = await ledgerLines(db, a, s, !prior), at = now();
   const before = await cardAccountMinor(db, a.card);
   const after = before + lines.reduce((n, l) => n + (l.credit.startsWith('Card liability') ? l.amountMinor : 0) - (l.debit.startsWith('Card liability') ? l.amountMinor : 0), 0);
   requireThat(after === s.statement_minor, 'The ledger entries do not reach the statement balance; nothing was closed', 409);
-  await commit(db, all(authority(actor, 'finance'), isOpen(id), { sql: "(SELECT COUNT(*)||':'||COALESCE(SUM(amount_minor),0) FROM c_card_charges WHERE card_id=?)||':'||(SELECT COUNT(*) FROM c_card_statement_resolutions WHERE statement_id=?)=?", params: [s.card_id, id, a.signature] }), [
+  await commit(db, all(authority(actor, 'finance'), {
+    sql: `EXISTS(SELECT 1 FROM c_card_statements WHERE id=? AND closed_at IS NULL AND opening_minor=? AND statement_minor=?)
+      AND (SELECT id FROM c_card_statements WHERE card_id=? AND closed_at IS NOT NULL ORDER BY period_end DESC LIMIT 1) IS ?`,
+    params: [id, s.opening_minor, s.statement_minor, s.card_id, prior?.id ?? null],
+  },
+    { sql: "(SELECT COUNT(*)||':'||COALESCE(SUM(amount_minor),0) FROM c_card_charges WHERE card_id=?)||':'||(SELECT COUNT(*) FROM c_card_statement_resolutions WHERE statement_id=?)=?", params: [s.card_id, id, a.signature] },
+    { sql: `(${claimVersions})=?`, params: [s.card_id, coding] }), [
     db.prepare('UPDATE c_card_statements SET closed_by=?,closed_at=? WHERE id=? AND closed_at IS NULL').bind(actor.email, at, id),
     ...lines.map((l, i) => db.prepare('INSERT INTO c_card_ledger(id,statement_id,card_id,seq,kind,debit_account,credit_account,amount_minor,ref,memo,posted_on,posted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(uid(), id, s.card_id, i + 1, l.kind, l.debit, l.credit, l.amountMinor, l.ref, l.memo, l.postedOn, at)),
     event(db, actor, 'card-statement-closed', {}, { statement: id, file: s.file_id, issuer: a.card.issuer, last4: a.card.last4, period: { start: s.period_start, end: s.period_end }, statementMinor: s.statement_minor, entries: lines.length, cardAccountMinor: after }),

@@ -19,6 +19,7 @@ export async function validateAccountingCorrectionsArchive(read) {
   }
   for (const e of events.filter(e=>e.action==='expense-account-code-corrected'))
     check(corrections.some(c=>c.id===JSON.parse(e.detail).correction&&c.claim_id===e.claim_id));
+  await validateCardAdjustments(read, corrections, revisions, events, check);
   const selected=new Set();
   for(const s of selections){
     const original=allocation(s),c=corrections.find(c=>c.id===s.correction_id),key=JSON.stringify([s.batch_id,s.claim_id,s.revision,s.item_id,s.allocation]);
@@ -41,4 +42,54 @@ export async function validateAccountingCorrectionsArchive(read) {
     if(frozen)complete(bc.batch_id,bc.claim_id,bc.revision);
   }
   for(const p of periods)check(p.ledger==='desktop'&&/^\d{4}-\d{2}-\d{2}$/.test(p.start_on)&&/^\d{4}-\d{2}-\d{2}$/.test(p.end_on)&&p.start_on<=p.end_on&&(p.closed_at===null||Number.isFinite(Date.parse(p.closed_at))));
+}
+
+/** The archived purchase provides both journal legs, even after claim retention expiry. */
+async function validateCardAdjustments(read, corrections, revisions, events, check) {
+  const adjustments = await read('c_card_ledger_adjustments');
+  const byCorrection = new Map(adjustments.map(j => [j.correction_id, j]));
+  check(byCorrection.size === adjustments.length);
+  const evidence = new Set();
+  for (const event of events.filter(e => e.action === 'expense-account-code-corrected')) {
+    const detail = JSON.parse(event.detail);
+    if (detail.postedOn === undefined && detail.purchase === undefined) continue;
+    const row = byCorrection.get(detail.correction);
+    check(row && detail.postedOn === row.posted_on && detail.purchase === row.purchase_id && !evidence.has(detail.correction));
+    evidence.add(detail.correction);
+  }
+  if (!adjustments.length) return;
+  const [ledger, statements, charges] = await Promise.all(['c_card_ledger', 'c_card_statements', 'c_card_charges'].map(read));
+  const byId = new Map(ledger.map(l => [l.id, l])), byStatement = new Map(statements.map(s => [s.id, s]));
+  const closingSeq = new Map(events.filter(e => e.action === 'card-statement-closed').map(e => [JSON.parse(e.detail).statement, e.seq]));
+  const correctionSeq = new Map(events.filter(e => e.action === 'expense-account-code-corrected').map(e => [JSON.parse(e.detail).correction, e.seq]));
+  const byCharge = new Map(charges.map(c => [c.id, c])), bySequence = new Map();
+  const byCode = new Map(corrections.map(c => [c.id, c]));
+  const day = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+  for (const row of [...adjustments].sort((a,b) => a.sequence-b.sequence)) {
+    const purchase = byId.get(row.purchase_id), statement = purchase && byStatement.get(purchase.statement_id);
+    const charge = purchase && byCharge.get(purchase.ref), code = byCode.get(row.correction_id);
+    const key = JSON.stringify([row.purchase_id, row.sequence]), prior = bySequence.get(JSON.stringify([row.purchase_id, row.sequence-1]));
+    check(purchase?.kind === 'purchase' && statement?.closed_at && statement.card_id === purchase.card_id && charge?.card_id === purchase.card_id);
+    check(Number.isInteger(row.sequence) && row.sequence > 0 && !bySequence.has(key) && (row.sequence === 1 || prior));
+    check(day(row.posted_on) && row.posted_on > statement.period_end && Number.isFinite(Date.parse(row.posted_at)) && row.posted_at >= statement.closed_at);
+    // Later closes may cover an earlier adjustment date. History sequence gives the actual write order.
+    const adjusted = correctionSeq.get(row.correction_id);
+    check(!statements.some(s => {
+      if (s.card_id !== purchase.card_id || !s.closed_at || s.period_end < row.posted_on) return false;
+      const closed = closingSeq.get(s.id);
+      return closed !== undefined && adjusted !== undefined ? closed < adjusted : s.closed_at < row.posted_at;
+    }));
+    check(!prior || (row.posted_on >= prior.posted_on && row.posted_at >= prior.posted_at));
+    check(typeof row.replacement_account === 'string' && row.replacement_account.startsWith('Expense · ') && row.replacement_account !== (prior?.replacement_account ?? purchase.debit_account));
+    if (code) {
+      const snapshot = JSON.parse(revisions.find(r => r.claim_id === code.claim_id && r.revision === code.revision).snapshot);
+      const item = snapshot.items.find(i => i.id === code.item_id), part = item.allocations[code.allocation];
+      const splits = ledger.filter(l => l.kind === 'purchase' && l.statement_id === purchase.statement_id && l.ref === purchase.ref).sort((a,b) => a.seq-b.seq);
+      check(item.card_charge_id === purchase.ref && part.amount_minor === purchase.amount_minor && splits.length === item.allocations.length && splits[code.allocation] === purchase);
+      check(evidence.has(code.id) && code.at === row.posted_at && row.replacement_account === `Expense · ${code.after_code} ${part.category_name}`);
+    } else {
+      check(events.some(e => e.action === 'claim-expired' && e.claim_id === charge.claim_id));
+    }
+    bySequence.set(key, row);
+  }
 }

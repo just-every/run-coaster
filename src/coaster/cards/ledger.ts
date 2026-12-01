@@ -1,4 +1,4 @@
-import { correctionsFor, effectiveCode, type Correction } from '../accounting/expense-corrections';
+import { correctionsFor, effectiveCode, expenseAccount, type Correction } from '../accounting/expense-corrections';
 import type { Analysis, StatementRecord } from './reconcile-analysis';
 
 export type LedgerLine = { kind: 'opening' | 'purchase' | 'unmatched' | 'credit' | 'payment' | 'fee' | 'interest'; debit: string; credit: string; amountMinor: number; ref: string; memo: string; postedOn: string };
@@ -14,14 +14,14 @@ export async function ledgerLines(db: D1Database, a: Analysis, s: StatementRecor
     db.prepare('SELECT id,name,account_code FROM c_categories'),
     db.prepare('SELECT ch.id AS charge,a.category_id,a.amount_minor,a.position,i.id AS item,c.id AS claim,c.revision FROM c_card_charges ch JOIN c_allocations a ON a.item_id=ch.item_id JOIN c_items i ON i.id=ch.item_id JOIN c_claims c ON c.id=i.claim_id WHERE ch.card_id=? ORDER BY ch.id,a.position').bind(s.card_id),
   ]);
-  const account = new Map((categories.results as { id: string; name: string; account_code: string }[]).map(c => [c.id, `Expense · ${c.account_code ? c.account_code + ' ' : ''}${c.name}`]));
+  const account = new Map((categories.results as { id: string; name: string; account_code: string }[]).map(c => [c.id, expenseAccount(c.account_code, c.name)]));
   const splits = new Map<string, { account: string; amount: number }[]>(), corrections = new Map<string,Correction[]>();
   for (const x of allocations.results as { charge:string;category_id:string;amount_minor:number;position:number;item:string;claim:string;revision:number }[]) {
     if(!corrections.has(x.claim))corrections.set(x.claim,await correctionsFor(db,x.claim));
     const category=(categories.results as {id:string;name:string;account_code:string}[]).find(c=>c.id===x.category_id);
     const code=effectiveCode(corrections.get(x.claim)!,x.revision,x.item,x.position,category?.account_code??'');
     const name=category?.name;
-    splits.set(x.charge,[...(splits.get(x.charge)??[]),{account:name?`Expense · ${code?code+' ':''}${name}`:UNMATCHED,amount:x.amount_minor}]);
+    splits.set(x.charge,[...(splits.get(x.charge)??[]),{account:name?expenseAccount(code,name):UNMATCHED,amount:x.amount_minor}]);
   }
   if (first && s.opening_minor) lines.push(s.opening_minor > 0 ? { kind: 'opening', debit: OPENING, credit: liability, amountMinor: s.opening_minor, ref: '', memo: 'Balance brought forward', postedOn: s.period_start ?? s.period_end } : { kind: 'opening', debit: liability, credit: OPENING, amountMinor: -s.opening_minor, ref: '', memo: 'Credit brought forward', postedOn: s.period_start ?? s.period_end });
   for (const { row, charge, resolution } of a.postings) {
@@ -36,7 +36,8 @@ export async function ledgerLines(db: D1Database, a: Analysis, s: StatementRecor
   return lines;
 }
 
-/** What the card liability account holds once every statement closed up to `closedAt` is posted: owed is positive. */
+/** What the card liability account holds once every statement closed up to `closedAt` is posted.
+ * Each adjustment debits and credits the same liability by the same amount. */
 export async function cardAccountMinor(db: D1Database, card: { id: string; issuer: string; last4: string }, closedAt?: string) {
   const liability = liabilityAccount(card);
   const row = await db.prepare(`SELECT COALESCE(SUM(CASE WHEN credit_account=? THEN amount_minor ELSE 0 END),0)-COALESCE(SUM(CASE WHEN debit_account=? THEN amount_minor ELSE 0 END),0) AS owed FROM c_card_ledger WHERE card_id=?${closedAt ? ' AND posted_at<=?' : ''}`).bind(liability, liability, card.id, ...(closedAt ? [closedAt] : [])).first<{ owed: number }>();

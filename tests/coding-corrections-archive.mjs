@@ -11,6 +11,9 @@ export async function accountingCorrectionsArchive(root,evidence,ownerEmail){
  await command(root,['export','--output',exportName]);await copyFile(join(root,exportName),archive)
  const before=rows(await records(archive)),corrections=before.filter(r=>r.table==='c_coding_corrections')
  assert.ok(corrections.length>=2);assert.ok(before.some(r=>r.table==='c_coding_batch_selections'&&r.row.correction_id))
+ const [adjustment]=before.filter(r=>r.table==='c_card_ledger_adjustments')
+ assert.equal(adjustment.row.posted_on,'2026-04-03')
+ const original=before.find(r=>r.table==='c_card_ledger'&&r.row.id===adjustment.row.purchase_id).row
  const history=before.filter(r=>r.table==='c_events'&&r.row.action==='expense-account-code-corrected')
  assert.equal(history.length,corrections.length);assert.ok(history.every(r=>r.row.seq>0&&r.row.actor_email&&r.row.at))
  let restored,server,context
@@ -20,6 +23,7 @@ export async function accountingCorrectionsArchive(root,evidence,ownerEmail){
   await command(restored,['export','--output','exports/before.rer'])
   const empty=rows(await records(join(restored,'exports/before.rer')))
   for(const [name,table,change] of [
+   ['replacement-account','c_card_ledger_adjustments',r=>r.replacement_account='Expense · 9999 Travel'],
    ['revision','c_coding_corrections',r=>r.revision+=100],
    ['chain','c_coding_corrections',r=>r.before_code='synthetic-coaster-wrong'],
    ['allocation','c_coding_corrections',r=>r.allocation+=100],
@@ -55,6 +59,13 @@ export async function accountingCorrectionsArchive(root,evidence,ownerEmail){
   const corrected=before.find(r=>r.table==='c_coding_batch_selections'&&r.row.account_code==='6972').row
   const csv=await context.get(server.origin+`/api/coaster/batches/${corrected.batch_id}/accounting.csv`)
   assert.equal(csv.status(),200);assert.match(await csv.text(),/"6972"/,'restored frozen export keeps the selected correction')
+  const restoredPeriod=await context.get(server.origin+`/api/coaster/statements/reconciliations/${original.statement_id}`)
+  assert.equal(restoredPeriod.status(),200)
+  const {ledger}=await restoredPeriod.json()
+  assert.equal(ledger.cardAccountMinor,1234)
+  assert.deepEqual(ledger.adjustments.map(e=>[e.kind,e.posted_on,e.amount_minor]),[
+   ['reversal','2026-04-03',617],['replacement','2026-04-03',617],
+  ])
   console.log('PROBE gate-archive: missing frozen selection -> CLI exit 4 and identical empty destination; valid restore -> accounting CSV 6972')
   console.log('PROBE ACCT-008 archive: real CLI export and empty restore -> exact portable rows; malformed revision, allocation, chain and frozen selection -> refused with no writes')
  }finally{if(context)await context.dispose();if(server)await server.close();if(restored)await rm(restored,{recursive:true,force:true})}

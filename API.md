@@ -703,7 +703,18 @@ retains its original review and frozen coding selections, reconciles its remaini
 total and returns it to draft for renewed review. Later batches freeze the chosen
 correction for accounting CSV and XLSX. Retained selections alone are never
 posting evidence. Eligibility checks the expense identities in its actual posting
-request or its own native card entry, and refuses an own closed entry with 409.
-Native period fixtures qualify this comparison only. Connected-provider period
-close, dated reversal and replacement posting remain ACCT-006 work; no provider
-reversal is performed by this native correction door.
+request or its own native card entry, and refuses an undated correction to a
+closed posting with 409. An authorized attempt to correct a closed native card
+purchase without a date or with a date in a locked period adds a numbered
+`card-correction-period-locked` history line.
+
+For a split in a closed native card posting, the same request accepts
+`postedOn` (YYYY-MM-DD). Use a date after the card's latest closed statement
+and on or after the split's latest adjustment. The submitted splits must
+match the closed posting. The correction appends a reversal of the split's
+current posted account and a replacement against the new account on that date.
+Both legs use the original split amount and cancel on the card liability
+account. Claim readback includes the correction's `posted_on` and the
+statement's reconciliation shows the new legs in `ledger.adjustments`.
+Retrying the same claim version and sequence returns 409 without adding a
+second pair. Connected-provider corrections require their own posting path.

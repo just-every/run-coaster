@@ -9,7 +9,12 @@ export function describe(e: D, names: Record<string, string> = {}) {
   const words: Record<string, string> = {
     'native-work-proposed': `${who} requested a ${d.preparation} proposal`, 'trip-expenses-grouped': `${who} grouped expenses into a trip draft`,
     'account-code-corrected': `${who} corrected account ${d.before || 'not set'} to ${d.after} on revision ${d.revision}: ${d.reason}`,
-    'expense-account-code-corrected': `${who} corrected account ${d.before || 'not set'} to ${d.after} on revision ${d.revision}: ${d.reason}`,
+    'expense-account-code-corrected': d.postedOn
+      ? `${who} posted a reversal and replacement from account ${d.before || 'not set'} to ${d.after} on ${day(d.postedOn)} · ${d.reason}`
+      : `${who} corrected account ${d.before || 'not set'} to ${d.after} on revision ${d.revision}: ${d.reason}`,
+    'card-correction-period-locked': d.postedOn
+      ? `${who} tried to post a card correction on ${day(d.postedOn)}. The card is closed through ${day(d.closedThrough)}.`
+      : `${who} tried to correct a closed card purchase. A posting date is required.`,
     'claim-created': `Started by ${who}`, 'claim-renamed': `Renamed by ${who} to “${d.title}”`,
     'purse-delivery-failed': `Purse did not confirm delivery of ${d.merchant}`,
     'purse-invoice-sent': `${who} sent ${d.merchant} to Purse`,
