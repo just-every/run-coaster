@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c98a5d396ec4abce0fe418bffbd6c377bed4c5c23a6785652784eaa832db6523",
+      "sha256": "3f51a777ec14b40d77440f362afd5970df7775dea96a7e04f05575645dc4c917",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "072d91232790076c02fd1e509eac56a387f1c1ae3ff7773ab40251e29aa06918",
+      "sha256": "bb241237a740f64417af7cbd637816530b1b2b9b95ba0650bbb87ddaff22041c",
       "executable": false
     },
     "DEMO.md": {
@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "645d7ff22430f55c6d49f644c16487874325d35c82c4a4baa7f571c2c38b86b8",
+      "sha256": "90cf3523fc7386b752c5ad4e9938ce412c1e9bc7fb027863da2648d8d48d442d",
       "executable": false
     },
     "LICENSE": {
@@ -1860,7 +1860,7 @@
       "executable": false
     },
     "src/coaster/imports/expensify-current-view.ts": {
-      "sha256": "8a5e24b091bdf46215e721625847d31523bdc57e3717d2b889604426cea555a5",
+      "sha256": "547e71bb7769826b16f512f309e11e94a9fe99ea97f9bc87891916205edd3a18",
       "executable": false
     },
     "src/coaster/imports/expensify.ts": {
@@ -1868,7 +1868,7 @@
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "6b14dc6b7a80d9cd40cbfde64c31d1ba16db2468ac59f8da3f6481e3e521b942",
+      "sha256": "69849e11125fcb650bb2857740b6427317873e904fe36f430e4fe39b6c919005",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
@@ -5004,7 +5004,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "63bd88ec0c9a3214200d5d3f0bf84f89a23219a9db74e2a3216f606a693cf2fb",
+      "sha256": "4fb73464fab4b75ba251d21603a15835ce210bbd45d6ba367a17a9d6ecf0d6d0",
       "executable": false
     },
     "src/ui/parts.tsx": {
@@ -5324,7 +5324,7 @@
       "executable": false
     },
     "tests/coaster-expensify-current-view.test.mjs": {
-      "sha256": "31d959d27da0af2ecbaee450d543553ec7e53e4b8c628b8185a091812defce8d",
+      "sha256": "a0203f23ae59ac2d82460faf1d887a17913857308d3bb7d42fc548c5ab289920",
       "executable": false
     },
     "tests/coaster-feed-health.test.mjs": {

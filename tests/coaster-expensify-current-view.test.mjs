@@ -6,8 +6,8 @@ import { harness } from './harness.mjs'
 const filename = 'expensify-current-view.csv'
 const transaction = '8193746512038475101'
 const employee = 'lucia@harbourfinch.example'
-const configure = (h, name) => h.post('settings/business', {
-  name, currency: 'USD', timezone: 'America/Chicago', perDiem: '75', receiptThreshold: '',
+const configure = (h, name, currency = 'USD') => h.post('settings/business', {
+  name, currency, timezone: 'America/Chicago', perDiem: '75', receiptThreshold: '',
 })
 
 test('COA-011 imports a downloaded Expensify Current view CSV once, reviews corrections and isolates installations', async t => {
@@ -97,6 +97,15 @@ test('COA-011 imports a downloaded Expensify Current view CSV once, reviews corr
   assert.match(overlap.summary.errors[0], /Row 7: Transaction ID .* was already imported with different data/)
   await h.post('import/commit', { ...revised, fingerprint: overlap.fingerprint }, undefined, 409)
   assert.equal((await h.get('import')).jobs.length, 1)
+  const template = {
+    ...input, filename: 'report-template.csv', mapping: { date: 'YYYY-MM-DD', statuses: { Approved: 'approved' } },
+    csv: 'reportID,reportName,accountEmail,status,transactionID,created,merchant,amount,currency\n'
+      + `6028417395810623148,Lunch,${employee},Approved,${transaction},2026-10-05,Café Étoile,46.28,USD\n`,
+  }
+  const templateOverlap = await h.post('import/preview', template)
+  assert.match(templateOverlap.summary.errors[0], /Row 2: Transaction ID .* from a different export format/)
+  await h.post('import/commit', { ...template, fingerprint: templateOverlap.fingerprint }, undefined, 409)
+  assert.equal((await h.get('import')).jobs.length, 1)
   const subset = { ...input, csv: csv.split('\r\n').slice(0, 2).join('\r\n'), filename: 'expense-subset.csv' }
   const subsetPreview = await h.post('import/preview', subset)
   assert.deepEqual(subsetPreview.summary.errors, [])
@@ -116,23 +125,30 @@ test('COA-011 imports a downloaded Expensify Current view CSV once, reviews corr
 
   const other = await harness({ bindings: { OWNER_EMAIL: 'owner@bramble.example' } })
   t.after(() => other.close())
-  await configure(other, 'Bramble Studio')
+  await configure(other, 'Bramble Studio', 'CAD')
   await other.get('import', h.owner, 401)
   await other.post('import/status', job, undefined, 404)
   assert.deepEqual(await other.get('import'), { jobs: [], history: [] })
   const otherInput = {
-    source: 'expensify', filename, mapping: { format: 'current-view', date: 'MM/DD/YYYY' },
-    csv: `Transaction ID,Date,From,Merchant,Amount\n${transaction},10/5/2026,alix@bramble.example,Bramble Cafe,10.00 USD\n`,
+    source: 'expensify', filename, mapping: { format: 'current-view', date: 'MM/DD/YYYY', currency: 'CAD' },
+    csv: `Transaction ID,Date,From,Merchant,Amount\n${transaction},10/5/2026,alix@bramble.example,Bramble Cafe,CA$10.00\n`,
   }
   const otherPreview = await other.post('import/preview', otherInput)
   const otherCommit = await other.post('import/commit', { ...otherInput, fingerprint: otherPreview.fingerprint })
   assert.equal(otherCommit.job.state, 'completed')
   const otherHistory = (await other.get('import')).history
-  assert.deepEqual(otherHistory.map(row => [row.employee, row.date, row.merchant]), [['alix@bramble.example', '2026-10-05', 'Bramble Cafe']])
+  assert.deepEqual(otherHistory.map(row => [row.employee, row.date, row.merchant, row.currency, row.amountMinor]),
+    [['alix@bramble.example', '2026-10-05', 'Bramble Cafe', 'CAD', 1000]])
   assert.deepEqual((await h.get('import')).history, history)
 
   assert.equal((await h.post('import/undo', job)).job.state, 'undone')
   assert.deepEqual((await h.get('import')).history, [])
+  const templatePreview = await h.post('import/preview', template)
+  const templateCommit = await h.post('import/commit', { ...template, fingerprint: templatePreview.fingerprint })
+  const reverseOverlap = await h.post('import/preview', input)
+  assert.match(reverseOverlap.summary.errors[0], /Row 2: Transaction ID .* from a different export format/)
+  await h.post('import/commit', { ...input, fingerprint: reverseOverlap.fingerprint }, undefined, 409)
+  await h.post('import/undo', { ...job, id: templateCommit.job.id, mappingVersion: templateCommit.mappingVersion })
   const importedAgain = await h.post('import/commit', reviewed)
   assert.notEqual(importedAgain.job.id, job.id)
   assert.deepEqual((await h.get('import')).history, history)

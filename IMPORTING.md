@@ -38,7 +38,8 @@ transactions already in history. Conflicting duplicates and invalid rows block
 import and show their row numbers. Reusing a transaction ID with different data
 or switching formats for an overlapping transaction requires resolving the earlier import.
 Each UTF-8 file can contain up to 2 MB and 2,000 expense rows in the business's
-currency.
+currency. For larger jobs, use **Resume** or **Continue undo** in **Imports**
+until the job finishes.
 
 ## Export the file from Expensify
 

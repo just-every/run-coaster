@@ -7,6 +7,7 @@ import { day, DATE_FORMATS, minor, NAMESPACE } from './expensify';
 const REQUIRED = ['Transaction ID', 'Date', 'From', 'Merchant', 'Amount'];
 const OPTIONAL = ['Long Report ID', 'Status', 'Category', 'Category GL code', 'Tag', 'Description', 'Receipt'];
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const MAPPING_VERSION = 'expensify-current-view-v1';
 
 type CurrentViewMapping = {
   date?: string;
@@ -111,7 +112,7 @@ export function expensifyCurrentView(raw: unknown, filename: unknown, config: Cu
     artifacts: [{ name, sha256: artifactHash, size: bytes.length, original: { status: 'available', base64: btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')) } }],
   };
   const mapping: ImportMapping = {
-    version: 'expensify-current-view-v1',
+    version: MAPPING_VERSION,
     map: record => errors.length ? { effects: [], rejection: 'Resolve the file errors before importing' } :
       { effects: [{ targetKind: 'expense', targetId: `expensify:expense:${record.sourceId}`, value: values.get(record.sourceId)! }] },
   };
@@ -122,18 +123,18 @@ export function expensifyCurrentView(raw: unknown, filename: unknown, config: Cu
   } };
 }
 
-/** Compare overlapping expenses before creating a job. The kit rechecks them when applying. */
-export async function reviewCurrentViewOverlap(db: D1Database, plan: ImportPlan) {
+/** Check overlaps involving either direction of Current view before creating a job. */
+export async function reviewExpensifyOverlap(db: D1Database, plan: ImportPlan) {
   const { results } = await db.prepare(`
     SELECT identity, source_hash, effects_hash, mapping_version FROM ik_sources
     WHERE identity IN (SELECT value FROM json_each(?))
-  `).bind(JSON.stringify(plan.entries.map(entry => entry.identity)))
+  `).bind(JSON.stringify(plan.entries.filter(entry => entry.source.kind === 'expense').map(entry => entry.identity)))
     .all<{ identity: string; source_hash: string; effects_hash: string; mapping_version: string }>();
   const prior = new Map(results.map(row => [row.identity, row]));
   const errors: string[] = [], warnings: string[] = [];
   for (const entry of plan.entries) {
     const row = prior.get(entry.identity);
-    if (!row) continue;
+    if (!row || (row.mapping_version !== MAPPING_VERSION && plan.mappingVersion !== MAPPING_VERSION)) continue;
     const prefix = `Row ${entry.source.location.row}: Transaction ID ${entry.source.sourceId}`;
     if (row.source_hash === entry.source.payloadHash && row.mapping_version === plan.mappingVersion &&
         row.effects_hash === sha256(canonicalJson(entry.effects))) {
