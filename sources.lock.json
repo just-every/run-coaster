@@ -4784,7 +4784,7 @@
       "executable": false
     },
     "src/ui/claim-panel.tsx": {
-      "sha256": "6d3e0919063daa91d6f1ea377ae4eaf3291f26288c054095ec88dd300ea1973a",
+      "sha256": "52c038021344b13085eea1076c2f6fee78807774a799ea5887a10bc1b9e72f26",
       "executable": false
     },
     "src/ui/claims-table.tsx": {
@@ -7388,7 +7388,7 @@
       "executable": false
     },
     "tests/journeys/browser-matching.mjs": {
-      "sha256": "7bdc9cbc3dd5b071fe43c9f31d4c5dd16c59fd7c59b51b96c4544f277753545a",
+      "sha256": "2e191356675affea7532bc433a16d908596d7f640f8ead963e4c484ce57077a7",
       "executable": false
     },
     "tests/journeys/browser-policy-agent.mjs": {

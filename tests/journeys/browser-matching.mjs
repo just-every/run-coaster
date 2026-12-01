@@ -141,14 +141,16 @@ export async function runMatchingJourney() {
     })
     const {page}=employee
     await page.goto(server.origin+`/app#/claims/${attachment.claimId}`)
-    await page.getByRole('button',{name:'Move Bistro to another claim',exact:true}).click()
+    await page.reload()
+    const moveButton=page.getByRole('button',{name:'Move to claim (Bistro)',exact:true})
+    await moveButton.click()
     await page.getByLabel('Destination claim',{exact:true}).selectOption(trip.id)
     const [move]=await Promise.all([
       page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/items/move')),
       page.getByRole('button',{name:'Move expense',exact:true}).click(),
     ])
     assert.equal(move.status(),200,await move.text())
-    await page.getByRole('button',{name:'Move Bistro to another claim',exact:true}).waitFor({state:'hidden'})
+    await moveButton.waitFor({state:'hidden'})
     await page.goto(server.origin+`/app#/claims/${trip.id}`)
     const expenses=page.getByRole('region',{name:'Expenses',exact:true})
     for(const [label,total] of [['Company card','AUD 555.55'],['Out of pocket','AUD 31.40'],['Claim total (AUD)','AUD 586.95']]) {
