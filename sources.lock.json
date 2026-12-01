@@ -1508,7 +1508,7 @@
       "executable": false
     },
     "src/coaster/agents/preparations.ts": {
-      "sha256": "c6240da5099e37b2e268be853e813cc34767221b5d201565e2f6613893ef7831",
+      "sha256": "2cdedd29cba0368a9a9b615557c2eff810539de6c7f3cbe8bc2f87490f253c31",
       "executable": false
     },
     "src/coaster/allowances.ts": {
@@ -5348,7 +5348,7 @@
       "executable": false
     },
     "tests/coaster-legal-entities.test.mjs": {
-      "sha256": "dcc85ef31b22527968a0eb1e875a1246071ac3a280442a96dbc4098c8b797450",
+      "sha256": "dcb82aff3537427d4a8d10b90d87e5ceeee85e59ae5573c7f8dec6304e791e34",
       "executable": false
     },
     "tests/coaster-mail-off.test.mjs": {

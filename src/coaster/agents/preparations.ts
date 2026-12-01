@@ -2,6 +2,7 @@ import { all, authority, commit, need, sha256Hex, type Sql } from '../session';
 import { claimItems, claimState, claimTotal, insertClaim, loadClaim } from '../claims';
 import { event } from '../events';
 import { requireBusiness } from '../settings';
+import { entityForClaim } from '../legal-entities';
 import { categories } from '../items';
 import { findExceptions } from '../exceptions';
 import { flatten, itemFields } from '../coding/automatic/model';
@@ -83,8 +84,11 @@ export async function prepareTrip(db: D1Database, actor: Actor, b: Data) {
   requireThat(from <= to, 'Trip ends before it starts');
   requireThat(Array.isArray(b.claims) && b.claims.length > 0 && b.claims.length <= 20 && new Set(b.claims).size === b.claims.length, 'Choose distinct source draft claims (at most 20)');
   const sources: Data[] = [], items: Data[] = [], guards: Sql[] = [];
+  const entities = new Set<string | null>();
   for (const id of b.claims) {
     const claim = await ownDraft(db, actor, id);
+    entities.add(claim.entity_id);
+    requireThat(entities.size === 1, 'Choose draft claims for one legal entity per trip', 409);
     requireThat(claim.status === 'draft' && claim.revision === 0, 'Only never-submitted drafts can be grouped', 409);
     requireThat(!await db.prepare('SELECT 1 FROM c_claims WHERE id=? AND auto_key IS NOT NULL UNION ALL SELECT 1 FROM c_advances WHERE claim_id=?').bind(id, id).first(), 'Automatic reports and advance-linked claims stay in their own workflow', 409);
     const selected = (await claimItems(db, id)).filter(i => i.spent_on >= from && i.spent_on <= to);
@@ -101,7 +105,8 @@ export async function prepareTrip(db: D1Database, actor: Actor, b: Data) {
     sources.push({ id, version: claim.version }); guards.push(claimState(id, claim.version, ['draft']));
   }
   requireThat(items.length > 0 && items.length <= 50, 'Choose a trip with 1 to 50 expenses');
-  return save(db, actor, 'claim', { preparation: 'trip', title, from, to, sources, items, currency: (await requireBusiness(db)).currency, note: 'Existing native expenses only. Travel bookings, calendar, new GSA days and airport routing remain unavailable.' }, all(authority(actor, 'employee'), ...guards));
+  const entity = await entityForClaim(db, actor, entities.values().next().value);
+  return save(db, actor, 'claim', { preparation: 'trip', title, from, to, sources, items, entityId: entity.id, currency: (await requireBusiness(db)).currency, note: 'Existing native expenses only. Travel bookings, calendar, new GSA days and airport routing remain unavailable.' }, all(authority(actor, 'employee'), ...guards, ...entity.guards));
 }
 
 /** An expense close plan cites the current coding and evidence; disputes require human correction. */
@@ -140,10 +145,12 @@ export async function acceptPreparation(db: D1Database, actor: Actor, p: Data) {
   } else {
     need(actor, 'employee');
     const settings = await requireBusiness(db); result = uid();
-    writes.push(insertClaim(db, result, actor.email, b.title, settings.currency, p.agent_label));
+    const entity = await entityForClaim(db, actor, b.entityId);
+    guards.push(...entity.guards);
+    writes.push(insertClaim(db, result, actor.email, b.title, settings.currency, p.agent_label, entity.id));
     for (const source of b.sources) {
       const claim = await ownDraft(db, actor, source.id);
-      requireThat(claim.version === source.version && claim.revision === 0 && claim.status === 'draft', 'A source changed; prepare the trip again', 409);
+      requireThat(claim.version === source.version && claim.revision === 0 && claim.status === 'draft' && claim.entity_id === entity.id, 'A source changed; prepare the trip again', 409);
       guards.push(claimState(source.id, source.version, ['draft']));
     }
     for (const [position, item] of b.items.entries()) {

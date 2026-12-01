@@ -90,5 +90,22 @@ test('ADMIN-004 employees file for their assigned entities and finance reports a
     assert.deepEqual(scheduled.map(batch => [batch.entity_id, batch.total_minor]), [[finch.id, 4300], [harbour.id, 2100]])
     assert.deepEqual((await h.get(`batches/${scheduled[0].id}`, t.morgan)).claims.map(c => c.claim_id), [scheduledB.id])
     assert.deepEqual((await h.get(`batches/${scheduled[1].id}`, t.morgan)).claims.map(c => c.claim_id), [scheduledA.id])
+
+    const tripA = await draft(harbour, 'Harbour trip expenses')
+    const tripB = await draft(finch, 'Finch trip expenses')
+    await h.post(`claims/${tripA.id}/items`, {
+      version: tripA.version, kind: 'mileage', date: '2026-06-10', merchant: 'Drive to client',
+      distance: '15', description: 'Client visit', allocations: [{ category: t.c.car }],
+    }, t.sam)
+    const trip = { title: 'Grouped client trip', from: '2026-06-10', to: '2026-06-10' }
+    const mixedTrip = await h.post('preparations/trip', { ...trip, claims: [tripA.id, tripB.id] }, t.sam, 409)
+    assert.match(mixedTrip.error, /one legal entity/)
+    const prepared = await h.post('preparations/trip', { ...trip, claims: [tripA.id] }, t.sam)
+    const accept = `proposals/${prepared.id}/accept`
+    await assign(harbour, false)
+    await h.post(accept, {}, t.sam, 403)
+    await assign(harbour, true)
+    const grouped = await h.post(accept, {}, t.sam)
+    assert.deepEqual([grouped.claim.entity_id, grouped.claim.total_minor], [harbour.id, 1320])
   } finally { await h.close() }
 })
