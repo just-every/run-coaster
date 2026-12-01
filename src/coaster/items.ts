@@ -2,6 +2,7 @@ import type { Business } from './settings';
 import { categoryAccountViews, type CategoryAccount } from './coding/category-accounts';
 import { codingInput, type CodingSnapshot } from './coding/model';
 import { createFx, manualFx, type FxConversion } from './fx';
+import { lodgingInput, type Lodging } from './lodging';
 import { rateOn } from './mileage';
 import { pricePerDiem, type PerDiemTrip } from './per-diem';
 import { amount, distance, email, isoDate, mileageMinor, optionalAmount, optionalText, requireThat, text, type Data } from './types';
@@ -14,6 +15,7 @@ export type Attendee = { name: string; kind: 'employee' | 'guest'; email?: strin
 export type ItemInput = Partial<FxConversion> & {
   original_sales_tax_minor?: number;
   per_diem?: PerDiemTrip;
+  lodging?: Lodging | null;
   kind: 'receipt' | 'mileage' | 'per_diem' | 'stipend'; spent_on: string; merchant: string; description: string; amount_minor: number;
   distance_hundredths: number | null; days: number | null; rate_thousandths: number | null; explanation: string; allocations: Allocation[];
   sales_tax_minor: number; sales_tax_account: string; sales_tax_code: string; attendees?: Attendee[]; fields?: Record<string, string>; request_id?: string | null;
@@ -81,7 +83,8 @@ export function itemInput(b: Data, business: Business, known: Category[]): ItemI
   const billable = b.billable === true, customer = optionalText(b.customer, 'Customer', 200), project = optionalText(b.project, 'Project', 200);
   const coding = codingInput(b.coding);
   requireThat(!billable || customer || Object.keys(coding).length, 'A billable expense needs a customer');
-  return { ...(per_diem ? { per_diem } : {}), kind, spent_on, merchant, description: optionalText(b.description, 'Description', 500), amount_minor, distance_hundredths, days, rate_thousandths, explanation: optionalText(b.explanation, 'Explanation', 1000), allocations, billable, customer, project, coding,
+  const lodging = lodgingInput(b.lodging, kind, amount_minor - sales_tax_minor);
+  return { ...(per_diem ? { per_diem } : {}), ...(lodging ? { lodging } : {}), kind, spent_on, merchant, description: optionalText(b.description, 'Description', 500), amount_minor, distance_hundredths, days, rate_thousandths, explanation: optionalText(b.explanation, 'Explanation', 1000), allocations, billable, customer, project, coding,
     sales_tax_minor, sales_tax_account: sales_tax_minor ? business.sales_tax_account : '', sales_tax_code: sales_tax_minor ? business.sales_tax_code : '', attendees: attendees(b.attendees), fields: customFields(b.fields) };
 }
 
@@ -123,5 +126,7 @@ export async function pricedItem(b: Data, business: Business, known: Category[])
     remainder -= converted;
   }
   requireThat(conversion.amount_minor > 0, 'The converted expense must be at least one cent');
-  return { ...item, ...conversion, original_sales_tax_minor: item.sales_tax_minor, sales_tax_minor: tax, allocations };
+  const lodging = item.lodging;
+  const convertedLodging = lodging && { ...lodging, originalNightlyMinor: lodging.nightlyMinor, nightlyMinor: (await fx(lodging.nightlyMinor, currency, item.spent_on)).amount_minor };
+  return { ...item, ...conversion, ...(convertedLodging ? { lodging: convertedLodging } : {}), original_sales_tax_minor: item.sales_tax_minor, sales_tax_minor: tax, allocations };
 }

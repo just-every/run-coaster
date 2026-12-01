@@ -94,6 +94,58 @@ export async function policyAgentScreens(browser,root,server,evidence){
  }
 }
 
+/** POLICY-001 through the employee expense form and finance policy settings. */
+export async function hotelCapScreens(browser, root, origin) {
+ const { session } = await import('./browser-journey.mjs');
+ const owner = await session(browser, root, origin, 'owner', 390);
+ const finance = await session(browser, root, origin, 'finance', 390);
+ const employee = await session(browser, root, origin, 'employee', 390);
+ try {
+  const category = await api(owner.context, origin, 'settings/categories', { name: 'Lodging', accountCode: '6200', taxCode: 'GST' });
+  await finance.page.goto(origin + '/app#/settings');
+  const settings = finance.page.getByRole('region', { name: 'Expense policy', exact: true });
+  await settings.getByLabel('Rule', { exact: true }).selectOption('nightly-hotel-cap');
+  await settings.getByLabel('Default nightly hotel cap', { exact: true }).fill('175.00');
+  const [published] = await Promise.all([
+   finance.page.waitForResponse(r => r.url().endsWith('/api/coaster/policy') && r.request().method() === 'POST'),
+   settings.getByRole('button', { name: 'Publish with this rule', exact: true }).click(),
+  ]);
+  assert.equal(published.status(), 200, await published.text());
+
+  const claim = await api(employee.context, origin, 'claims', { title: 'Denver hotel cap' });
+  await employee.page.goto(origin + `/app#/claims/${claim.id}`);
+  await employee.page.getByRole('button', { name: 'Add expense', exact: true }).click();
+  const form = employee.page.locator('form.item-form');
+  await form.getByLabel('Merchant', { exact: true }).fill('Denver room');
+  await form.getByLabel('Amount', { exact: true }).fill('412.80');
+  await form.getByLabel('Category', { exact: true }).selectOption(category.id);
+  await form.getByLabel('Lodging city', { exact: true }).fill('Denver');
+  await form.getByLabel('Nightly room rate', { exact: true }).fill('179.00');
+  await form.getByLabel('Receipt photo or PDF', { exact: true }).setInputFiles('tests/fixtures/receipts/hotel.png');
+  await form.getByLabel('Explanation for your approver', { exact: true }).fill('Client meeting at this hotel');
+  await form.getByRole('button', { name: 'Add expense', exact: true }).click();
+  await employee.page.getByText('Denver · AUD 179.00 a night', { exact: true }).waitFor();
+  const [sent] = await Promise.all([
+   employee.page.waitForResponse(r => r.url().endsWith(`/claims/${claim.id}/submit`)),
+   employee.page.getByRole('button', { name: 'Submit for approval', exact: true }).click(),
+  ]);
+  assert.equal(sent.status(), 200, await sent.text());
+
+  const replay = finance.page.getByRole('region', { name: 'Policy replay assistant', exact: true });
+  await replay.getByLabel('Proposed rule', { exact: true }).selectOption('nightly-hotel-cap');
+  assert.equal(await replay.getByLabel('Default nightly hotel cap', { exact: true }).inputValue(), '175.00');
+  await replay.getByLabel('City overrides', { exact: true }).fill('Denver = 215.00');
+  await replay.getByRole('button', { name: 'Update hotel cap in proposal', exact: true }).click();
+  await replay.getByLabel('Estimated review minutes per exception', { exact: true }).fill('4');
+  await replay.getByRole('button', { name: 'Preview proposed rules', exact: true }).click();
+  await replay.getByText('Affected claims (1)', { exact: true }).click();
+  await replay.getByText('After: No configurable exception', { exact: true }).waitFor();
+  assert.equal(await finance.page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+ } finally {
+  await Promise.all([owner.context.close(), finance.context.close(), employee.context.close()]);
+ }
+}
+
 /** Public CLI proof that restored approval authority has its exact frozen evidence. */
 export async function policyReviewArchive(root){
  const {command,fresh,freePort}=await import('./browser-runtime.mjs'),{rows,records,tampered}=await import('./browser-archive.mjs'),{copyFile,mkdir,writeFile,rm}=await import('node:fs/promises');

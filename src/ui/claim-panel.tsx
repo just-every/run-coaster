@@ -125,6 +125,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
               await done();
             }}><Field label="Missing card receipt" name="receiptFile" type="file" accept={['jpeg', 'png', 'webp', 'heic'].map(type => ['image', type].join('/')).concat([['application', 'pdf'].join('/')]).join(',')} /></Form>}
             {conversion(item, currency) && <span className="split-line">{money(item.amount_minor, currency)} · {conversion(item, currency)}</span>}
+            {item.lodging && <p className="muted">{item.lodging.city} · {money(item.lodging.nightlyMinor, currency)} a night</p>}
             {item.per_diem && <PerDiemBreakdown trip={item.per_diem} />}
             {(item.customer || item.project) && <span className="split-line">{billing(item)}</span>}
             {item.attendees?.length > 0 && <span className="split-line">Attendees: {item.attendees.map((a: D) => a.kind === 'guest' ? `${a.name} (guest)` : a.name).join(', ')}</span>}

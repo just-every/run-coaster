@@ -4,6 +4,7 @@ import { handOver, openWork } from './handoff';
 import { event } from './events';
 import { mileageRates, seedIrsRates, type MileageRate } from './mileage';
 import { categories } from './items';
+import { isLodgingCategory } from './lodging';
 import { categoryAccountInput } from './coding/category-accounts';
 import { ownerPolicyVersion } from './policy-configuration';
 import { email, now, optionalAmount, optionalText, requireThat, text, uid, type Actor, type Data } from './types';
@@ -73,7 +74,6 @@ export async function savePaymentControls(db: D1Database, actor: Actor, b: Data)
 }
 
 const flag = (v: unknown) => v === true || v === 'true' || v === 'on' ? 1 : 0;
-const LODGING = /\b(lodging|hotels?|motels?)\b/i;
 
 export async function saveCategory(db: D1Database, actor: Actor, b: Data) {
   needRow(actor, 'settings');
@@ -85,7 +85,7 @@ export async function saveCategory(db: D1Database, actor: Actor, b: Data) {
   const clash = await db.prepare('SELECT id FROM c_categories WHERE name=? AND id<>?').bind(name, id).first();
   requireThat(!clash, 'Another category already has that name', 409);
   // Lodging always needs a receipt at any amount (IRS); the owner can ask the same of any other category.
-  const receiptAlways = LODGING.test(name) ? 1 : flag(b.receiptAlways);
+  const receiptAlways = isLodgingCategory(name) ? 1 : flag(b.receiptAlways);
   const required = requiredFields(b.requiredFields);
   const values = [id, name, text(b.accountCode, 'Account code', 40), text(b.taxCode, 'Tax code', 40), optionalAmount(b.limit, 'Limit per expense'), b.active === false || b.active === 'false' ? 0 : 1, receiptAlways, optionalAmount(b.perPersonLimit, 'Limit per person'), JSON.stringify(required),ledgerAccount.id,ledgerAccount.snapshot];
   const mappingState = previous ? [{ sql:'EXISTS(SELECT 1 FROM c_categories WHERE id=? AND ledger_account_id IS ? AND ledger_account_snapshot=?)',params:[id,previous.ledger_account_id,previous.ledger_account_snapshot] }] : [];

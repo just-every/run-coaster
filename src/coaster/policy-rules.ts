@@ -2,6 +2,7 @@ import type { Policy } from './policy';
 import { money, type ClaimItem, type PolicyException } from './exceptions';
 import type { Business } from './settings';
 import type { Category } from './items';
+import { cityKey, isLodgingCategory } from './lodging';
 import { federalHolidays } from './business-days';
 import { localDay } from './delegation';
 
@@ -16,6 +17,19 @@ export async function evaluateRules(db: D1Database, policy: Pick<Policy, 'rules'
   const found: PolicyException[] = [], v = `policy v${policy.version}`, today = replay?.today ?? localDay(business.timezone), names = new Map(known.map(c => [c.id, c.name]));
   const add = (item: ClaimItem, code: PolicyException['code'], message: string, hard: boolean) => found.push({ item: item.id, code, message: `${message} (${v})`, policy: policy.version, hard });
   for (const r of policy.rules) {
+    if (r.kind === 'nightly-hotel-cap') {
+      const overrides = new Map(r.overrides.map(o => [cityKey(o.city), o.limit_minor]));
+      const lodgingCategories = new Set(known.filter(c => isLodgingCategory(c.name)).map(c => c.id));
+      for (const item of items.filter(i => i.kind === 'receipt')) {
+        if (!item.lodging) {
+          if (item.allocations.some(a => lodgingCategories.has(a.category_id))) add(item, 'missing-lodging-details', `Confirm the lodging city and nightly room rate for ${item.merchant}`, r.hard);
+          continue;
+        }
+        const { city, nightlyMinor } = item.lodging;
+        const limit = overrides.get(cityKey(city)) ?? r.limit_minor;
+        if (nightlyMinor > limit) add(item, 'over-nightly-hotel-cap', `Lodging in ${city} is ${money(nightlyMinor, business.currency)} a night, over the ${money(limit, business.currency)} nightly hotel cap`, r.hard);
+      }
+    }
     if (r.kind === 'receipt-threshold') for (const item of items.filter(i => i.kind === 'receipt' && !i.receipt_id && i.amount_minor > r.limit_minor))
       add(item, 'missing-receipt', `No receipt for an expense over ${money(r.limit_minor, business.currency)}`, r.hard);
     if (r.kind === 'required-field') for (const item of items.filter(i => i.allocations.some(a => a.category_id === r.category) && !i.fields[r.field]))

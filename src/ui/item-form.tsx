@@ -3,6 +3,7 @@ import { amountText, call, fileBase64, money, today, type D } from './api';
 import { Choice, Field, Form } from './parts';
 import { CodingFields } from './coding';
 import { PerDiemFields, perDiemInput } from './per-diem';
+import { isLodgingCategory } from '../coaster/lodging';
 
 type Part = { category: string; costCentre: string; amount: string; description: string };
 
@@ -21,6 +22,9 @@ export function ItemForm({ claim, state, item, onDone, onCancel }: { claim: D; s
   const [kind, setKind] = useState<string>(item?.kind ?? 'receipt');
   const [currency, setCurrency] = useState<string>(item?.original_currency || business.currency);
   const [split, setSplit] = useState<Part[] | null>(item && item.allocations.length > 1 ? item.allocations.map((a: D) => ({ category: a.category_id, costCentre: a.cost_centre, amount: amountText(a.original_minor ?? a.amount_minor), description: a.description ?? '' })) : null);
+  const [lodgingPurchase, setLodgingPurchase] = useState(!!item?.lodging);
+  const selectedCategories = split ? split.map(p => p.category) : [category];
+  const categorizedAsLodging = active.some((c: D) => selectedCategories.includes(c.id) && isLodgingCategory(c.name));
   const categoryOptions = active.map((c: D) => ({ value: c.id, label: c.name }));
   // Custom fields the owner requires in any active category, each saying where it is required.
   const fieldNames: string[] = [...new Set<string>(active.flatMap((c: D) => c.required_fields))];
@@ -37,7 +41,8 @@ export function ItemForm({ claim, state, item, onDone, onCancel }: { claim: D; s
     }
     const allocations = split ? split.map(p => ({ category: p.category, costCentre: p.costCentre, amount: p.amount, description: p.description })) : [{ category: v.category, costCentre: v.costCentre }];
     const fields = Object.fromEntries(fieldNames.map(name => [name, v[`field:${name}`] ?? '']));
-    await call(`claims/${claim.id}/items`, { version, item: item?.id, kind, date: v.date, merchant: v.merchant, currency: kind === 'receipt' ? currency : business.currency, manualRate: v.manualRate, amount: v.amount, salesTax: v.salesTax, distance: v.distance, days: v.days, ...(kind === 'per_diem' && perDiem.method !== 'company' ? { perDiem: perDiemInput(perDiem, v) } : {}), description: v.description, explanation: v.explanation, receipt, allocations, attendees: parseAttendees(v.attendees ?? ''), fields, request: v.request || null, allowance: kind === 'receipt' ? v.allowance || null : null, billable: !!v.billable, customer: v.customer, project: v.project, coding });
+    const lodging = kind === 'receipt' && (v.lodgingCity || v.nightlyRate) ? { city: v.lodgingCity, nightlyRate: v.nightlyRate } : null;
+    await call(`claims/${claim.id}/items`, { version, item: item?.id, kind, date: v.date, merchant: v.merchant, currency: kind === 'receipt' ? currency : business.currency, manualRate: v.manualRate, amount: v.amount, salesTax: v.salesTax, lodging, distance: v.distance, days: v.days, ...(kind === 'per_diem' && perDiem.method !== 'company' ? { perDiem: perDiemInput(perDiem, v) } : {}), description: v.description, explanation: v.explanation, receipt, allocations, attendees: parseAttendees(v.attendees ?? ''), fields, request: v.request || null, allowance: kind === 'receipt' ? v.allowance || null : null, billable: !!v.billable, customer: v.customer, project: v.project, coding });
     await onDone();
   }
   const first = item?.allocations?.[0];
@@ -57,7 +62,7 @@ export function ItemForm({ claim, state, item, onDone, onCancel }: { claim: D; s
     <Field label="Description" name="description" required={false} defaultValue={item?.description} />
     {!selectedCatalog('customer') && <Field label="Customer" name="customer" required={false} defaultValue={item?.customer} />}
     {!selectedCatalog('project') && <Field label="Project" name="project" required={false} defaultValue={item?.project} />}
-    <CodingFields catalog={state.coding} value={coding} categories={split ? split.map(p => p.category) : [category]} onChange={setCoding} />
+    <CodingFields catalog={state.coding} value={coding} categories={selectedCategories} onChange={setCoding} />
     <Field label="Billable to this customer" name="billable" type="checkbox" required={false} defaultChecked={!!item?.billable} />
     {split
       ? <fieldset className="split field-wide"><legend>Split across categories{kind === 'receipt' ? ` (${currency})` : ''}</legend>
@@ -70,7 +75,14 @@ export function ItemForm({ claim, state, item, onDone, onCancel }: { claim: D; s
           <div className="actions"><button type="button" className="button" onClick={() => setSplit([...split, { category: '', costCentre: '', amount: '', description: '' }])}>Add part</button><button type="button" className="button" onClick={() => setSplit(null)}>One category</button></div>
         </fieldset>
       : <><Field label="Category" name="category" options={categoryOptions} value={category} onChange={(e: any) => setCategory(e.target.value)} /><Field label="Cost center" name="costCentre" required={false} defaultValue={first?.cost_centre} /><button type="button" className="button link-button field-wide" onClick={() => setSplit([{ category: first?.category_id ?? '', costCentre: first?.cost_centre ?? '', amount: '', description: '' }, { category: '', costCentre: '', amount: '', description: '' }])}>Split or itemize across categories</button></>}
-    {kind === 'receipt' && <label className="field field-wide"><span className="field-label">{item?.receipt_id ? 'Replace receipt (the earlier one stays in the history)' : 'Receipt photo or PDF'}</span><input type="file" name="receiptFile" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" /></label>}
+    {kind === 'receipt' && <>
+      {!categorizedAsLodging && <Field label="This purchase includes lodging" name="lodgingPurchase" type="checkbox" defaultValue={lodgingPurchase} onChange={(e: any) => setLodgingPurchase(e.target.checked)} />}
+      {(categorizedAsLodging || lodgingPurchase) && <>
+        <Field label="Lodging city" name="lodgingCity" maxLength={100} defaultValue={item?.lodging?.city} required={lodgingPurchase} hint="Use the city on the hotel receipt." />
+        <Field label="Nightly room rate" name="nightlyRate" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" defaultValue={amountText(item?.lodging?.originalNightlyMinor ?? item?.lodging?.nightlyMinor)} required={lodgingPurchase} hint={`Confirm the highest room rate per night before tax and extras, in ${currency}.`} />
+      </>}
+      <label className="field field-wide"><span className="field-label">{item?.receipt_id ? 'Replace receipt (the earlier one stays in the history)' : 'Receipt photo or PDF'}</span><input type="file" name="receiptFile" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" /></label>
+    </>}
     {kind === 'receipt' && <Field label="Attendees" name="attendees" type="textarea" required={false} defaultValue={attendeeLines(item?.attendees)} hint="For meals: one person per line, yourself included; colleagues as Name <email>, guests by name" />}
     {kind === 'receipt' && caps.length > 0 && <Field label="Claim against allowance" name="allowance" required={false} options={caps} defaultValue={item?.allowance_id ?? ''} hint="Reimbursed up to what is left; the rest is flagged and not reimbursed" />}
     {requests.length > 0 && <Field label="Spend request" name="request" required={false} options={requests} defaultValue={item?.request_id ?? ''} hint="Link the expense to the approved request it was for" />}

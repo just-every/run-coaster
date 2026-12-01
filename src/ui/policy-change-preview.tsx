@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { call, day, money, type D } from './api';
 import { Details, Empty, Field, Form } from './parts';
-import { CATEGORY_KINDS, KINDS, LIMITS, ruleInput, ruleWords } from './policy';
+import { CATEGORY_KINDS, HotelCapFields, KINDS, LIMITS, ruleInput, ruleWords, withPolicyRule } from './policy';
 
 function Effects({ preview: p, currency }: { preview: D; currency: string }) {
   return <>
@@ -11,7 +11,7 @@ function Effects({ preview: p, currency }: { preview: D; currency: string }) {
     <p>Counterfactual reimbursement eligibility: {money(p.reimbursement.eligibleBeforeMinor, currency)} → {money(p.reimbursement.eligibleAfterMinor, currency)}. Affected approved or batched spend awaiting payment: {money(p.reimbursement.awaitingReimbursementMinor, currency)}; already recorded paid: {money(p.reimbursement.recordedReimbursedMinor, currency)}. No payment or past decision changes.</p>
     <Details label={`Affected claims (${p.affected.length})`}><ul className="ruled-list">{p.affected.map((c: D) => <li key={c.id}>
       <a href={`#/claims/${c.id}`}>{c.number} · {c.title}</a> · revision {c.revision} · {c.before} → {c.after} exceptions{c.blockedAfter && ' · would need correction or an approved request'}
-      <ul className="ruled-list">{c.expenses.map((i: D) => <li key={i.id}>{day(i.spentOn)} · {i.merchant} · {money(i.amountMinor, currency)}<p>Before: {i.before.map((e: D) => e.message).join('; ') || 'No configurable exception'}</p><p>After: {i.after.map((e: D) => e.message).join('; ') || 'No configurable exception'}</p></li>)}</ul>
+      <ul className="ruled-list">{c.expenses.map((i: D) => <li key={i.id}>{day(i.spentOn)} · {i.merchant} · {money(i.amountMinor, currency)}{i.lodging && <> · {i.lodging.city} · {money(i.lodging.nightlyMinor, currency)} a night</>}<p>Before: {i.before.map((e: D) => e.message).join('; ') || 'No configurable exception'}</p><p>After: {i.after.map((e: D) => e.message).join('; ') || 'No configurable exception'}</p></li>)}</ul>
     </li>)}</ul></Details>
   </>;
 }
@@ -20,6 +20,7 @@ export function PolicyChangePreview({ state, replay, onChanged, onNotice }: { st
   const [rules, setRules] = useState<D[]>([]), [preview, setPreview] = useState<D>(), [kind, setKind] = useState('per-expense-limit'), [error, setError] = useState('');
   useEffect(() => { call('policy').then(r => { const today = new Intl.DateTimeFormat('en-CA', { timeZone: state.business.timezone }).format(new Date()); setRules((r.versions.find((v: D) => v.effective_from <= today)?.rules ?? []).map(ruleInput)); setPreview(undefined); }, e => setError(e.message)); }, [state]);
   const update = (next: D[]) => { setRules(next); setPreview(undefined); };
+  const hotelCap = rules.find(r => r.kind === 'nightly-hotel-cap');
   const adopt = async () => { if (!preview) return; try { const r = await call('policy/advice/adopt', { proposedRules: preview.rules, proposalToken: preview.proposalToken, minutesPerException: preview.minutesPerException }); setPreview(undefined); await onChanged(); onNotice(`Policy version ${r.policyVersion} adopted, effective ${day(r.effectiveFrom)}. Earlier records are unchanged.`); } catch (e) { setError((e as Error).message); } };
   return <div className="sub-form">
     <h3>Compare a policy change</h3>
@@ -28,14 +29,15 @@ export function PolicyChangePreview({ state, replay, onChanged, onNotice }: { st
       {KINDS.find(k => k.value === s.kind)?.label}: {s.approvedExceptions} acknowledged approved expenses. <button className="button small" onClick={() => { setRules(s.rules); setPreview(s); }}>Preview removing this soft rule</button>
     </li>)}</ul></>}
     {rules.length ? <ul className="ruled-list">{rules.map((r, i) => <li key={i} className="job"><span>{ruleWords({ ...r, ...(r.limit ? { limit_minor: Math.round(Number(r.limit) * 100) } : {}) }, state.categories, state.business.currency)}</span><button className="button small" onClick={() => update(rules.filter((_, j) => i !== j))}>Remove from proposal</button></li>)}</ul> : <Empty title="No additional rules in this proposal" />}
-    <Form label="Add to proposal" onSubmit={async v => { update([...rules, { kind, category: v.category, limit: v.limit, days: v.days, field: v.field, merchant: v.merchant, hard: v.hard === true }]); }}>
+    <Form label={kind === 'nightly-hotel-cap' && hotelCap ? 'Update hotel cap in proposal' : 'Add to proposal'} onSubmit={async v => { update(withPolicyRule(rules, kind, v)); }}>
       <Field label="Proposed rule" name="kind" options={KINDS} defaultValue={kind} onChange={(e: ChangeEvent<HTMLSelectElement>) => setKind(e.target.value)} />
       {CATEGORY_KINDS.includes(kind) && <Field label="Proposed category" name="category" options={state.categories.filter((c: D) => c.active).map((c: D) => ({ value: c.id, label: c.name }))} />}
       {LIMITS[kind] && <Field label="Proposed limit" name="limit" inputMode="decimal" />}
+      {kind === 'nightly-hotel-cap' && <HotelCapFields key={JSON.stringify(hotelCap ?? null)} current={hotelCap} currency={state.business.currency} />}
       {kind === 'deadline' && <Field label="Proposed days" name="days" type="number" min={1} max={3650} />}
       {kind === 'required-field' && <Field label="Proposed field" name="field" maxLength={60} />}
       {kind === 'blocked-merchant' && <Field label="Proposed merchant" name="merchant" maxLength={200} />}
-      <Field label="Proposed hard rule" name="hard" type="checkbox" />
+      <Field key={`${kind}:${hotelCap?.hard ?? ''}`} label="Proposed hard rule" name="hard" type="checkbox" defaultValue={kind === 'nightly-hotel-cap' && hotelCap?.hard} />
     </Form>
     <Form label="Preview proposed rules" onSubmit={async v => { setPreview(await call('policy/advice', { proposedRules: rules, minutesPerException: Number(v.minutes) }).then(r => r.preview)); setError(''); }}>
       <Field label="Estimated review minutes per exception" name="minutes" type="number" min="0.01" max="1440" step="0.01" />

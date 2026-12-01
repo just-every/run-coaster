@@ -1,5 +1,6 @@
 import type { Business } from './settings';
 import type { Category } from './items';
+import type { Lodging } from './lodging';
 import type { Data } from './types';
 import { overBudget } from './budgets';
 import { overAllowance } from './allowances';
@@ -7,8 +8,8 @@ import { evaluateRules } from './policy-rules';
 import { policyConfiguration } from './policy-configuration';
 
 /** `policy` names the POLICY-001 version that raised it; a `hard` exception stops the claim from being submitted. */
-export type PolicyException = { item: string; code: 'missing-receipt' | 'over-limit' | 'over-per-person' | 'needs-pre-approval' | 'duplicate-receipt' | 'possible-duplicate' | 'over-budget' | 'over-allowance' | 'over-daily-limit' | 'blocked-merchant' | 'missing-field' | 'past-deadline' | 'over-trip-limit' | 'over-monthly-limit' | 'blocked-category' | 'weekend-spend' | 'holiday-spend'; message: string; policy?: number; hard?: boolean };
-export type ClaimItem = Data & { id: string; kind: string; spent_on: string; merchant: string; amount_minor: number; receipt_id: string | null; receipt_sha256?: string | null; allocations: Data[]; attendees: Data[]; fields: Record<string, string> };
+export type PolicyException = { item: string; code: 'missing-receipt' | 'over-limit' | 'over-per-person' | 'needs-pre-approval' | 'duplicate-receipt' | 'possible-duplicate' | 'over-budget' | 'over-allowance' | 'over-daily-limit' | 'blocked-merchant' | 'missing-field' | 'past-deadline' | 'over-trip-limit' | 'over-monthly-limit' | 'blocked-category' | 'weekend-spend' | 'holiday-spend' | 'over-nightly-hotel-cap' | 'missing-lodging-details'; message: string; policy?: number; hard?: boolean };
+export type ClaimItem = Data & { id: string; kind: string; spent_on: string; merchant: string; amount_minor: number; receipt_id: string | null; receipt_sha256?: string | null; lodging?: Lodging | null; allocations: Data[]; attendees: Data[]; fields: Record<string, string> };
 
 /** Each required custom field (CLAIM-007) a current expense leaves blank, named with the expense and category. */
 export function missingFields(items: ClaimItem[], known: Category[]) {

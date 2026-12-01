@@ -2,7 +2,7 @@ import { preservePolicy } from './journeys/specialized-policy.mjs'
 // POLICY-001 public API journeys with native sessions and real D1/workerd.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agency, harness } from './harness.mjs'
+import { agency, harness, receipt } from './harness.mjs'
 
 async function withAgency(run) { const h = await harness(); try { await run(h, await agency(h)) } finally { await h.close() } }
 async function claim(h, cookie, title, items) {
@@ -51,3 +51,78 @@ test('POLICY-001 finance publishes versioned rules: a soft daily meal limit, a h
   await assert.rejects(h.db.prepare('UPDATE c_policies SET rules=? WHERE version=1').bind('[]').run(), /permanent/, 'published versions never change')
 }))()
 })
+
+test('POLICY-001 hotel caps replay by city before publication and preserve earlier approvals', () => withAgency(async (h, t) => {
+  await h.post('settings/business', { name: 'Harbour & Finch Studio', currency: 'USD', timezone: 'America/Denver', receiptThreshold: '75.00', salesTaxAccount: '2200' })
+  const hotel = (await h.post('settings/categories', { name: 'Lodging', accountCode: '6200', taxCode: 'TAX' })).id
+  const date = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  const cap = (overrides = [], hard = false) => ({ kind: 'nightly-hotel-cap', limit: '175.00', overrides, hard })
+  const defaultPolicy = { rules: [cap()] }
+  const denver = { city: 'Denver', limit: '215.00' }
+  const proposedRules = [cap([denver])], request = { proposedRules, minutesPerException: 4 }
+  const { versions: [baseline] } = await h.post('policy', defaultPolicy, t.morgan)
+  await h.post('policy', { rules: [cap([denver, { city: ' DENVER ', limit: '200.00' }])] }, t.morgan, 400)
+  await h.post('policy/advice', { ...request, proposedRules: [cap(), cap([denver])] }, t.morgan, 400)
+  await h.post('policy/advice', request, t.sam, 403)
+
+  const folio = await receipt('hotel')
+  const stay = async (merchant, lodging, extra = {}) => {
+    const c = await h.post('claims', { title: merchant }, t.sam)
+    const uploaded = await h.post(`claims/${c.id}/receipts`, {
+      version: c.version, ...folio, base64: Buffer.concat([Buffer.from(folio.base64, 'base64'), Buffer.from(merchant)]).toString('base64'),
+    }, t.sam)
+    await h.post(`claims/${c.id}/items`, {
+      version: uploaded.claim.version, kind: 'receipt', date, merchant, amount: '412.80', salesTax: '54.80',
+      receipt: uploaded.receipt, allocations: [{ category: hotel }], lodging, ...extra,
+    }, t.sam)
+    return h.get(`claims/${c.id}`, t.sam)
+  }
+  const prior = []
+  for (const [merchant, city] of [['Blake Street Hotel', 'dEnVeR'], ['Boise Hotel', 'Boise']]) {
+    const draft = await stay(merchant, { city: `  ${city}  `, nightlyRate: '179.00' }, { explanation: 'Client meeting hotel' })
+    assert.deepEqual(draft.items[0].lodging, { city, nightlyMinor: 17900 })
+    assert.deepEqual(draft.exceptions.map(e => [e.code, e.policy, e.hard]), [['over-nightly-hotel-cap', baseline.version, false]])
+    assert.match(draft.exceptions[0].message, /\$179\.00 a night, over the \$175\.00 nightly hotel cap/)
+    const sent = await submit(h, t.sam, draft)
+    await h.post(`claims/${sent.id}/decision`, { revision: sent.revision, version: sent.version, decision: 'approved' }, t.priya, 409)
+    await approve(h, t.priya, sent, { acknowledge: true })
+    const approved = await h.get(`claims/${sent.id}`, t.priya)
+    assert.deepEqual(approved.revisions[0].snapshot.items[0].lodging, draft.items[0].lodging)
+    prior.push(approved)
+  }
+
+  const policyBefore = await h.get('policy', t.morgan)
+  const { preview } = await h.post('policy/advice', request, t.morgan)
+  assert.deepEqual([preview.before, preview.after, preview.affected.map(c => c.id)], [2, 1, [prior[0].claim.id]])
+  const [cleared] = preview.affected[0].expenses
+  assert.deepEqual(cleared.lodging, { city: 'dEnVeR', nightlyMinor: 17900 })
+  assert.deepEqual(cleared.before, prior[0].exceptions)
+  assert.deepEqual(cleared.after, [])
+  assert.deepEqual(await h.get('policy', t.morgan), policyBefore, 'replay does not publish')
+  const adoption = { ...request, proposedRules: preview.rules, proposalToken: preview.proposalToken }
+  await h.post('policy/advice/adopt', adoption, t.morgan, 403)
+  const { policyVersion } = await h.post('policy/advice/adopt', adoption)
+  assert.equal(policyVersion, baseline.version + 1)
+  for (const before of prior) {
+    const after = await h.get(`claims/${before.claim.id}`, t.priya)
+    assert.deepEqual(after.revisions, before.revisions)
+    assert.deepEqual(after.decisions, before.decisions)
+    assert.deepEqual(after.exceptions, before.exceptions)
+  }
+
+  const nextDenver = await stay('Denver return', { city: 'DENVER', nightlyRate: '179.00' })
+  assert.deepEqual(nextDenver.exceptions, [])
+  await submit(h, t.sam, nextDenver)
+  const nextBoise = await stay('Boise return', { city: 'Boise', nightlyRate: '179.00' })
+  assert.deepEqual(nextBoise.exceptions.map(e => [e.code, e.policy]), [['over-nightly-hotel-cap', policyVersion]])
+  await h.post(`claims/${nextBoise.claim.id}/submit`, { version: nextBoise.claim.version }, t.sam, 409)
+
+  await h.post('policy', { rules: [cap([denver], true)] }, t.morgan)
+  assert.deepEqual((await stay('On the cap', { city: 'Denver', nightlyRate: '215.00' })).exceptions, [])
+  const foreign = await stay('A cent over', { city: 'Denver', nightlyRate: '200.00' }, { currency: 'CAD', manualRate: '1.07505' })
+  assert.deepEqual(foreign.items[0].lodging, { city: 'Denver', nightlyMinor: 21501, originalNightlyMinor: 20000 })
+  assert.match((await h.post(`claims/${foreign.claim.id}/submit`, { version: foreign.claim.version }, t.sam, 409)).error, /hard policy rule.*\$215\.01/)
+  const unknown = await stay('Unconfirmed room')
+  assert.deepEqual(unknown.exceptions.map(e => [e.code, e.hard]), [['missing-lodging-details', true]])
+  await h.post(`claims/${unknown.claim.id}/submit`, { version: unknown.claim.version }, t.sam, 409)
+}))

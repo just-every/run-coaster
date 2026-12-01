@@ -3,7 +3,7 @@ import { mkdir, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fresh, command, freePort, start } from '../browser-runtime.mjs'
 import { session, setUp } from '../browser-journey.mjs'
-import { policyAgentScreens, policyReviewArchive } from '../browser-policy-review.mjs'
+import { hotelCapScreens, policyAgentScreens, policyReviewArchive } from '../browser-policy-review.mjs'
 
 export async function runPolicyAgentJourney(){
   const evidence=resolve(process.env.COASTER_EVIDENCE??'.cache/policy-agent-proof')
@@ -17,6 +17,7 @@ export async function runPolicyAgentJourney(){
     const owner=await session(browser,root,server.origin,'owner',1440)
     await setUp(owner,server.origin);await owner.context.close()
     await policyAgentScreens(browser,root,server,evidence)
+    await hotelCapScreens(browser,root,server.origin)
     await browser.close();browser=undefined;await server.close();server=undefined
     await policyReviewArchive(root)
   }finally{

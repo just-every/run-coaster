@@ -1,13 +1,13 @@
 import { all, authority, commit, sha256Hex } from './session';
 import { captureConfiguration, policyStill } from './policy-configuration';
 import { evaluateRules } from './policy-rules';
-import { parseRule, type Rule } from './policy';
+import { parseRule, validatePolicyRules, type Rule } from './policy';
 import { event } from './events';
 import { reimbursableMinor } from './card-expenses';
 import { perPersonShares, type ClaimItem, type PolicyException } from './exceptions';
 import type { Business } from './settings';
 import type { adviceInputs, History } from './policy-advice';
-import { now, requireThat, text, type Actor, type Data } from './types';
+import { decimal, now, requireThat, text, type Actor, type Data } from './types';
 
 type Input = Awaited<ReturnType<typeof adviceInputs>>;
 const snapshot = (claim: History): Data => JSON.parse(claim.snapshot);
@@ -15,7 +15,10 @@ const itemsOf = (claim: History): ClaimItem[] => snapshot(claim).items;
 const inWindow = (item: ClaimItem, input: Input) => item.spent_on >= input.window.from && item.spent_on <= input.window.to;
 const categoryAmount = (item: ClaimItem, category: string) => item.allocations.filter(a => a.category_id === category).reduce((n, a) => n + a.amount_minor, 0);
 const bucket = (item: ClaimItem, kind: string) => kind === 'trip-limit' ? item.request_id ?? '' : kind === 'monthly-limit' ? item.spent_on.slice(0, 7) : item.spent_on;
-export const ruleRequest = (rules: Rule[]) => rules.map(r => 'limit_minor' in r ? { ...r, limit: (r.limit_minor / 100).toFixed(2) } : r);
+export const ruleRequest = (rules: Rule[]) => rules.map(r => {
+  if (r.kind === 'nightly-hotel-cap') return { ...r, limit: decimal(r.limit_minor), overrides: r.overrides.map(o => ({ city: o.city, limit: decimal(o.limit_minor) })) };
+  return 'limit_minor' in r ? { ...r, limit: decimal(r.limit_minor) } : r;
+});
 
 /** Replays the real rule evaluator over frozen, submitted records. It never reads a private draft or uses today's
  * clock for an old submission deadline. Aggregates are explicitly the submitted replay population, not invented
@@ -60,7 +63,7 @@ function candidateRule(input: Input, value: Data) {
 export async function changePreview(db: D1Database, input: Input, proposed: unknown, minutes: number) {
   requireThat(Array.isArray(proposed) && proposed.length <= 50, 'Preview at most 50 policy rules');
   const rules = (proposed as Data[]).map(r => candidateRule(input, r));
-  requireThat(rules.filter(r => r.kind === 'deadline').length <= 1, 'Set one submission deadline');
+  validatePolicyRules(rules);
   let before = 0, after = 0, eligibleBeforeMinor = 0, eligibleAfterMinor = 0, observedApprovalHours = 0;
   let recordedReimbursedMinor = 0, awaitingReimbursementMinor = 0;
   const affected = [];
@@ -80,7 +83,7 @@ export async function changePreview(db: D1Database, input: Input, proposed: unkn
     const changedItems = itemsOf(claim).filter(i => inWindow(i, input) && JSON.stringify(a.filter(e => e.item === i.id).map(signature).sort()) !== JSON.stringify(b.filter(e => e.item === i.id).map(signature).sort()));
     affected.push({ id: claim.id, number: `CL-${String(claim.number).padStart(4, '0')}`, title: snapshot(claim).title, revision: claim.revision, employee: claim.employee_email, status: claim.status,
       before: a.length, after: b.length, blockedBefore: blocked(a), blockedAfter: blocked(b), amountMinor: total, observedApprovalHours: approvalHours,
-      expenses: changedItems.map(i => ({ id: i.id, merchant: i.merchant, spentOn: i.spent_on, amountMinor: i.amount_minor, before: a.filter(e => e.item === i.id), after: b.filter(e => e.item === i.id) })) });
+      expenses: changedItems.map(i => ({ id: i.id, merchant: i.merchant, spentOn: i.spent_on, amountMinor: i.amount_minor, ...(i.lodging ? { lodging: i.lodging } : {}), before: a.filter(e => e.item === i.id), after: b.filter(e => e.item === i.id) })) });
   }
   const result = { rules: ruleRequest(rules), before, after, affected, minutesPerException: minutes, estimatedHoursSaved: (before - after) * minutes / 60, estimate: true,
     approval: { observedHoursOnAffectedClaims: observedApprovalHours, estimatedReviewHoursDelta: (after - before) * minutes / 60, predictedDecisionTime: null },
