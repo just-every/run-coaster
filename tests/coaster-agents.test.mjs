@@ -167,3 +167,40 @@ test('AGENT-009 assembles owned card spend and a published GSA allowance into on
     return { ...row, payload: JSON.stringify(payload) }
   }), manifest), /coaster_capture_match_basis/)
 }))
+
+test('A native trip cannot silently change the currency and amounts that the employee reviewed', () => fixture(async (h, t) => {
+  const { locations } = await h.get('per-diem/locations?method=gsa', t.sam)
+  const location = locations.find(l => /^Denver \/ Aurora ·/.test(l.label))
+  const trip = { locationId: location.id, from: '2026-10-06', to: '2026-10-08', allowanceCategory: t.c.meals }
+  const receipts = [{ date: trip.from, merchant: 'Denver rail', category: t.c.travel, amount: '12.00', receipt: await receipt('bistro') }]
+  const { proposal } = await h.post('conversation', { trip, receipts, manualRate: '1.50' }, t.sam)
+  assert.equal(proposal.payload.currency, 'AUD')
+  assert.deepEqual(proposal.payload.items.map(i => i.amountMinor), [1200, 34500])
+  await h.post('settings/business', { name: 'Harbour & Finch Studio', currency: 'USD', timezone: 'America/Denver' })
+  await h.post(`proposals/${proposal.id}/accept`, {}, t.sam, 409)
+  const state = await h.get('state', t.sam)
+  assert.equal(state.claims.length, 0)
+  assert.equal(state.proposals.find(p => p.id === proposal.id).status, 'proposed')
+  const revised = await h.post('conversation', { trip, receipts }, t.sam)
+  const { claim } = await h.post(`proposals/${revised.proposal.id}/accept`, {}, t.sam)
+  assert.equal(claim.currency, 'USD')
+  assert.equal(claim.total_minor, 24200)
+}))
+
+test('The monthly budget answer changes month at the business timezone boundary', async () => {
+  for (const [instant, month, actual, remaining] of [
+    ['2027-07-01T05:59:59Z', '2027-06', 15000, 35000],
+    ['2027-07-01T06:00:00Z', '2027-07', 0, 50000],
+  ]) await fixture(async (h, t) => {
+    await h.post('settings/business', { name: 'Harbour & Finch Studio', currency: 'USD', timezone: 'America/Denver', perDiem: '75.00' })
+    await h.post('budgets', { name: 'Travel', scope: 'category', scopeKey: t.c.travel, period: 'monthly', amount: '500.00', owner: 'priya@harbourfinch.example' }, t.morgan)
+    let claim = await h.post('claims', { title: 'June trip' }, t.sam)
+    claim = await h.post(`claims/${claim.id}/items`, { version: claim.version, kind: 'per_diem', date: '2027-06-10', days: 2, category: t.c.travel }, t.sam)
+    await h.post(`claims/${claim.id}/submit`, { version: claim.version }, t.sam)
+    const answer = await h.post('conversation', { message: 'How much of the Travel budget is left this month?' }, t.priya)
+    assert.equal(answer.month, month)
+    const values = b => [b.budgetMinor, b.actualMinor, b.remainingMinor]
+    assert.deepEqual(values(answer.budgets[0]), [50000, actual, remaining])
+    assert.deepEqual(values((await h.get(`budgets?day=${month}-01`, t.priya))[0]), [50000, actual, remaining])
+  }, { clock: Date.parse(instant) })
+})

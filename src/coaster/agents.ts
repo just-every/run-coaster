@@ -8,6 +8,8 @@ import { business, requireBusiness } from './settings';
 import { now, optionalText, requireThat, text, uid, type Actor, type Data } from './types';
 import { checkedCoding } from './coding/validation';
 
+const businessCurrency = (currency: string) => ({ sql: 'EXISTS(SELECT 1 FROM c_business WHERE id=1 AND currency=?)', params: [currency] });
+
 /** A person makes a key for their own agent. The secret is shown once and stored only as a hash. */
 export async function createAgentKey(db: D1Database, actor: Actor, b: Data) {
   requireThat(actor.kind === 'person' && !actor.delegate, 'Only the person themselves makes their agent keys', 403);
@@ -61,8 +63,9 @@ async function prepareClaim(db: D1Database, actor: Actor, b: Data) {
     }
     items.push({ ...raw, receipt: undefined, receiptId: receipt, amountMinor: item.amount_minor });
   }
-  const payload = { nativeConversation: actor.kind === 'person', title, note: optionalText(b.note, 'Note', 2000), items };
-  await commit(db, all(authority(actor, 'employee'), checked.guard), [
+  const nativeConversation = actor.kind === 'person';
+  const payload = { nativeConversation, ...(nativeConversation ? { currency: business.currency } : {}), title, note: optionalText(b.note, 'Note', 2000), items };
+  await commit(db, all(authority(actor, 'employee'), checked.guard, ...(nativeConversation ? [businessCurrency(business.currency)] : [])), [
     db.prepare("INSERT INTO c_proposals(id,kind,agent_label,for_email,payload,status,created_at) VALUES(?,'claim',?,?,?,'proposed',?)").bind(id, actor.agentLabel, actor.email, JSON.stringify(payload), now()),
     ...statements,
     event(db, actor, 'claim-proposed', {}, { proposal: id, title, expenses: items.length, agent: actor.agentLabel }),
@@ -84,13 +87,17 @@ export async function proposeBatch(db: D1Database, actor: Actor, b: Data) {
   return proposal(db, id);
 }
 
-export async function proposal(db: D1Database, id: string): Promise<Data> {
-  const row = await db.prepare('SELECT * FROM c_proposals WHERE id=?').bind(id).first<Data>();
-  requireThat(row, 'Proposal not found', 404);
+export function proposalPayload(row: Data): Data {
   const payload = JSON.parse(row.payload);
   // Older native proposals used this reserved label before custody was recorded explicitly.
   if (payload.nativeConversation === undefined && row.agent_label === 'Conversation assistant') payload.nativeConversation = true;
-  return { ...row, payload };
+  return payload;
+}
+
+export async function proposal(db: D1Database, id: string): Promise<Data> {
+  const row = await db.prepare('SELECT * FROM c_proposals WHERE id=?').bind(id).first<Data>();
+  requireThat(row, 'Proposal not found', 404);
+  return { ...row, payload: proposalPayload(row) };
 }
 
 async function mine(db: D1Database, actor: Actor, id: string) {
@@ -117,16 +124,20 @@ export async function acceptProposal(db: D1Database, actor: Actor, id: string) {
   }
   need(actor, 'employee');
   const business = await requireBusiness(db), known = await categories(db), claimId = uid();
-  const checked = await checkedCoding(db, await Promise.all((p.payload.items as Data[]).map(raw => pricedItem(raw, business, known))));
+  const native = p.payload.nativeConversation;
+  requireThat(!native || !p.payload.currency || p.payload.currency === business.currency, 'The business currency changed. Prepare the trip again to review its new amounts.', 409);
+  const items = p.payload.items as Data[];
+  const checked = await checkedCoding(db, await Promise.all(items.map(raw => pricedItem(raw, business, known))));
+  requireThat(!native || items.every((item, i) => item.amountMinor === checked.items[i].amount_minor), 'The proposed amounts changed. Prepare the trip again to review the new amounts.', 409);
   const statements: D1PreparedStatement[] = [insertClaim(db, claimId, actor.email, p.payload.title, business.currency, p.agent_label)];
-  for (const [i, raw] of (p.payload.items as Data[]).entries()) statements.push(...insertItem(db, claimId, uid(), i, checked.items[i], raw.receiptId ?? null));
+  for (const [i, raw] of items.entries()) statements.push(...insertItem(db, claimId, uid(), i, checked.items[i], raw.receiptId ?? null));
   statements.push(
     db.prepare('UPDATE c_receipts SET claim_id=? WHERE proposal_id=?').bind(claimId, id),
     db.prepare('UPDATE c_claims SET total_minor=(SELECT COALESCE(SUM(amount_minor),0) FROM c_items WHERE claim_id=?) WHERE id=?').bind(claimId, claimId),
     db.prepare("UPDATE c_proposals SET status='accepted',decided_by=?,decided_at=?,result_id=? WHERE id=?").bind(actor.email, at, claimId, id),
     event(db, actor, 'proposal-accepted', { claim: claimId }, { proposal: id, agent: p.agent_label }),
   );
-  await commit(db, all(authority(actor, 'employee'), open(id), checked.guard), statements);
+  await commit(db, all(authority(actor, 'employee'), open(id), checked.guard, ...(native ? [businessCurrency(business.currency)] : [])), statements);
   return { proposal: await proposal(db, id), claim: await loadClaim(db, claimId) };
 }
 
