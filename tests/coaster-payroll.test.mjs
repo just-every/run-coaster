@@ -93,7 +93,7 @@ test('Payroll preserves the reviewed split, waits for exact provider confirmatio
     assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM c_payroll_handoffs WHERE batch_id=?').bind(batch.id).first()).n,0,'handoff expires only with its whole paid batch');
   } finally {await h.close();}
 });
-test('Payroll enforces native handoff authority and currency, and selects only the earliest eligible regular run',async()=>{
+test('Payroll enforces native authority, selects the next eligible run, and recovers a lost acknowledgement',async()=>{
   for(const options of [{ownClaim:true},{currency:'CAD'},{}]){
     const edge=gustoFixture(),h=await harness({gustoEdge:r=>edge.fetch(r)});
     try {
@@ -122,8 +122,9 @@ test('Payroll enforces native handoff authority and currency, and selects only t
           ['',{authorization:`Bearer ${agent.token}`},401],
         ]){
           assert.equal((await h.send('/api/coaster/'+path,body,cookie,headers)).status,status);
+          assert.equal(h.outbound.length,outboundBeforeRefusals,'refused handoffs never contact Gusto');
         }
-        assert.equal(h.outbound.length,outboundBeforeRefusals,'refused delegated and agent sends never contact Gusto');
+        assert.equal((await h.get(path)).handoff,null);
 
         const later={...edge.payroll,payroll_uuid:'synthetic-coaster-140',check_date:'2031-06-20'};
         const offCycle={...edge.payroll,payroll_uuid:'synthetic-coaster-141',check_date:'2031-06-01',off_cycle:true};
@@ -133,9 +134,22 @@ test('Payroll enforces native handoff authority and currency, and selects only t
         for(const payroll of [later.payroll_uuid,offCycle.payroll_uuid,processed.payroll_uuid])await h.post(path,{...body,payroll},h.owner,409);
         assert.equal(edge.writes.length,0);
         assert.equal((await h.get(path)).handoff,null);
-        await h.post(path,body);
-        assert.equal((await h.get(path)).handoff.payroll_uuid,edge.payrollId);
+        edge.lostAck=true;
+        await h.post(path,body,h.owner,502);
         assert.equal(edge.writes.length,1);
+        const reserved=(await h.get(path)).handoff;
+        assert.equal(reserved.status,'reserved');
+        assert.equal(reserved.payroll_uuid,edge.payrollId);
+        const current=(await h.get(`batches/${batch.id}`)).batch;
+        const beforeRetry=h.outbound.length;
+        await h.post(path,{...body,version:current.version},h.owner,409);
+        assert.equal(h.outbound.length,beforeRetry,'resending the current batch never contacts Gusto');
+        const recovered=await h.post(path+'/confirm',{});
+        assert.equal(recovered.handoff.id,reserved.id);
+        assert.equal(recovered.handoff.status,'sent');
+        assert.equal(recovered.confirmed,false);
+        assert.equal(edge.writes.length,1,'recovering the original run never writes the amounts again');
+        assert.equal((await h.get(`batches/${batch.id}`)).batch.status,'approved');
       }
     }finally{await h.close();}
   }

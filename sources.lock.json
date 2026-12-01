@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "7f0df2b02a00b22207d7c1acfa150b17e6e29dfb9f920654c68c56fecc900cbc",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "2b3ce3de12e6a019213420b227a56576a5f2ca50bf66d4e236a72baadf34eabe",
       "executable": false
     },
     "DEMO.md": {
@@ -5344,7 +5344,7 @@
       "executable": false
     },
     "tests/coaster-payroll.test.mjs": {
-      "sha256": "c11d443e84d053e565a8d95ae43770095879d6865133c40050a4a49594101590",
+      "sha256": "7bcdcd0cec1bffdc6576f86fc60c2cc6524f3eab3a2a52df8554493e840b48b8",
       "executable": false
     },
     "tests/coaster-pdf.test.mjs": {
