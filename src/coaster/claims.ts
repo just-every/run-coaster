@@ -1,6 +1,6 @@
 import { all, authority, commit, need, sha256Hex, type Sql } from './session';
 import { can } from './permissions';
-import { event, ruleEvent } from './events';
+import { event, queueExpenseAlert, ruleEvent } from './events';
 import { categories, pricedItem, type Allocation, type ItemInput } from './items';
 import { prepareItemInput, requestFields } from './coding/automatic/intake';
 import { feedbackForEdit, humanObservation, suggestionSelect, suggestionViews } from './coding/automatic/storage';
@@ -256,6 +256,9 @@ async function submission(db: D1Database, claim: Claim, by: string, auth: Sql, h
     ...(!workflow && configured.chain ? [freezeChain(db, claim.id, revision, configured.chain.id, configured.chain.steps)] : []),
     db.prepare('UPDATE c_claims SET status=?,revision=?,approver_email=?,on_behalf_of=?,total_minor=?,version=version+1,updated_at=? WHERE id=?').bind(approved ? 'approved' : 'submitted', revision, routed?.email ?? approver, routed?.on_behalf_of ?? onBehalfOf, total, at, claim.id),
     history(revision === 1 ? 'claim-submitted' : 'claim-resubmitted', { revision, totalMinor: total, exceptions: exceptions.length, note, approver, onBehalfOf }),
+    approved
+      ? queueExpenseAlert(db, 'approved', claim.id, [claim.employee_email], at)
+      : queueExpenseAlert(db, 'submitted', claim.id, resolved?.tasks.map(task => task.email) ?? [approver], at),
     ...individual.writes(claim.id,revision),
     ...(byRule ? ruleApproval(db, claim.id, revision, rule!, claim.currency) : []),
     ...(byAgent&&!byRule?[

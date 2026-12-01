@@ -79,5 +79,5 @@ export async function nextWorkflow(db:D1Database,kind:'claim'|'request',id:strin
  const remaining=active.filter(t=>t!==task),stage=task.stage+1;
  const resolved=advance&&remaining.length===0&&stage<plan.stages.length?await resolveStage(db,plan.stages[stage],employee,timezone):null;
  const next=remaining[0]??resolved?.tasks[0]??null;
- return {task,next,final:!next,guards:resolved?.guards??[],writes:[db.prepare("UPDATE c_workflow_tasks SET status='approved' WHERE kind=? AND record_id=? AND revision=? AND slot=?").bind(kind,id,revision,task.slot),...(resolved?insertTasks(db,kind,id,revision,stage,tasks.length,resolved.tasks):[])]};
+ return {task,next,final:!next,activated:resolved?.tasks.map(task=>task.email)??[],guards:resolved?.guards??[],writes:[db.prepare("UPDATE c_workflow_tasks SET status='approved' WHERE kind=? AND record_id=? AND revision=? AND slot=?").bind(kind,id,revision,task.slot),...(resolved?insertTasks(db,kind,id,revision,stage,tasks.length,resolved.tasks):[])]};
 }

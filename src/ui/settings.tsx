@@ -29,6 +29,8 @@ import { ReceiptEmailSettings } from './receipt-email';
 import type { ViewProps } from './claims';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const EMAIL_FREQUENCIES = [{ value: 'immediate', label: 'Immediate email' }, { value: 'digest', label: 'Daily digest' }];
+const OPTIONAL_EMAIL_FREQUENCIES = [{ value: 'off', label: 'Off' }, ...EMAIL_FREQUENCIES];
 
 const US_ZONES = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']].map(([value, label]) => ({ value, label: `${label} (${value})` }));
 
@@ -41,6 +43,7 @@ export function Settings({ state, reload }: ViewProps) {
   const managers = state.members.filter((m: D) => m.is_manager && m.active);
   const mileageNow = b?.mileage_rates.filter((r: D) => r.effective_from <= today()).at(-1);
   const zones = b && !US_ZONES.some(z => z.value === b.timezone) ? [...US_ZONES, { value: b.timezone, label: b.timezone }] : US_ZONES;
+  const alerts = state.expenseAlerts;
   return <Work className="settings">
     <PageHead title="Settings" line={owner ? b ? `${b.name} · ${b.currency} · ${b.timezone}${mileageNow ? ` · mileage ${rate(mileageNow.rate_thousandths, b.currency)} a mile` : ''}` : 'Name the business first; categories and people follow.' : auditorOnly ? 'History and audit packs. Auditors read every record and change nothing.' : 'Your agent keys. The owner manages the business, categories and people.'} />
     <p className="notice" role="status" aria-live="polite">{notice}</p>
@@ -69,11 +72,25 @@ export function Settings({ state, reload }: ViewProps) {
       </Form></div>
     </Section>}
     </div>
+    {alerts && <Section title="Expense email alerts">
+      <p className="muted">Immediate emails go out on the next hourly check outside your quiet hours. Daily digests collect alerts through 9:00 a.m. in your time zone and go out after quiet hours end.</p>
+      <Form key={alerts.version} label="Save email alerts" onSubmit={async v => {
+        await call('settings/expense-alerts', { ...v, version: alerts.version });
+        await saved('Email alert preferences saved.');
+      }}>
+        <Field label="Claim submissions to review" name="submissions" defaultValue={alerts.submissions} options={OPTIONAL_EMAIL_FREQUENCIES} />
+        <Field label="Decisions on your claims" name="decisions" defaultValue={alerts.decisions} options={OPTIONAL_EMAIL_FREQUENCIES} />
+        <Field label="Expense reminders" name="reminders" defaultValue={alerts.reminders} options={EMAIL_FREQUENCIES} />
+        <Field label="Your time zone" name="timezone" defaultValue={alerts.timezone} maxLength={64} hint="For example America/Los_Angeles" />
+        <Field label="Quiet hours start" name="quietFrom" type="number" min={0} max={23} defaultValue={alerts.quietFrom} hint="Use 0–23. Set both hours the same for no quiet hours." />
+        <Field label="Quiet hours end" name="quietUntil" type="number" min={0} max={23} defaultValue={alerts.quietUntil} />
+      </Form>
+    </Section>}
     {!auditorOnly && !state.actor.delegate && <Delegates state={state} reload={reload} onNotice={setNotice} />}
     {b && (roles.employee || roles.finance || owner) && <Allowances state={state} reload={reload} onNotice={setNotice} />}
     {(owner || roles.finance) && b && <CaptureWindow />}
     {(owner || roles.finance) && b && <Section title="Reminders">
-      <p className="muted">Coaster emails whoever owes something (a receipt, a submission, a held claim, an answer or a decision) on the business days you set after it first opens, on US business days outside quiet hours ({b.timezone}), escalates what stays undone, and stops once it is done.</p>
+      <p className="muted">Coaster reminds whoever owes a receipt, submission, answer or decision on the US business days you set. These quiet hours ({b.timezone}) apply to escalations and to people who have yet to save personal email preferences.</p>
       <Form label="Save reminders" onSubmit={async v => { await call('settings/reminders', v); await saved('Reminders saved.'); }}>
         <Field label="Remind after these business days" name="days" defaultValue={b.reminder_days.join(', ')} hint="Up to five rising numbers, such as 2, 5, 10" />
         <Field label="Quiet from (hour)" name="quietFrom" inputMode="numeric" defaultValue={String(b.quiet_from)} hint="0 to 23" />

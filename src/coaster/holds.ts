@@ -4,7 +4,7 @@ import { receiptSignals } from './receipt-signals';
 import { evidencedPolicyReview } from './policy-review-evidence';
 import { policyConfiguration, policyStill } from './policy-configuration';
 import { all, authority, commit, type Sql } from './session';
-import { event } from './events';
+import { event, queueExpenseAlert } from './events';
 import { claimNumber, claimItems, claimState, insertClaim, loadClaim, type Claim } from './claims';
 import { categories } from './items';
 import { findExceptions, missingFields } from './exceptions';
@@ -65,6 +65,8 @@ export async function approveWithHold(db: D1Database, actor: Actor, claim: Claim
     event(db, actor, 'claim-split', { claim: claim.id }, { revision: claim.revision, held: hold.length, heldClaim: heldId, reason, onBehalfOf }),
     event(db, actor, 'claim-approved', { claim: claim.id }, { revision, reason: override ?? '', preApprovalOverride: override, exceptionsAcknowledged: exceptions.length, onBehalfOf }),
     event(db, actor, 'claim-held', { claim: heldId }, { from: claim.id, fromNumber: claimNumber(claim.number), fromRevision: claim.revision, items: hold, reason, onBehalfOf }),
+    queueExpenseAlert(db, 'approved', claim.id, [claim.employee_email], at),
+    queueExpenseAlert(db, 'held', heldId, [claim.employee_email], at),
   );
   await commit(db, all(authority(actor, task?.role ?? 'manager'), claimState(claim.id, claim.version, ['submitted']), guard, chainState(chain, claim.id, claim.revision)), writes);
   return loadClaim(db, claim.id);
@@ -104,6 +106,7 @@ export async function releaseHold(db: D1Database, actor: Actor, id: string, b: D
     db.prepare("UPDATE c_claims SET status='approved',revision=1,total_minor=?,version=version+1,updated_at=? WHERE id=?").bind(total, at, claim.id),
     auditSample(db, claim.id, 1),
     event(db, actor, 'hold-released', { claim: claim.id }, { revision: 1, reason, preApprovalOverride: override, totalMinor: total, exceptionsAcknowledged: exceptions.length, onBehalfOf }),
+    queueExpenseAlert(db, 'approved', claim.id, [claim.employee_email], at),
   ]);
   return loadClaim(db, id);
 }

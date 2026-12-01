@@ -2,7 +2,7 @@ import { tasksFor } from './workflow-routing';
 import { decideWorkflowClaim } from './workflow-decisions';
 import { all, authority, commit, need } from './session';
 import { needRow, rowAuthority } from './permissions';
-import { event } from './events';
+import { event, queueExpenseAlert } from './events';
 import { claimState, loadClaim } from './claims';
 import { approveWithHold } from './holds';
 import { preApprovalOverride } from './requests';
@@ -47,6 +47,8 @@ export async function decide(db: D1Database, actor: Actor, id: string, b: Data, 
     ...(next ? [advanceChain(db, chain!)] : []),
     ...(b.decision === 'approved' && !next ? [auditSample(db, claim.id, claim.revision)] : []),
     event(db, actor, next ? 'claim-step-approved' : `claim-${b.decision}`, { claim: claim.id }, { ...context, revision: claim.revision, ...(chain ? { step: chain.position + 1, steps: chain.steps.length, nextApprover: next?.approver ?? null } : {}), reason: recorded, preApprovalOverride: override, exceptionsAcknowledged: b.decision === 'approved' ? exceptions.length : 0, onBehalfOf }),
+    next ? queueExpenseAlert(db, 'submitted', claim.id, [next.approver], at)
+      : queueExpenseAlert(db, b.decision, claim.id, [claim.employee_email], at),
   ]);
   return loadClaim(db, id);
 }

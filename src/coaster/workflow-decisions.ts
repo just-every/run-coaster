@@ -1,5 +1,5 @@
 import { all, authority, commit } from './session';
-import { event } from './events';
+import { event, queueExpenseAlert } from './events';
 import { claimState, loadClaim, type Claim } from './claims';
 import { approveWithHold } from './holds';
 import { preApprovalOverride } from './requests';
@@ -32,6 +32,9 @@ export async function decideWorkflowClaim(db:D1Database,actor:Actor,claim:Claim,
   db.prepare('UPDATE c_claims SET status=?,approver_email=?,on_behalf_of=?,version=version+1,updated_at=? WHERE id=?').bind(approved&&!route.final?'submitted':b.decision,approved?route.next?.email??claim.approver_email:claim.approver_email,approved?route.next?.on_behalf_of??null:claim.on_behalf_of,at,claim.id),
   ...(approved&&route.final?[auditSample(db,claim.id,claim.revision)]:[]),
   event(db,actor,approved&&!route.final?'claim-step-approved':`claim-${b.decision}`,{claim:claim.id},{...context,revision:claim.revision,slot:route.task.slot,stage:route.task.stage,stages:plan.stages.length,nextApprover:route.next?.email??null,onBehalfOf,reason:override??reason,exceptionsAcknowledged:approved?exceptions.length:0,workflowVersion:plan.version}),
+  ...(approved && !route.final
+    ? route.activated.length ? [queueExpenseAlert(db, 'submitted', claim.id, route.activated, at)] : []
+    : [queueExpenseAlert(db, b.decision, claim.id, [claim.employee_email], at)]),
  ]);
  return loadClaim(db,claim.id);
 }

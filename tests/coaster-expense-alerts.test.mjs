@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { agency, harness } from './harness.mjs'
+
+test('NOTIFY-001 personal email follows routed recipients, local quiet hours and a daily digest across hourly replay', async () => {
+  // D1 checks session expiry on its real clock. Use a future Monday and
+  // Tuesday with standard US time and no federal holidays.
+  const year = new Date().getUTCFullYear() + 1
+  const mondayDate = 8 + (8 - new Date(Date.UTC(year, 0, 8)).getUTCDay()) % 7
+  const january = day => `${year}-01-${String(day).padStart(2, '0')}`
+  const monday = january(mondayDate), tuesday = january(mondayDate + 1)
+  const h = await harness({ clock: Date.parse(monday + 'T12:00:00Z') })
+  try {
+    const t = await agency(h)
+    const path = 'settings/expense-alerts'
+    const sam = 'sam@harbourfinch.example', priya = 'priya@harbourfinch.example'
+    const defaults = (await h.get('state', t.alex)).expenseAlerts
+    assert.deepEqual(defaults, {
+      submissions: 'off', decisions: 'off', reminders: 'immediate', timezone: 'Australia/Sydney',
+      quietFrom: 20, quietUntil: 8, version: 0,
+    })
+    const employee = { ...defaults, decisions: 'digest', reminders: 'digest', timezone: 'America/New_York', quietUntil: 10 }
+    const reviewer = { ...defaults, submissions: 'immediate', timezone: 'America/Los_Angeles', quietUntil: 9 }
+    await h.post(path, { ...employee, timezone: 'Imaginary/Zone' }, t.sam, 400)
+    await h.post(path, { ...employee, quietUntil: 24 }, t.sam, 400)
+    await h.post(path, employee, '', 401)
+    await h.post(path, { ...employee, email: 'alex@harbourfinch.example' }, t.sam)
+    await h.post(path, employee, t.sam, 409)
+    assert.deepEqual((await h.get('state', t.sam)).expenseAlerts, { ...employee, version: 1 })
+    assert.deepEqual((await h.get('state', t.alex)).expenseAlerts, defaults)
+    await h.post(path, reviewer, t.priya)
+    await h.post(path, reviewer, t.jordan)
+    await h.post('settings/reminders', { days: '1', quietFrom: '20', quietUntil: '8', escalateAfter: '' })
+
+    const submit = async (title, cookie = t.sam) => {
+      const draft = await h.post('claims', { title }, cookie)
+      const edited = await h.post(`claims/${draft.id}/items`, {
+        version: draft.version, kind: 'mileage', date: january(2), merchant: title,
+        distance: '10', allocations: [{ category: t.c.car }],
+      }, cookie)
+      return h.post(`claims/${draft.id}/submit`, { version: edited.version }, cookie)
+    }
+    const returnClaim = (claim, status = 200) => h.post(`claims/${claim.id}/decision`, {
+      revision: claim.revision, version: claim.version, decision: 'returned', reason: 'Please verify the dates',
+    }, t.priya, status)
+    const tick = async (at, copies = 1) => {
+      const before = h.messages.length
+      const worker = await h.mf.getWorker()
+      await Promise.all(Array.from({ length: copies }, () => worker.scheduled({ scheduledTime: new Date(at), cron: '17 * * * *' })))
+      return h.messages.slice(before)
+    }
+    const number = claim => `CL-${String(claim.number).padStart(4, '0')}`
+    const digest = 'Coaster daily expense digest'
+    const checkMail = (messages, to, subjects) => {
+      assert.deepEqual(messages.map(m => [m.to, m.subject]), subjects.map(subject => [[to], subject]))
+    }
+
+    const first = await submit('First trip')
+    const second = await submit('Second trip')
+    const pending = await submit('Still pending')
+    const resolvedLater = await submit('Resolved during quiet hours', t.alex)
+    await returnClaim(first)
+    await returnClaim(first, 409)
+    await returnClaim(second)
+    assert.deepEqual(await tick(monday + 'T13:17:00Z'), [], 'no digest before 09:00 New York time')
+    assert.deepEqual(await tick(monday + 'T14:17:00Z'), [], 'quiet hours defer the digest past 09:00')
+    const decisions = await tick(monday + 'T15:17:00Z', 2)
+    checkMail(decisions, sam, [digest])
+    assert.deepEqual([...decisions[0].text.matchAll(/Claim returned: (CL-\d+)/g)].map(match => match[1]), [number(first), number(second)])
+    for (const claim of [first, second]) assert.ok(decisions[0].text.includes(`/app#/claims/${claim.id}`))
+    assert.deepEqual(await tick(monday + 'T16:17:00Z'), [], 'the reviewer is still in Los Angeles quiet hours')
+    checkMail(await tick(monday + 'T17:17:00Z', 2), priya, [first, second, pending, resolvedLater].map(c => `Claim submitted: ${number(c)}`))
+    assert.deepEqual(await tick(monday + 'T17:17:00Z'), [])
+
+    assert.deepEqual(await tick(tuesday + 'T13:17:00Z'), [], 'reminders are due in Sydney but both recipients are quiet')
+    await returnClaim(resolvedLater)
+    assert.deepEqual(await tick(tuesday + 'T14:17:00Z'), [])
+    const reminderDigest = await tick(tuesday + 'T15:17:00Z', 2)
+    checkMail(reminderDigest, sam, [digest])
+    for (const claim of [first, second]) assert.ok(reminderDigest[0].text.includes(`Submit ${number(claim)}`))
+    assert.deepEqual(await tick(tuesday + 'T16:17:00Z'), [])
+    checkMail(await tick(tuesday + 'T17:17:00Z', 2), priya, [`Reminder: Decide ${number(pending)}`])
+    assert.deepEqual(await tick(tuesday + 'T17:17:00Z'), [], 'replay never sends a digest, decision or reminder twice')
+    const attempts = h.outbound.filter(r => r.headers['idempotency-key']?.startsWith('expense-alert-'))
+    assert.equal(attempts.length, 7)
+    assert.equal(new Set(attempts.map(r => r.headers['idempotency-key'])).size, attempts.length)
+    const accepted = (await h.db.prepare('SELECT status,provider_message_id FROM c_expense_alert_deliveries').all()).results
+    assert.equal(accepted.length, attempts.length)
+    assert.ok(accepted.every(d => d.status === 'accepted' && d.provider_message_id))
+  } finally {
+    await h.close()
+  }
+})

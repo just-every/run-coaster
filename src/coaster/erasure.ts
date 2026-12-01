@@ -168,6 +168,7 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
     // Their bank token and last four (PAY-002); the history lines name only an opaque account id.
     sql('UPDATE c_bank_accounts SET previous_id=NULL WHERE member_email=?', address),
     sql('DELETE FROM c_bank_accounts WHERE member_email=?', address),
+    ...['c_expense_alerts', 'c_expense_alert_deliveries', 'c_expense_alert_preferences'].map(t => sql(`DELETE FROM ${t} WHERE member_id=?`, member.member_id)),
     ...['c_escalations', 'c_reminders'].map(t => sql(`DELETE FROM ${t} WHERE key IN (SELECT key FROM c_reminder_items WHERE person=?)`, address)),
     sql('DELETE FROM c_reminder_items WHERE person=?', address),
     sql('UPDATE c_members SET approver_email=NULL WHERE approver_email=?', address),

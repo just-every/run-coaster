@@ -8,6 +8,23 @@ export function event(db: D1Database, actor: Actor, action: string, target: { cl
 }
 
 /** A history line written under a name rather than by a signed-in actor: the approval rule's "rule vN" (APPROVE-004). */
-export function ruleEvent(db: D1Database, by: string, action: string, target: { claim?: string; batch?: string }, detail: Data = {}) {
-  return db.prepare('INSERT INTO c_events(id,seq,at,actor_email,action,claim_id,batch_id,detail) VALUES(?,(SELECT COALESCE(MAX(seq),0)+1 FROM c_events),?,?,?,?,?,?)').bind(uid(), now(), by, action, target.claim ?? null, target.batch ?? null, JSON.stringify(detail));
+export function ruleEvent(db: D1Database, by: string, action: string, target: { claim?: string; batch?: string }, detail: Data = {}, when?: { sql: string; params: unknown[] }) {
+  return db.prepare(`INSERT INTO c_events(id,seq,at,actor_email,action,claim_id,batch_id,detail)
+    SELECT ?,(SELECT COALESCE(MAX(seq),0)+1 FROM c_events),?,?,?,?,?,?${when ? ` WHERE ${when.sql}` : ''}`)
+    .bind(uid(), now(), by, action, target.claim ?? null, target.batch ?? null, JSON.stringify(detail), ...(when?.params ?? []));
+}
+
+export type DecisionAlert = 'approved' | 'returned' | 'rejected' | 'held';
+export type ExpenseAlertKind = 'submitted' | DecisionAlert | 'reminder';
+
+/** Queue alongside the guarded claim event, or once per reminder step. Resolve addresses
+ * through this installation's people and keep only opaque member IDs in the outbox. */
+export function queueExpenseAlert(db: D1Database, kind: ExpenseAlertKind, claim: string, to: string[], at: string, reminder?: { key: string; step: number; age: number }) {
+  return db.prepare(`INSERT INTO c_expense_alerts(id,member_id,claim_id,kind,created_at,reminder_key,reminder_step,business_days)
+    SELECT lower(hex(randomblob(16))),m.member_id,?,?,?,?,?,?
+    FROM c_members m LEFT JOIN c_expense_alert_preferences p ON p.member_id=m.member_id
+    WHERE m.active=1 AND m.email IN (SELECT value FROM json_each(?))
+      AND CASE ? WHEN 'submitted' THEN p.submissions<>'off' WHEN 'reminder' THEN 1 ELSE p.decisions<>'off' END
+    ON CONFLICT(reminder_key,reminder_step) DO NOTHING`)
+    .bind(claim, kind, at, reminder?.key ?? null, reminder?.step ?? null, reminder?.age ?? null, JSON.stringify(to), kind);
 }
