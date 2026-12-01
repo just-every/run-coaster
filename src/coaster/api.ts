@@ -56,7 +56,7 @@ import { revokeDelegation, saveDelegation } from './delegation';
 import { actingAs, grantDelegate, revokeDelegate } from './delegates';
 import { createRequest, decideRequest, reassignRequest } from './requests';
 import { advancesFor, decideAdvance, linkAdvance, payAdvance, recordReturn, requestAdvance } from './advances';
-import { approveBatch, createBatch, markReimbursed, releaseBatch, removeFromBatch } from './batches';
+import { approveBatch, createBatch, markReimbursed, recordPaymentRecovery, releaseBatch, removeFromBatch } from './batches';
 import { batchFile, periodFile, saveExportTemplate } from './exports';
 import { agentContext, agentProposal, acceptProposal, createAgentKey, declineProposal, proposal, proposeBatch, proposeClaim, revokeAgentKey } from './agents';
 import { batchDetail, claimDetail, receiptFile, workspace } from './views';
@@ -245,6 +245,8 @@ api.post('/api/coaster/batches/:id/remove', as(async (a, c) => removeFromBatch(d
 api.post('/api/coaster/batches/:id/approve', as(async (a, c) => approveBatch(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/batches/:id/release', as(async (a, c) => releaseBatch(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/batches/:id/paid', as(async (a, c) => markReimbursed(db(c), a, param(c, 'id'), await body(c))));
+api.post('/api/coaster/batches/:id/return', as(async (a, c) => recordPaymentRecovery(db(c), a, param(c, 'id'), await body(c), 'return')));
+api.post('/api/coaster/batches/:id/replacement', as(async (a, c) => recordPaymentRecovery(db(c), a, param(c, 'id'), await body(c), 'replace')));
 const file = (c: C) => param(c, 'file').split('.') as [string, string];
 api.get('/api/coaster/batches/:id/:file{(accounting|reimbursements)\\.(csv|xlsx)|accounting\\.iif}', as(async (a, c) => batchFile(db(c), a, param(c, 'id'), ...file(c), c.req.query('template') || undefined, runtimeBindings(c.env).AUTH_ORIGIN)));
 api.get('/api/coaster/exports/:file{(accounting|reimbursements)\\.(csv|xlsx)|accounting\\.iif}', as(async (a, c) => periodFile(db(c), a, ...file(c), c.req.query(), runtimeBindings(c.env).AUTH_ORIGIN)));

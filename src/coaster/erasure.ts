@@ -5,6 +5,7 @@ import { retireD1ImportCustody, type D1Sql } from '../modules/import-kit/src/d1/
 import { authority, need } from './session';
 import { event } from './events';
 import { claimNumber } from './claims';
+import { reimbursementDue } from './batches';
 import { holdOn } from './retention';
 import { erasureContext } from './imports/jobs';
 import { HISTORY_SOURCES } from './imports/cards';
@@ -32,7 +33,7 @@ const ADDRESS: [string, string[]][] = [
   ['c_card_match_rules', ['set_by']], ['c_card_match_generations', ['employee_email']],
   ['c_revisions', ['submitted_by']],
   ['c_decisions', ['actor_email', 'on_behalf_of']],
-  ['c_batches', ['created_by', 'prepared_by', 'reviewed_by', 'first_released_by', 'released_by', 'paid_by']],
+  ['c_batches', ['created_by', 'prepared_by', 'reviewed_by', 'first_released_by', 'released_by', 'paid_by', 'paid_reference']],
   ['c_events', ['actor_email']],
   ['c_proposals', ['for_email', 'decided_by']],
   ['c_requests', ['employee_email', 'approver_email', 'on_behalf_of', 'submitted_by', 'decided_by', 'decided_on_behalf_of']],
@@ -93,8 +94,8 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
   requireThat(member, 'Person not found', 404);
   requireThat(member.active === 0, `Deactivate ${member.name} before erasing their personal data`, 409);
   requireThat(!await db.prepare("SELECT 1 FROM oa_operators WHERE lower(email)=? AND role='owner'").bind(address).first(), 'The owner cannot be erased', 409);
-  const claims = (await db.prepare('SELECT id,number,employee_email,status,total_minor FROM c_claims WHERE employee_email=? ORDER BY number').bind(address).all<{ id: string; number: number; employee_email: string; status: string; total_minor: number }>()).results;
-  const unpaid = claims.filter(c => !['reimbursed', 'rejected'].includes(c.status));
+  const claims = (await db.prepare(`SELECT id,number,employee_email,status,total_minor,${reimbursementDue('c_claims.id')} AS payment_returned FROM c_claims WHERE employee_email=? ORDER BY number`).bind(address).all<{ id: string; number: number; employee_email: string; status: string; total_minor: number; payment_returned: number }>()).results;
+  const unpaid = claims.filter(c => c.payment_returned || !['reimbursed', 'rejected'].includes(c.status));
   requireThat(!unpaid.length, `${member.name} still has unpaid claims (${unpaid.map(c => claimNumber(c.number)).join(', ')}); pay, reject or remove them first`, 409);
   requireThat(!await db.prepare("SELECT 1 FROM c_requests WHERE employee_email=? AND status='submitted'").bind(address).first(), `${member.name} has a spend request waiting for a decision`, 409);
   // A cash advance still waiting, unpaid or with excess owed is an open financial record (CLAIM-004).
@@ -139,7 +140,7 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
     bankAccounts: await count('c_bank_accounts WHERE member_email=?', address),
   };
   const retained = { subject, claims: claims.map(c => ({ claim: claimNumber(c.number), status: c.status, totalMinor: c.total_minor })), receiptSha256: receipts, kept: RETAINED };
-  const state = sql("EXISTS(SELECT 1 FROM c_members WHERE email=? AND active=0) AND NOT EXISTS(SELECT 1 FROM c_claims WHERE employee_email=? AND status NOT IN ('reimbursed','rejected')) AND NOT EXISTS(SELECT 1 FROM c_legal_holds WHERE released_at IS NULL AND (scope='business' OR (scope='person' AND member_email=?)))", address, address, address);
+  const state = sql(`EXISTS(SELECT 1 FROM c_members WHERE email=? AND active=0) AND NOT EXISTS(SELECT 1 FROM c_claims WHERE employee_email=? AND (status NOT IN ('reimbursed','rejected') OR ${reimbursementDue('c_claims.id')})) AND NOT EXISTS(SELECT 1 FROM c_legal_holds WHERE released_at IS NULL AND (scope='business' OR (scope='person' AND member_email=?)))`, address, address, address);
   const guard = authority(actor, 'owner');
   const check = sql(`INSERT INTO c_guard SELECT CASE WHEN (${guard.sql}) AND (${state.sql}) THEN 1 ELSE 0 END`, ...guard.params, ...state.params!);
   const native: D1Sql[] = [

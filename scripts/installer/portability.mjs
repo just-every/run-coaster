@@ -12,11 +12,48 @@ import { validateCodingArchive } from './coding-archive.mjs';
 import { validateAccountingCorrectionsArchive } from './accounting-corrections-archive.mjs';
 import { validateStatementArchive } from './statement-archive.mjs';
 import { validateExpenseAlertArchive } from './expense-alert-archive.mjs';
+import bankReturnCodes from '../../src/coaster/bank/return-codes.json' with { type: 'json' };
 
 const refuse = code => { throw new PortabilityError('coaster_' + code, 409); };
 const check = (ok, code) => { if (!ok) refuse(code); };
 /** Staged BLOB cells arrive encoded ({blob: base64}) or as bytes. */
 const bytes = cell => cell && typeof cell === 'object' && typeof cell.blob === 'string' ? Buffer.from(cell.blob, 'base64') : Buffer.from(cell instanceof ArrayBuffer ? new Uint8Array(cell) : cell ?? []);
+
+function validateReimbursementRecovery(events, batches, batchClaims, claims, payrollHandoffs) {
+  const recoveries = events.filter(e => ['reimbursement-returned', 'reimbursement-replaced'].includes(e.action));
+  if (!recoveries.length) return;
+  const validDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  const paidBatches = new Map(batches.filter(b => b.status === 'reimbursed' && b.paid_reference && validDay(b.paid_on)).map(b => [b.id, b]));
+  const payroll = new Set(payrollHandoffs.map(h => h.batch_id));
+  const byClaim = new Map(claims.map(c => [c.id, c]));
+  const payable = new Map(batchClaims.filter(c => c.amount_minor > 0).map(c => [c.claim_id, c]));
+  const states = new Map();
+  for (const event of recoveries.sort((a, b) => a.seq - b.seq)) {
+    const batch = paidBatches.get(event.batch_id), row = payable.get(event.claim_id), claim = byClaim.get(event.claim_id);
+    const detail = JSON.parse(event.detail);
+    check(batch && row?.batch_id === batch.id && claim?.batch_id === batch.id && claim.status === 'reimbursed' && !payroll.has(batch.id)
+      && detail?.amountMinor === row.amount_minor && detail.originalReference === batch.paid_reference
+      && detail.claim === `CL-${String(claim.number).padStart(4, '0')}`, 'reimbursement_recovery');
+    const state = states.get(claim.id) ?? {};
+    if (event.action === 'reimbursement-returned') {
+      check(!state.returned && bankReturnCodes.some(code => code.value === detail.code && code.label === detail.reason)
+        && validDay(detail.returnedOn) && detail.returnedOn >= batch.paid_on, 'reimbursement_return');
+      state.returned = [detail.code, detail.reason, detail.returnedOn];
+    } else {
+      check(state.returned && !state.replacement && typeof detail.reference === 'string' && detail.reference.trim()
+        && detail.reference !== batch.paid_reference && validDay(detail.paidOn) && detail.paidOn >= state.returned[2], 'reimbursement_replacement');
+      state.replacement = [detail.reference, detail.paidOn];
+    }
+    states.set(claim.id, state);
+  }
+  const byPayee = new Map();
+  for (const row of payable.values()) {
+    const key = JSON.stringify([row.batch_id, byClaim.get(row.claim_id)?.employee_email]);
+    const state = JSON.stringify(states.get(row.claim_id) ?? null);
+    check(!byPayee.has(key) || byPayee.get(key) === state, 'reimbursement_payee');
+    byPayee.set(key, state);
+  }
+}
 
 /** Read-only checks on the staged archive before any row is written. */
 export async function validateCoasterArchive(read, manifest) {
@@ -90,6 +127,7 @@ export async function validateCoasterArchive(read, manifest) {
   for (const k of keys) check(batchClaims.some(x => x.batch_id === k.batch_id && x.claim_id === k.claim_id), 'reimbursement_key');
   if((await read('c_import_card_undo')).length)throw new PortabilityError('coaster_import_card_undo',409);
   const cards=await read('c_cards'), charges=await read('c_card_charges'), files=await read('c_statement_files'), events=await read('c_events');
+  validateReimbursementRecovery(events, batches, batchClaims, claims, await read('c_payroll_handoffs'));
   await validateStatementArchive(read);
   for(const card of cards) check(/^\d{4}$/.test(card.last4),'card_last_four');
   const undone=await read('c_card_charge_undo_history');

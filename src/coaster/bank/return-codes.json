@@ -1,0 +1,8 @@
+[
+  { "value": "R02", "label": "The bank account is closed" },
+  { "value": "R03", "label": "The bank could not find the account" },
+  { "value": "R04", "label": "The bank account number is invalid" },
+  { "value": "R16", "label": "The bank account is frozen or restricted" },
+  { "value": "R20", "label": "The account cannot receive ACH payments" },
+  { "value": "R23", "label": "The recipient refused the payment" }
+]

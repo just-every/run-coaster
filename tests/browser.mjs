@@ -60,6 +60,7 @@ const phases = {
   },
   'receipt-agents': async () => (await import('./journeys/browser-receipt-agents.mjs')).runReceiptAgentJourney(),
   'policy-agent': async () => (await import('./journeys/browser-policy-agent.mjs')).runPolicyAgentJourney(),
+  'payment-recovery': async () => (await import('./browser-payment-recovery.mjs')).paymentRecoveryJourney(),
   signals: async () => (await import('./journeys/browser-signal-investigation.mjs')).runSignalJourney(),
   desktop: async () => {
     // Each journey owns its installation, provider fixture and evidence files.

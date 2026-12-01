@@ -145,6 +145,7 @@ jobs:
           - journey: cash
           - journey: receipt-agents
           - journey: policy-agent
+          - journey: payment-recovery
           - journey: signals
           - journey: desktop
           - journey: preparations

@@ -10,6 +10,7 @@ import { isCardExpense, isReimbursable } from './card-expenses';
 import { normalDescriptor } from './cards/statement';
 import { advanceNumber, advancesUnchanged, appliedTo } from './advances';
 import { batchNotHeld, requireBatchNotHeld, requireNotHeld, heldAmong } from './bank/holds';
+import bankReturnCodes from './bank/return-codes.json';
 import { isoDate, now, optionalText, requireThat, text, uid, type Actor, type Data } from './types';
 
 export type Batch = { id: string; number: number; status: string; currency: string; total_minor: number; version: number; created_by: string; created_at: string; prepared_by: string | null; reviewed_by: string | null; reviewed_at: string | null; paid_reference: string | null; paid_on: string | null; paid_by: string | null; first_released_by: string | null; first_released_at: string | null; released_by: string | null; released_at: string | null };
@@ -228,6 +229,81 @@ export async function markReimbursed(db: D1Database, actor: Actor, id: string, b
     db.prepare("UPDATE c_batches SET status='reimbursed',paid_reference=?,paid_on=?,paid_by=?,version=version+1 WHERE id=?").bind(reference, paidOn, actor.email, id),
     db.prepare("UPDATE c_claims SET status='reimbursed',version=version+1,updated_at=? WHERE batch_id=? AND status='batched'").bind(at, id),
     event(db, actor, 'batch-reimbursed', { batch: id }, { reference, paidOn, note: optionalText(b.note, 'Note', 500) }),
+  ]);
+  return loadBatch(db, id);
+}
+
+export { bankReturnCodes };
+
+/** A return reopens only the amount the batch paid on this claim. The original claim and expense keys stay settled. */
+export function paymentRecovery(events: Data[], amountMinor?: number) {
+  const returned = events.find(e => e.action === 'reimbursement-returned')?.detail;
+  if (!returned) return null;
+  const replacement = events.find(e => e.action === 'reimbursement-replaced')?.detail;
+  const amount = amountMinor ?? returned.amountMinor;
+  return {
+    amountMinor: amount, dueMinor: replacement ? 0 : amount, code: returned.code, reason: returned.reason,
+    returnedOn: returned.returnedOn, originalReference: returned.originalReference,
+    replacement: replacement ? { reference: replacement.reference, paidOn: replacement.paidOn } : null,
+  };
+}
+
+/** SQL for a claim whose recorded reimbursement has been returned and is still due. */
+export const reimbursementDue = (claimId: string) => `COALESCE((SELECT r.action FROM c_events r
+  WHERE r.claim_id=${claimId} AND r.action IN ('reimbursement-returned','reimbursement-replaced')
+  ORDER BY r.seq DESC LIMIT 1)='reimbursement-returned',0)`;
+
+export async function canRecoverPayment(db: D1Database, batch: Batch) {
+  return batch.status === 'reimbursed' && !!batch.paid_reference && !!batch.paid_on
+    && !await db.prepare('SELECT 1 FROM c_payroll_handoffs WHERE batch_id=?').bind(batch.id).first();
+}
+
+/** Finance reconciles an off-platform return or its once-only replacement against the original employee payment. */
+export async function recordPaymentRecovery(db: D1Database, actor: Actor, id: string, b: Data, action: 'return' | 'replace') {
+  need(actor, 'finance');
+  requireThat(actor.kind === 'person' && !actor.delegate, 'Sign in as finance to record a reimbursement recovery', 403);
+  const batch = await loadBatch(db, id);
+  requireThat(b.version === batch.version, 'The batch changed; reload and try again', 409);
+  requireThat(await canRecoverPayment(db, batch), 'Only payments recorded outside payroll can be recovered here', 409);
+
+  const employee = text(b.employee, 'Employee', 254);
+  const { results: claims } = await db.prepare(`SELECT bc.claim_id,bc.amount_minor,c.number,c.version,
+    (SELECT json_extract(e.detail,'$.returnedOn') FROM c_events e WHERE e.claim_id=bc.claim_id AND e.batch_id=bc.batch_id AND e.action='reimbursement-returned') AS returned_on,
+    EXISTS(SELECT 1 FROM c_events e WHERE e.claim_id=bc.claim_id AND e.batch_id=bc.batch_id AND e.action='reimbursement-replaced') AS replaced
+    FROM c_batch_claims bc JOIN c_claims c ON c.id=bc.claim_id
+    WHERE bc.batch_id=? AND c.employee_email=? AND bc.amount_minor>0 ORDER BY c.number`).bind(id, employee)
+    .all<{ claim_id: string; amount_minor: number; number: number; version: number; returned_on: string | null; replaced: number }>();
+  requireThat(claims.length, 'This employee has no payment in the batch', 404);
+
+  let detail: Data;
+  if (action === 'return') {
+    requireThat(claims.every(c => !c.returned_on), 'A bank return has already been recorded for this payment', 409);
+    const code = bankReturnCodes.find(option => option.value === b.code);
+    requireThat(code, 'Choose a bank return code');
+    const returnedOn = isoDate(b.returnedOn, 'Returned on');
+    requireThat(returnedOn >= batch.paid_on!, 'The return date must be on or after the original payment date');
+    detail = { code: code.value, reason: code.label, returnedOn };
+  } else {
+    requireThat(claims.every(c => c.returned_on && !c.replaced), 'This payment has no outstanding bank return to replace', 409);
+    const reference = text(b.reference, 'Replacement payment reference', 200), paidOn = isoDate(b.paidOn, 'Paid on');
+    requireThat(reference !== batch.paid_reference, 'Use the reference from the replacement payment');
+    requireThat(claims.every(c => paidOn >= c.returned_on!), 'The replacement date must be on or after the bank return date');
+    detail = { reference, paidOn };
+  }
+
+  // The batch version fences both events and the claim updates, including simultaneous submissions from different tabs.
+  const at = now(), claimIds = JSON.stringify(claims.map(c => c.claim_id));
+  const samePayee: Sql = {
+    sql: `(SELECT COUNT(*) FROM c_claims c JOIN json_each(?) expected
+      ON c.id=json_extract(expected.value,'$.claim_id') AND c.version=json_extract(expected.value,'$.version')
+      WHERE c.employee_email=? AND c.status='reimbursed' AND c.batch_id=?)=?`,
+    params: [JSON.stringify(claims.map(({ claim_id, version }) => ({ claim_id, version }))), employee, id, claims.length],
+  };
+  await commit(db, all(authority(actor, 'finance'), batchState(id, batch.version, 'reimbursed'), samePayee), [
+    db.prepare('UPDATE c_batches SET version=version+1 WHERE id=?').bind(id),
+    db.prepare('UPDATE c_claims SET version=version+1,updated_at=? WHERE id IN (SELECT value FROM json_each(?))').bind(at, claimIds),
+    ...claims.map(c => event(db, actor, action === 'return' ? 'reimbursement-returned' : 'reimbursement-replaced',
+      { claim: c.claim_id, batch: id }, { ...detail, claim: claimNumber(c.number), amountMinor: c.amount_minor, originalReference: batch.paid_reference })),
   ]);
   return loadBatch(db, id);
 }

@@ -3,7 +3,7 @@ import type { Feed } from './feeds/model';
 import { business, type Business } from './settings';
 import { needRow } from './permissions';
 import { nextDay, startOf } from './audit';
-import { csv } from './batches';
+import { csv, reimbursementDue } from './batches';
 import { claimNumber } from './claims';
 import { decimal, isoDate, requireThat, type Actor, type Data } from './types';
 import { businessDaysBetween } from './business-days';
@@ -48,18 +48,27 @@ const builders: Record<Name, (db: D1Database, b: Business, p: Period) => Promise
     }
     return {columns:['Feed','Feed ID','Delivery date','Coverage','Delivery time zone','Deadline with grace','Source file'],rows,totals,totalRow:['Total','','',rows.length,'','','']};
   },
-  /** Every approved claim not yet reimbursed, aged in whole business-time-zone days from its approval to today, and every
-   * held claim (APPROVE-005) the employee has not resubmitted yet, aged from its hold. */
+  /** Aging starts at approval, an expense hold, or the bank's return date for a replacement still due. */
   async aging(db, b, p) {
-    const { results } = await db.prepare(`SELECT c.number,c.employee_email,c.status,c.total_minor,d.at AS since FROM c_claims c JOIN c_decisions d ON d.claim_id=c.id AND d.revision=c.revision AND ${finalApproval('d')} WHERE c.status IN ('approved','batched') UNION ALL SELECT number,employee_email,'held',total_minor,held_at FROM c_claims WHERE held_from IS NOT NULL AND status='returned' AND revision=0 ORDER BY since,number`).all<Data>();
+    const { results } = await db.prepare(`SELECT c.number,c.employee_email,c.status,c.total_minor,d.at AS since
+      FROM c_claims c JOIN c_decisions d ON d.claim_id=c.id AND d.revision=c.revision AND ${finalApproval('d')}
+      WHERE c.status IN ('approved','batched')
+      UNION ALL SELECT number,employee_email,'held',total_minor,held_at
+      FROM c_claims WHERE held_from IS NOT NULL AND status='returned' AND revision=0
+      UNION ALL SELECT c.number,c.employee_email,'replacement due',bc.amount_minor,json_extract(e.detail,'$.returnedOn')
+      FROM c_claims c JOIN c_batch_claims bc ON bc.claim_id=c.id AND bc.batch_id=c.batch_id
+      JOIN c_events e ON e.claim_id=c.id AND e.batch_id=bc.batch_id AND e.action='reimbursement-returned'
+      WHERE c.status='reimbursed' AND ${reimbursementDue('c.id')}
+      ORDER BY since,number`).all<Data>();
     const buckets = Object.fromEntries(BUCKETS.map(([, label]) => [label, { claims: 0, amountMinor: 0 }]));
     const rows = results.map(c => {
-      const approved = localDate(c.since, b.timezone), days = daysBetween(approved, p.today), bucket = BUCKETS.find(([limit]) => days <= limit)![1];
+      const since = c.status === 'replacement due' ? c.since : localDate(c.since, b.timezone);
+      const days = Math.max(0, daysBetween(since, p.today)), bucket = BUCKETS.find(([limit]) => days <= limit)![1];
       buckets[bucket].claims++; buckets[bucket].amountMinor += c.total_minor;
-      return [claimNumber(c.number), c.employee_email, approved, days, bucket, c.status, decimal(c.total_minor)];
+      return [claimNumber(c.number), c.employee_email, since, days, bucket, c.status, decimal(c.total_minor)];
     });
     const amountMinor = results.reduce((n, c) => n + c.total_minor, 0);
-    return { columns: ['Claim', 'Employee', 'Approved or held', 'Days waiting', 'Bucket', 'Status', 'Amount'], rows, totals: { claims: rows.length, amountMinor, buckets }, totalRow: ['Total', '', '', '', '', rows.length, decimal(amountMinor)] };
+    return { columns: ['Claim', 'Employee', 'Approved, held or returned', 'Days waiting', 'Bucket', 'Status', 'Amount'], rows, totals: { claims: rows.length, amountMinor, buckets }, totalRow: ['Total', '', '', '', '', rows.length, decimal(amountMinor)] };
   },
   /** Each decision made in the period, timed from its revision's submission to the decision, per person or rule who decided. */
   async 'cycle-time'(db, b, p) {

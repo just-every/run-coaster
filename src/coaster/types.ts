@@ -47,7 +47,8 @@ export function email(value: unknown, label = 'Email'): string {
 }
 export function isoDate(value: unknown, label = 'Date'): string {
   const day = text(value, label, 10);
-  requireThat(/^\d{4}-\d{2}-\d{2}$/.test(day) && new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) === day, `${label} must be a real date (YYYY-MM-DD)`);
+  const parsed = new Date(day + 'T00:00:00Z');
+  requireThat(/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day, `${label} must be a real date (YYYY-MM-DD)`);
   return day;
 }
 

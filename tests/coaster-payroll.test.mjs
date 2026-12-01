@@ -52,7 +52,10 @@ test('Payroll preserves the reviewed split, waits for exact provider confirmatio
     assert.equal((await h.post(root+'/confirm',{})).confirmed,true);
     assert.equal((await h.post(root+'/confirm',{})).confirmed,true,'confirmed readback is idempotent');
     for(const id of t.claims)assert.equal((await h.get(`claims/${id}`,t.employee)).claim.status,'reimbursed');
-    assert.equal((await h.get(`batches/${batch.id}`)).batch.paid_reference,`Gusto ${edge.payrollId}`);
+    const paid = await h.get(`batches/${batch.id}`,t.finance);
+    assert.equal(paid.batch.paid_reference,`Gusto ${edge.payrollId}`);
+    assert.deepEqual(paid.bankReturnCodes,[]);
+    await h.post(`batches/${batch.id}/return`,{version:paid.batch.version,employee:t.memberEmail,code:'R03',returnedOn:'2031-06-14'},t.finance,409);
     const history=(await h.get('history')).lines.filter(e=>e.action.startsWith('payroll-')||e.action==='batch-reimbursed');
     assert.deepEqual(history.map(e=>e.action),['payroll-connected','payroll-employee-mapped','payroll-prepare-requested','payroll-handoff-reserved','payroll-handoff-sent','batch-reimbursed']);
     assert.ok(history.every((e,i)=>e.actor_email==='owner@harbourfinch.example'&&e.at&&e.channel==='app'&&e.agent===null&&(!i||e.seq>history[i-1].seq)));
