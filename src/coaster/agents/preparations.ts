@@ -8,6 +8,7 @@ import { flatten, itemFields } from '../coding/automatic/model';
 import { proposeCoding, proposalView } from '../coding/automatic/engine';
 import { targetSuggestions } from '../coding/automatic/storage';
 import { closeStatements, closeStatementStamp } from './close-statements';
+import { closeAccruals, closeJournal, closeJournalFile, closePostingStamp } from './close-journal';
 import { isoDate, now, requireThat, text, uid, type Actor, type Data } from '../types';
 
 function native(actor: Actor) {
@@ -21,7 +22,8 @@ const stampSql = `SELECT json_array(
  ${closeStatementStamp},
  (SELECT group_concat(s) FROM (SELECT email||':'||COALESCE(department_id,'') AS s FROM c_members ORDER BY email)),
  (SELECT group_concat(s) FROM (SELECT id||':'||name AS s FROM c_departments ORDER BY id))) AS stamp`;
-const stampGuard = (stamp: string): Sql => ({ sql: `(${stampSql})=?`, params: [stamp] });
+const journalStampSql = `SELECT json_array((${stampSql}),(${closePostingStamp})) AS stamp`;
+const stampGuard = (query: string, stamp: string): Sql => ({ sql: `(${query})=?`, params: [stamp] });
 async function save(db: D1Database, actor: Actor, kind: string, payload: Data, guard: Sql) {
   const id = uid(), label = `${payload.preparation === 'close' ? 'Month-end' : payload.preparation === 'expense' ? 'Expense' : 'Trip'} preparation agent`;
   const condition = all(authority(actor, payload.preparation === 'close' ? 'owner' : 'employee'), guard);
@@ -38,15 +40,8 @@ export async function prepareClose(db: D1Database, actor: Actor, b: Data) {
   native(actor); need(actor, 'owner');
   const from = isoDate(b.from, 'Period start'), to = isoDate(b.to, 'Period end');
   requireThat(from <= to && from.slice(0, 7) === to.slice(0, 7), 'Choose a period within one month');
-  const before = (await db.prepare(stampSql).first<{ stamp: string }>())!.stamp, settings = await requireBusiness(db);
-  const departments = (await db.prepare(`SELECT COALESCE(d.name,'Unassigned') AS department,
-    COUNT(DISTINCT c.id) AS claims,COUNT(*) AS expenses,SUM(i.amount_minor) AS amountMinor,
-    SUM(CASE WHEN i.kind='receipt' AND i.receipt_id IS NULL AND (c.status<>'draft' OR c.employee_email=?) THEN 1 ELSE 0 END) AS missingEvidence,
-    SUM(CASE WHEN c.status IN ('draft','returned') THEN i.amount_minor ELSE 0 END) AS unsubmittedMinor
-    FROM c_items i JOIN c_claims c ON c.id=i.claim_id LEFT JOIN c_members m ON m.email=c.employee_email
-    LEFT JOIN c_departments d ON d.id=m.department_id
-    WHERE i.spent_on>=? AND i.spent_on<=? AND c.status IN ('draft','returned','submitted')
-    GROUP BY COALESCE(d.name,'Unassigned') ORDER BY department`).bind(actor.email, from, to).all<Data>()).results;
+  const before = (await db.prepare(journalStampSql).first<{ stamp: string }>())!.stamp, settings = await requireBusiness(db);
+  const departments = await closeAccruals(db, actor.email, from, to);
   const pending = (await db.prepare(`SELECT DISTINCT c.id,c.number,c.status FROM c_claims c JOIN c_items i ON i.claim_id=c.id
     WHERE c.status='submitted' AND i.spent_on>=? AND i.spent_on<=? ORDER BY c.number`).bind(from, to).all<Data>()).results;
   const cardEvidence = await closeStatements(db, actor, from, to);
@@ -55,7 +50,7 @@ export async function prepareClose(db: D1Database, actor: Actor, b: Data) {
   const ownInbox = await db.prepare(`SELECT COUNT(*) AS n FROM c_capture_receipts r WHERE r.owner_email=? AND NOT EXISTS(SELECT 1 FROM c_capture_lifecycle l WHERE l.receipt_id=r.id AND l.kind IN ('discarded','merged')) AND NOT EXISTS(SELECT 1 FROM c_items i JOIN c_receipts a ON a.id=i.receipt_id WHERE a.capture_receipt_id=r.id)`).bind(actor.email).first<{n:number}>();
   const checklist = [
     { label: `${ownInbox!.n} unattached originals in your private inbox; other employees’ private originals are not inspected`, citation: '/app#/claims' },
-    ...departments.map(d => ({ label: `${d.department}: ${d.claims} pending claims, ${d.expenses} expenses; ${d.missingEvidence} missing receipts on visible claims`, amountMinor: d.amountMinor, citation: `/api/coaster/reports/unsubmitted?from=${from}&to=${to}`, detail: d })),
+    ...departments.map(d => ({ label: `${d.department}: ${d.expenses} eligible expenses across ${d.claims} claims; ${d.missingEvidence} missing receipts on visible claims`, amountMinor: d.amountMinor, citation: `/api/coaster/reports/unsubmitted?from=${from}&to=${to}`, detail: d })),
     ...pending.map(c => ({ label: `CL-${String(c.number).padStart(4, '0')}: awaiting approval`, citation: `/app#/claims/${c.id}` })),
     { label: 'Recorded statement evidence only; complete provider-feed coverage is unverified', citation: '/app#/settings' },
     ...cardEvidence.statements.map(s => ({ label: `${s.card.issuer} ····${s.card.last4} · ${s.period.start ?? 'unknown start'} to ${s.period.end ?? 'unknown end'}: ${s.verified ? 'native reconciliation verified' : 'reconciliation unverified'}; ${s.status}; ${s.unresolved} unresolved differences${s.periodKnown ? '' : '; period boundaries unverified'}`, citation: `/api/coaster/statements/reconciliations/${s.id}`, statement: s })),
@@ -63,9 +58,22 @@ export async function prepareClose(db: D1Database, actor: Actor, b: Data) {
     ...payments.map(p => ({ label: `RB-${String(p.number).padStart(4, '0')}: payment recorded ${p.paid_on}; ledger clearance unverified`, citation: `/app#/batches/${p.id}` })),
     { label: `Cutoff ${to} in ${settings.timezone}; ${cutoff!.outsidePeriod} pending expenses outside this period excluded`, citation: '/api/coaster/reports/unsubmitted' },
     { label: 'Review missing evidence and chase owners through the existing follow-up workflow; no chase sent by this proposal', citation: '/app#/settings' },
-    { label: 'Accrual proposal only. Ledger clearance and QuickBooks posting require a connected ledger.', citation: '/app#/batches' },
+    { label: 'Finance can post the reviewed accrual in its ledger. Ledger clearance remains unverified.', citation: '/app#/batches' },
   ];
-  return save(db, actor, 'batch', { preparation: 'close', title: `Close checklist ${from} to ${to}`, from, to, currency: settings.currency, departments, cardEvidence, checklist, claims: [], sourceStamp: await sha256Hex(before), accrualMinor: departments.reduce((n, d) => n + d.amountMinor, 0), note: 'Owner review required; nothing posted or sent.' }, stampGuard(before));
+  return save(db, actor, 'batch', { preparation: 'close', title: `Close checklist ${from} to ${to}`, from, to, currency: settings.currency, departments, cardEvidence, checklist, claims: [], sourceStamp: await sha256Hex(before), accrualMinor: departments.reduce((n, d) => n + d.amountMinor, 0), accrualJournal: closeJournal(to, departments), note: 'Owner review required; nothing posted or sent.' }, stampGuard(journalStampSql, before));
+}
+
+/** Download the same journal that the owner reviewed, while its inputs still match. */
+export async function downloadCloseJournal(db: D1Database, actor: Actor, id: string) {
+  native(actor); need(actor, 'owner');
+  const row = await db.prepare(`SELECT payload, (${journalStampSql}) AS stamp FROM c_proposals
+    WHERE id=? AND for_email=? AND status IN ('proposed','accepted')
+    AND json_extract(payload,'$.preparation')='close'`).bind(id, actor.email).first<{ payload: string; stamp: string }>();
+  requireThat(row, 'Accrual journal not found', 404);
+  const payload = JSON.parse(row.payload);
+  requireThat(payload.accrualJournal, 'Prepare a new checklist to download its accrual journal', 409);
+  requireThat(await sha256Hex(row.stamp) === payload.sourceStamp, 'Close inputs changed; prepare a new checklist', 409);
+  return closeJournalFile(payload.accrualJournal, payload.currency);
 }
 
 async function ownDraft(db: D1Database, actor: Actor, id: string) {
@@ -173,9 +181,10 @@ export async function acceptPreparation(db: D1Database, actor: Actor, p: Data) {
   let result: string | null = null, closeInputs: Sql | undefined;
   if (b.preparation === 'close') {
     need(actor, 'owner');
-    const current = (await db.prepare(stampSql).first<{ stamp: string }>())!.stamp;
+    const query = b.accrualJournal ? journalStampSql : stampSql;
+    const current = (await db.prepare(query).first<{ stamp: string }>())!.stamp;
     requireThat(await sha256Hex(current) === b.sourceStamp, 'Close inputs changed; prepare a new checklist', 409);
-    closeInputs = stampGuard(current); guards.push(closeInputs);
+    closeInputs = stampGuard(query, current); guards.push(closeInputs);
   }
   else if (b.preparation === 'expense') {
     const claim = await ownDraft(db, actor, b.sourceClaim);

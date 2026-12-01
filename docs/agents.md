@@ -182,6 +182,13 @@ own unattached-original count is included. **Accept checklist** records owner
 review. It creates no batch, posts no accrual and sends no chase. A changed input
 requires a fresh proposal.
 
+Open **Review proposal and citations** to download the balanced accrual CSV in
+the business currency. It uses the month's last day as the journal date and
+totals eligible open card spend and submitted expenses by department for the
+selected dates. Known postings are excluded. The most recent reviewed checklist
+also offers its CSV under **Prepare month-end checklist**. Finance maps the
+account labels to its ledger accounts and posts the reviewed journal manually.
+
 These preparations require the person's own native session. Agent keys and
 delegates cannot create or decide them; a key cannot read their payloads.
 QuickBooks posting and clearance, travel-tool and calendar context, connected

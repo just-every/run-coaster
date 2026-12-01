@@ -62,7 +62,8 @@ export async function workspace(db: D1Database, actor: Actor) {
     members: can(actor, 'people') ? members.results : (members.results as Data[]).filter(m => m.email === actor.email),
     departments: await departments(db),
     escalationChains: can(actor, 'policy') ? await escalationChains(db) : [],
-    proposals: (proposals.results as Data[]).map(p => ({ ...p, payload: JSON.parse(p.payload) })),
+    proposals: (proposals.results as Data[]).map(p => ({ ...p, payload: JSON.parse(p.payload) } as Data))
+      .filter(p => p.payload.preparation !== 'close' || (actor.roles.owner && !actor.delegate)),
     agentKeys: actor.delegate ? [] : keys.results,
     batches: can(actor, 'readAll') ? batches.results : [],
     exportTemplates: can(actor, 'exportFiles') ? await exportTemplates(db) : [],

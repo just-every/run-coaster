@@ -14,7 +14,7 @@ export async function runPreparationJourney() {
 const evidence = resolve(process.env.COASTER_EVIDENCE ?? '.cache/agent-preparation-proof')
 await mkdir(evidence,{recursive:true})
 let root=process.env.COASTER_AGENT_ROOT, origin=process.env.COASTER_AGENT_ORIGIN, server, browser
-const results=[], tag=Date.now(), month=process.env.COASTER_AGENT_MONTH ?? '2026-05'
+const results=[], journals=new Map(), tag=Date.now(), month=process.env.COASTER_AGENT_MONTH ?? '2026-05'
 async function shot(page,name,width) {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`no overflow: ${name} ${width}`)
   await assertAccessible(page,`${name} ${width}`)
@@ -107,8 +107,10 @@ try {
           assert.match(displayed,/External ledger clearance unverified/)
         }
         rec=await ownerDoor(`statements/reconciliations/${rec.id}/resolve`,{line:2,resolution:'credit',note:'Synthetic refund reviewed'})
-        await closeStrip.getByRole('button',{name:'Accept checklist',exact:true}).click()
+        await closeStrip.getByRole('button',{name:/Download accrual journal/}).click()
         await closeStrip.getByRole('alert').filter({hasText:'Close inputs changed'}).waitFor()
+        await closeStrip.getByRole('button',{name:'Accept checklist',exact:true}).click()
+        await closeStrip.locator(':scope > [role=alert]').filter({hasText:'Close inputs changed'}).waitFor()
         await shot(owner.page,'month-end-stale-review',width)
         const current=(await api(owner.context,origin,'state')).proposals.find(p=>p.payload.preparation==='close')
         await ownerDoor(`proposals/${current.id}/decline`,{})
@@ -128,10 +130,28 @@ try {
           assert.match(displayed,/Resolved/)
           assert.match(displayed,/External ledger clearance unverified/)
         }
-        const batchesBefore=(await api(owner.context,origin,'state')).batches.length
+        const [year, calendarMonth]=month.split('-').map(Number)
+        const statementEnd=new Date(Date.UTC(year,calendarMonth,0)).toISOString().slice(0,10)
+        const journalButton=closeStrip.getByRole('button',{name:/Download accrual journal/})
+        const reviewing=owner.page.waitForEvent('download')
+        await journalButton.click()
+        const journal=await reviewing
+        assert.equal(journal.suggestedFilename(),`coaster-accrual-${statementEnd}.csv`)
+        const journalCsv=await readFile(await journal.path(),'utf8')
+        assert.ok(journalCsv.includes(`"${statementEnd}","Unassigned","Accrued card expenses"`))
+        const beforeReview=await api(owner.context,origin,'state')
+        const closeProposal=beforeReview.proposals.find(p=>p.status==='proposed'&&p.payload.preparation==='close')
         await closeStrip.getByRole('button',{name:'Accept checklist',exact:true}).click()
         await closeStrip.waitFor({state:'detached'})
-        assert.equal((await api(owner.context,origin,'state')).batches.length,batchesBefore)
+        const reviewed=owner.page.waitForEvent('download')
+        await refreshed.getByRole('button',{name:/Download accrual journal/}).click()
+        assert.equal(await readFile(await (await reviewed).path(),'utf8'),journalCsv)
+        const afterReview=await api(owner.context,origin,'state')
+        const reviewedProposal=afterReview.proposals.find(p=>p.id===closeProposal.id)
+        assert.equal(reviewedProposal.status,'accepted')
+        assert.deepEqual(reviewedProposal.payload.accrualJournal,closeProposal.payload.accrualJournal)
+        journals.set(reviewedProposal.id,reviewedProposal.payload.accrualJournal)
+        assert.equal(afterReview.batches.length,beforeReview.batches.length)
         await page.goto(origin+'/app#/claims');await page.reload()
         await page.getByRole('button',{name:'New claim',exact:true}).click()
         const dismiss=page.getByRole('button',{name:'Close new claim',exact:true})
@@ -215,7 +235,13 @@ try {
     await command(root,['export','--output','exports/close-evidence.rer'])
     const archive=join(root,'exports/close-evidence.rer'), exported=await records(archive)
     const table=name=>rows(exported).filter(r=>r.table===name).map(r=>r.row)
-    assert.ok(table('c_proposals').some(p=>JSON.parse(p.payload).cardEvidence?.statements.some(s=>s.verified)))
+    const proposals = table('c_proposals')
+    assert.ok(proposals.some(p=>JSON.parse(p.payload).cardEvidence?.statements.some(s=>s.verified)))
+    for(const [id,journal] of journals) {
+      const archived=proposals.find(p=>p.id===id)
+      assert.equal(archived?.status,'accepted')
+      assert.deepEqual(JSON.parse(archived.payload).accrualJournal,journal)
+    }
     assert.ok(table('c_card_statement_resolutions').length>0)
     assert.ok(table('c_card_ledger').length>0)
     assert.ok(table('c_events').some(e=>e.action==='proposal-accepted'))
