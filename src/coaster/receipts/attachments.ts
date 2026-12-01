@@ -18,8 +18,8 @@ export const attachedSql = `SELECT i.id AS itemId,c.id AS claimId,c.version,c.st
  FROM c_items i JOIN c_receipts a ON a.id=i.receipt_id JOIN c_claims c ON c.id=i.claim_id WHERE a.capture_receipt_id=?`;
 
 const EDITABLE = ['draft', 'returned'];
-const editableCashClaim = `FROM c_capture_cash_drafts d JOIN c_claims c ON c.id=d.claim_id
- WHERE d.receipt_id=? AND c.employee_email=? AND c.status IN ('draft','returned')`;
+const cashDraftClaim = `FROM c_capture_cash_drafts d JOIN c_claims c ON c.id=d.claim_id
+ WHERE d.receipt_id=? AND c.employee_email=? AND c.status='draft'`;
 
 function receiptAlias(db: D1Database, id: string, claimId: string, alias: string) {
   return db.prepare(`INSERT INTO c_receipts(id,claim_id,owner_email,name,media_type,size,sha256,bytes,source,uploaded_by,uploaded_at,capture_receipt_id)
@@ -36,7 +36,7 @@ export async function createExpenseFromReceipt(db: D1Database, actor: Actor, id:
   const { sequence, at } = await terminal(db, actor, id, b, ['expectedSequence', 'date', 'merchant', 'amount', 'category', 'currency', 'manualRate', 'salesTax', 'request']);
   requireThat(!await db.prepare(attachedSql).bind(id).first(), 'This receipt is already attached to an expense; reload the inbox', 409);
   requireThat(typeof b.category === 'string' && b.category, 'Choose an expense category');
-  const draft = await db.prepare(`SELECT c.id, c.version ${editableCashClaim}`).bind(id, actor.email).first<{ id: string; version: number }>();
+  const draft = await db.prepare(`SELECT c.id, c.version ${cashDraftClaim}`).bind(id, actor.email).first<{ id: string; version: number }>();
   const claimId = draft?.id ?? uid(), itemId = uid(), alias = uid();
   const title = 'Receipt expense', business = await requireBusiness(db);
   const input = { ...b, kind: 'receipt' };
@@ -52,9 +52,9 @@ export async function createExpenseFromReceipt(db: D1Database, actor: Actor, id:
 
   await commit(db, all(authority(actor, 'employee'), openOriginal(actor, id, sequence, at),
     { sql: `NOT EXISTS(${attachedSql})`, params: [id] },
-    { sql: `(SELECT c.id ${editableCashClaim}) IS ?`, params: [id, actor.email, draft?.id ?? null] },
+    { sql: `(SELECT c.id ${cashDraftClaim}) IS ?`, params: [id, actor.email, draft?.id ?? null] },
     { sql: 'EXISTS(SELECT 1 FROM c_business WHERE id=1 AND currency=?)', params: [business.currency] },
-    ...(draft ? [claimState(claimId, draft.version, EDITABLE)] : []),
+    ...(draft ? [claimState(claimId, draft.version, ['draft'])] : []),
     ...(request ? [{ sql: "EXISTS(SELECT 1 FROM c_requests WHERE id=? AND employee_email=? AND status='approved')", params: [request, actor.email] }] : []),
     automatic.guard, coding.guard), [
     ...(!draft ? [insertClaim(db, claimId, actor.email, title, business.currency, null), event(db, actor, 'claim-created', { claim: claimId }, { title })] : []),
@@ -64,7 +64,7 @@ export async function createExpenseFromReceipt(db: D1Database, actor: Actor, id:
     ...humanObservation(db, automatic.target, requestFields(input), item.spent_on),
     attachmentLine(db, actor, id, sequence, at, claimId, itemId),
     claimTotal(db, claimId),
-    event(db, actor, 'expense-added', { claim: claimId }, { item: itemId, merchant: item.merchant, amountMinor: item.amount_minor, request }),
+    event(db, actor, 'expense-added', { claim: claimId }, { item: itemId }),
   ]);
   return loadClaim(db, claimId);
 }

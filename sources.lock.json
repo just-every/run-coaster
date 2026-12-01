@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "118c8495c78a0ed8c87adbb7053720e37c7dd1b0851d42497d7a4bb021d54aeb",
+      "sha256": "72a3fd0ee7d88ff209110d33628b186ff3e6284d3eb60f00f25a57fafa0d5210",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "107a94dddde874a8dfcad051cca456fdf87c40a19e3139d6275f577a9fbdca43",
+      "sha256": "563d44c9d5e62d74e23db33045acc1717bed9c9a38cdb56993bff80067df6d97",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "26fa0ad57cf5228ea6c77489b421a1c0396acb2a2b35a0d61845e99e195c4bdb",
+      "sha256": "2c98dd717ae16e30e1683882a45beade9e289d05cc789fddd2726df51959a5fb",
       "executable": false
     },
     "DEMO.md": {
@@ -2060,7 +2060,7 @@
       "executable": false
     },
     "src/coaster/receipts/attachments.ts": {
-      "sha256": "49ed98d7e764a62828218c59e69fdd67f83a3e1a3578b0682187e95ac14f08ed",
+      "sha256": "8f7c4c271c2d32d73d1201d66f17e8b92fc9aa0ca0f941ecc69b01da27e1766e",
       "executable": false
     },
     "src/coaster/receipts/card-matching.ts": {
@@ -4840,7 +4840,7 @@
       "executable": false
     },
     "src/ui/history.ts": {
-      "sha256": "e3ef2d0834df3e69ce64f9b9e7898db2af40f753dfc66b4999c6edfd5a584638",
+      "sha256": "e8c16c8d3993764fe640c5199d8a9fb46ae3d93ddb2f1ef2522cd64a67a8edb2",
       "executable": false
     },
     "src/ui/icons.tsx": {
@@ -4900,7 +4900,7 @@
       "executable": false
     },
     "src/ui/quick-expense.tsx": {
-      "sha256": "c742dc9ff6781250b13c0fb50e2e0b5b6ed0179a01e034d3341a14e359830d58",
+      "sha256": "024947a717a69569f93f13c592f60e54af13222bf3884be0ee381b84a64559d8",
       "executable": false
     },
     "src/ui/quickbooks.tsx": {
@@ -7508,7 +7508,7 @@
       "executable": false
     },
     "tests/journeys/screens-cash-attachment.mjs": {
-      "sha256": "d9aed01d913af8c398a1d6f663d8cee047255186de5845505401e3e6850bb84d",
+      "sha256": "b2daf6e4540731f244a1738b4e3c75d72fcc69e03b0d3e9925977b6f6a0acdf9",
       "executable": false
     },
     "tests/journeys/screens-installation-concur.mjs": {

@@ -50,7 +50,7 @@ export async function createExpenseJourney(browser, root, origin, evidence, shot
       assert.equal(result.status(), 200, await result.text())
       const claim = await result.json()
       if (cash) assert.equal(claim.id, reservation)
-      await employee.page.waitForURL(`**/#/claims/${claim.id}`)
+      await employee.page.waitForURL(origin + `/app#/claims/${claim.id}`)
       await employee.page.getByRole('link', { name: `Open receipt ${name}`, exact: true }).waitFor()
 
       const replay = await employee.context.request.post(origin + endpoint, { headers: { origin }, data: result.request().postDataJSON() })
@@ -59,6 +59,7 @@ export async function createExpenseJourney(browser, root, origin, evidence, shot
       assert.equal(detail.claim.status, 'draft')
       assert.equal(detail.claim.total_minor, 6450)
       assert.equal(detail.items.length, 1, 'save and replay leave one expense')
+      assert.equal(detail.receipts.length, 1, 'save and replay leave one claim receipt alias')
       const [item] = detail.items
       assert.equal(item.merchant, merchant)
       assert.equal(item.spent_on, cash ? original.cashDraft.expense_date : '2026-10-20')
@@ -71,6 +72,14 @@ export async function createExpenseJourney(browser, root, origin, evidence, shot
       assert.equal(after.attachment.itemId, item.id)
       assert.deepEqual(after.lifecycle.map(event => event.kind), ['attached'])
       assert.equal((await api(employee.context, origin, 'state')).claims.length, before.length + (cash ? 0 : 1))
+      const owner = await session(browser, root, origin, 'owner', width)
+      try {
+        const privateDraft = await owner.context.request.get(origin + `/api/coaster/claims/${claim.id}`)
+        assert.equal(privateDraft.status(), 403)
+        for (const query of [merchant, name, original.sha256]) {
+          assert.deepEqual((await api(owner.context, origin, `history?q=${encodeURIComponent(query)}`)).lines, [])
+        }
+      } finally { await owner.context.close() }
     } finally { await employee.context.close() }
   }
 }

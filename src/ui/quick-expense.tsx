@@ -9,7 +9,7 @@ export function QuickExpense({ state, reload, initial, receipt, title = 'Add an 
   const trips = state.requests.filter((r: D) => r.employee_email === state.actor.email && r.status === 'approved').map((r: D) => ({ value: r.id, label: r.title }));
   const schedule = state.business.auto_submit;
   const [currency, setCurrency] = useState(initial?.currency ?? state.business.currency);
-  const cashDraft = ['draft', 'returned'].includes(receipt?.cashDraft?.claim_status) ? receipt?.cashDraft : null;
+  const cashDraft = receipt?.cashDraft?.claim_status === 'draft' ? receipt.cashDraft : null;
   return <Section title={title}>
     {receipt
       ? <p className="muted">{cashDraft ? 'This expense will use the cash draft already prepared for this receipt.' : 'This expense will open in a new draft claim.'} Approvers and finance can see this receipt once the expense is submitted.</p>
