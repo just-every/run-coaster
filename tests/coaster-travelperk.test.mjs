@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { validateMailArchive } from '../scripts/installer/mail-archive.mjs'
 import { agency, harness } from './harness.mjs'
 import { deliverMail, receiptAddress, receiptMail } from './fixtures/receipt-email.mjs'
 import { confirmation, travelStatement } from './fixtures/travelperk.mjs'
@@ -113,5 +115,19 @@ test('INTEG-001 a forwarded TravelPerk confirmation opens one private Denver tri
       <p>Trip ID: TP-RANGE</p><p>Destination: Denver, CO</p><p>Trip dates: 2026-10-06 to 2026-10-08</p>` }))
     const range = (await proposals()).find(p => p.status === 'proposed')
     assert.deepEqual([range.payload.from, range.payload.to], ['2026-10-06', '2026-10-08'])
+
+    const read = async table => (await h.db.prepare(`SELECT * FROM ${table}`).all()).results
+    const receiptsForArchive = await read('c_capture_receipts'), messages = await read('c_receipt_mail_messages')
+    const bucket = await h.mf.getR2Bucket('COASTER_RECEIPTS')
+    const objects = await Promise.all([...receiptsForArchive, ...messages].map(async row => {
+      const bytes = Buffer.from(await (await bucket.get(row.object_key)).arrayBuffer())
+      return { key: row.object_key, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }
+    }))
+    await validateMailArchive(read, objects, receiptsForArchive, messages)
+    const archived = await read('c_proposals')
+    const changed = archived.find(p => p.id === proposal.id)
+    changed.payload = JSON.stringify({ ...JSON.parse(changed.payload), sourceReceipt: (await proposals(t.alex))[0].payload.sourceReceipt })
+    await assert.rejects(validateMailArchive(table => table === 'c_proposals' ? archived : read(table), objects, receiptsForArchive, messages),
+      error => error.code === 'coaster_travelperk_evidence')
   } finally { await h.close() }
 })

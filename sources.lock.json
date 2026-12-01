@@ -276,7 +276,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "2bd613e27aff7e415ceab543adad9b03bd32d5b6e2983e67943f4ad1c8573d76",
+      "sha256": "02bda42989bed45833283cf19d31ce57c740f79d22b05b4326d5c4383c574291",
       "executable": false
     },
     ".gitignore": {
@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f9cf3d255c5578f4c522d1cae1257081833032991e6777284a18966cce37a72f",
+      "sha256": "1e1348e7796f5b46f12d199d2ee3a142dfdb9c93281aa73057fc328f52fe2393",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "457d1c983d9e020ef4c654229e96a3a4f409a22a13ddcbfffc276c380395fa46",
+      "sha256": "931a19d681b95c9097c7e8b983dd602d20f7398a072988e62f3ad88bc34b5ea8",
       "executable": false
     },
     "DEMO.md": {
@@ -5224,11 +5224,11 @@
       "executable": false
     },
     "tests/browser-runtime.mjs": {
-      "sha256": "499735093eb8620a87817e8b0bdd433cd8a5741b5bb98ed6c4e5827696927cbd",
+      "sha256": "696447ca270b6c14dd98c8e2ce7e8b6115372ddaf30b967f55548d26535aeac6",
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "7e2b2a66d902a786ea28965a0dc13906e893b161b37b8933725f08bdd5409da5",
+      "sha256": "e8e8b0893190f3db88594cf8cf8857032c83b6c473032b1f7b00c42c9022f2ee",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
@@ -5388,7 +5388,7 @@
       "executable": false
     },
     "tests/coaster-travelperk.test.mjs": {
-      "sha256": "a112a950dc941713931ef54cab4cc8f9da3232c13c047bf78757e8b5880a5340",
+      "sha256": "223be4f8a082d1c74a80f5974a3b3d4788d2f298e5c486bccae1380dfad76757",
       "executable": false
     },
     "tests/coaster-worker.ts": {
@@ -7549,6 +7549,10 @@
     },
     "tests/journeys/browser-signal-investigation.mjs": {
       "sha256": "f309e6f5e57f9f43ee6aaf80541fed291c4dfd44162cde56e4b8cdac95d3b2b4",
+      "executable": false
+    },
+    "tests/journeys/browser-travelperk.mjs": {
+      "sha256": "844240612a7744abba66e68d6052390acda9aaf45d726589ebb166db348f78d6",
       "executable": false
     },
     "tests/journeys/card-custody-1.mjs": {
