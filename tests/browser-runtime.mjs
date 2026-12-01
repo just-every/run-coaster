@@ -50,11 +50,11 @@ export async function command(root,args,{expected=0,env={}}={}){
   return clean(result.stdout+result.stderr)
 }
 
-async function builtWorker(root, origin) {
+async function builtWorker(root, origin, fixtureBindings) {
   const { unstable_readConfig, unstable_getMiniflareWorkerOptions } = await import('wrangler')
   const config = unstable_readConfig({ config: join(root, 'dist/server/wrangler.json') })
   const { workerOptions: { modulesRules, ...options }, main, externalWorkers } = unstable_getMiniflareWorkerOptions(config)
-  const { values } = await readSettings(root, { file: '.dev.vars' })
+  const values = fixtureBindings ?? (await readSettings(root, { file: '.dev.vars' })).values
   const modules = await productionModules(main, modulesRules, { compileModuleRules, testRegExps })
   const worker = {
     ...options,
@@ -84,9 +84,9 @@ async function previewSite(root) {
   })
 }
 
-export async function start(root,port,{readingEdge,site=false,clock,receiptAiEnabled=true}={}){
+export async function start(root,port,{readingEdge,site=false,clock,receiptAiEnabled=true,fixtureBindings}={}){
   const origin=`http://127.0.0.1:${port}`,messages=[]
-  const {worker,externalWorkers}=await builtWorker(root,origin),bank=bankFixture(),label=JSON.parse(await readFile('tests/fixtures/receipts/reader/synthetic-coaster-1001.json','utf8'))
+  const {worker,externalWorkers}=await builtWorker(root,origin,fixtureBindings),bank=bankFixture(),label=JSON.parse(await readFile('tests/fixtures/receipts/reader/synthetic-coaster-1001.json','utf8'))
   if(clock!==undefined) {
     const entry=worker.modules[0];
     entry.contents=`const NativeDate=globalThis.Date; globalThis.Date=class extends NativeDate { constructor(...args) { if(args.length)super(...args); else super(${clock}); } static now() { return ${clock}; } };\n`+await readFile(entry.path,'utf8');
@@ -114,10 +114,19 @@ export async function start(root,port,{readingEdge,site=false,clock,receiptAiEna
     host:'127.0.0.1',port,workers:[worker,...externalWorkers],
     unsafeTriggerHandlers:process.env.RER_RUNTIME_TRIGGERS==='1',unsafeLocalExplorer:false,
   })
-  const runtime=new Miniflare({...options,resourcePersistencePath:join(root,'.wrangler/state/v3')})
+  const runtime=new Miniflare(fixtureBindings ? options : {...options,resourcePersistencePath:join(root,'.wrangler/state/v3')})
   let runSite,siteOrigin
   try {
     await runtime.ready
+    if (fixtureBindings) {
+      const { unstable_splitSqlQuery } = await import('wrangler')
+      const db = await runtime.getD1Database('DB', worker.name)
+      const migrations = join(root, 'migrations/core')
+      for (const file of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+        const sql = await readFile(join(migrations, file), 'utf8')
+        await db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)))
+      }
+    }
     if(site){
       runSite=await previewSite(root)
       siteOrigin=`http://127.0.0.1:${runSite.httpServer.address().port}`

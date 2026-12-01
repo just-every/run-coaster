@@ -95,7 +95,8 @@ export async function authResponse(request: Request, original: Bindings): Promis
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
   if (setup) return setup
  }
- // Signed-out visitors to the workspace sign in first; the app itself is the Start route.
- if (url.pathname === '/app' && !await operatorAuth(env).getSession(request)) return new Response(null, { status: 303, headers: { ...privateHeaders, location: '/signin' } })
+ // The email review shell lets a signed-out reviewer keep their original link
+ // open while signing in separately. Its API still requires a native session.
+ if (url.pathname === '/app' && url.searchParams.get('review') !== 'email' && !await operatorAuth(env).getSession(request)) return new Response(null, { status: 303, headers: { ...privateHeaders, location: '/signin' } })
  return null
 }

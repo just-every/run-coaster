@@ -25,7 +25,7 @@ function Receipt({ item }: { item: D }) {
   </a>;
 }
 
-function split(item: D, currency: string) {
+export function expenseSplits(item: D, currency: string) {
   return item.allocations.map((a: D) => <span key={a.position} className="split-line">{a.description ? `${a.description} · ` : ''}{a.category_name}{a.cost_centre ? ` · ${a.cost_centre}` : ''}{item.allocations.length > 1 ? ` · ${money(a.amount_minor, currency)}` : ''}</span>);
 }
 
@@ -40,7 +40,7 @@ function matchBasis(item: D) {
   return `Attached automatically to this card charge · rule v${basis.ruleVersion} · ${basis.basis} · entered ${money(basis.enteredTotalMinor,basis.enteredCurrency)} on ${basis.enteredDate} · difference ${money(basis.differenceMinor,basis.differenceCurrency)}${conversion}`;
 }
 
-function merchantLine(item: D, currency: string) {
+export function merchantLine(item: D, currency: string) {
   if (item.card_charge_id && item.card_liability === 'individual') return `${item.merchant} · individual liability ····${item.card_last4} · ${item.card_personal ? 'personal, excluded from reimbursement' : 'business, reimbursable to employee'}`;
   if (item.card_charge_id) return `${item.merchant} · company card ····${item.card_last4} · paid by the company, not reimbursed`;
   if (item.kind === 'mileage') return `${item.merchant} · ${item.distance_hundredths / 100} mi at ${rate(item.rate_thousandths, currency)}`;
@@ -130,7 +130,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
         const canSend = mine && state.actor.roles.employee && claim.status === 'draft' && !state.actor.delegate && item.kind === 'receipt' && item.receipt_id && !item.card_charge_id;
         return <li className="line" key={item.id}>
           <Receipt item={item} />
-          <div className="line-main"><strong>{merchantLine(item, currency)}</strong><span className="muted">{day(item.spent_on)}{item.description ? ` · ${item.description}` : ''}</span>{split(item, currency)}{matchBasis(item) && <p className="muted">{matchBasis(item)}</p>}{item.receipt_resolution&&<p className="muted">Receipt answer confirmed: {JSON.parse(item.receipt_resolution).receiptTotal} {JSON.parse(item.receipt_resolution).receiptCurrency}. Posted card amount unchanged.</p>}
+          <div className="line-main"><strong>{merchantLine(item, currency)}</strong><span className="muted">{day(item.spent_on)}{item.description ? ` · ${item.description}` : ''}</span>{expenseSplits(item, currency)}{matchBasis(item) && <p className="muted">{matchBasis(item)}</p>}{item.receipt_resolution&&<p className="muted">Receipt answer confirmed: {JSON.parse(item.receipt_resolution).receiptTotal} {JSON.parse(item.receipt_resolution).receiptCurrency}. Posted card amount unchanged.</p>}
             {detail.events.some((e: D) => e.action === 'receipt-added' && e.detail.receipt === item.receipt_id && e.detail.afterSubmission) && <span className="split-line">Receipt added after submission; earlier revisions unchanged.</span>}
             {mine && !editable && item.card_charge_id && !item.receipt_id && <Form label="Attach card receipt" className="record-form-inline" onSubmit={async v => {
               const file = v.receiptFile as File;
@@ -182,7 +182,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
         <Field label="Reason" name="reason" required={false} placeholder="For example, adding the hotel receipt" />
       </Form>
     </section>}
-    {deciding && <Decision claim={claim} items={items} exceptions={exceptions} onDone={done} back={back} />}
+    {deciding && <Decision claim={claim} items={items} exceptions={exceptions} onDone={done} backHref={`#/${back}`} />}
     {heldWorkflow && claim.status === 'returned' && claim.revision === 0 && <section className="panel-block"><h3>Held for correction</h3><p className="muted">The employee must resubmit these expenses through the approval workflow.</p></section>}
     {!heldWorkflow && claim.held_from && claim.status === 'returned' && claim.revision === 0 && claim.approver_email === me && !mine && <section className="panel-block" aria-label="Release hold">
       <h3>Release hold</h3>
@@ -225,14 +225,18 @@ const choices: Record<string, string> = { approved: 'Approve', returned: 'Return
 
 /** The approver's decision, asked as the pick asks it: one question, three choices, one button that does the chosen
     thing. Deciding later changes nothing. */
-function Decision({ claim, items, exceptions, onDone, back }: { claim: D; items: D[]; exceptions: D[]; onDone: () => Promise<void>; back: string }) {
+export function Decision({ claim, items, exceptions, onDone, backHref, submit }: { claim: D; items: D[]; exceptions: D[]; onDone: () => Promise<void>; backHref: string; submit?: (input: D) => Promise<unknown> }) {
   const [hold, setHold] = useState<string[]>([]), [override, setOverride] = useState('');
   // Over the spend request threshold with no approved request linked: approving needs a recorded reason (CLAIM-005).
   const ungated = exceptions.some((x: D) => x.code === 'needs-pre-approval' && !hold.includes(x.item));
   const [choice, setChoice] = useState('approved'), [reason, setReason] = useState(''), [acknowledged, setAcknowledged] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function decide() {
     setBusy(true); setError('');
-    try { await call(`claims/${claim.id}/decision`, { revision: claim.revision, version: claim.version, decision: choice, reason, acknowledge: acknowledged, ...(choice === 'approved' && hold.length ? { hold } : {}), ...(choice === 'approved' && ungated ? { override } : {}) }); await onDone(); }
+    try {
+      const input = { revision: claim.revision, version: claim.version, decision: choice, reason, acknowledge: acknowledged, ...(choice === 'approved' && hold.length ? { hold } : {}), ...(choice === 'approved' && ungated ? { override } : {}) };
+      await (submit ? submit(input) : call(`claims/${claim.id}/decision`, input));
+      await onDone();
+    }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return <section className="panel-block decision" aria-label="Decision">
@@ -248,7 +252,7 @@ function Decision({ claim, items, exceptions, onDone, back }: { claim: D; items:
     {choice === 'approved' && ungated && <label className="field"><span className="field-label">Reason to approve without a spend request</span><textarea value={override} onChange={e => setOverride(e.target.value)} placeholder="Or return the claim so an approved request is linked" maxLength={1000} /></label>}
     {exceptions.length > 0 && <label className="check"><input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} /> I reviewed the {plural(exceptions.length, 'policy exception')} and the employee’s explanations</label>}
     <button className="button go" disabled={busy} onClick={decide}>{choice === 'approved' && hold.length ? `Approve the rest and hold ${plural(hold.length, 'expense')}` : choices[choice]}</button>
-    <a className="button wide" href={`#/${back}`}>Decide later</a>
+    <a className="button wide" href={backHref}>Decide later</a>
     {error && <p className="form-error" role="alert">{error}</p>}
   </section>;
 }

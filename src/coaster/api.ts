@@ -26,6 +26,7 @@ import { Hono, type Context } from 'hono';
 import { deploymentHealth } from '../base/deployment-health';
 import { operatorAuth, runtimeBindings, type Bindings } from '../auth.server';
 import { agent, need, person } from './session';
+import { emailApprovalDecision, emailApprovalReview } from './email-approvals';
 import { saveBusiness, saveCategory, saveMember, savePaymentControls } from './settings';
 import { accountablePlan, markNonAccountable } from './accountable-plan';
 import { saveMileageRate } from './mileage';
@@ -189,6 +190,8 @@ api.post('/api/coaster/claims/:id/receipts', as(async (a, c) => uploadReceipt(db
 api.post('/api/coaster/claims/:id/receipt-signals/review', as(async (a, c) => reviewReceiptSignal(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/submit', as(async (a, c) => submitClaim(db(c), a, param(c, 'id'), await body(c), runtimeBindings(c.env).COASTER_RECEIPTS)));
 api.post('/api/coaster/claims/:id/decision', as(async (a, c) => decide(db(c), a, param(c, 'id'), await body(c))));
+api.get('/api/coaster/approvals/email', as(async (a, c) => emailApprovalReview(runtimeBindings(c.env), a, c.req.header('x-coaster-approval-link') ?? '')));
+api.post('/api/coaster/approvals/email', as(async (a, c) => emailApprovalDecision(runtimeBindings(c.env), a, c.req.header('x-coaster-approval-link') ?? '', await body(c, 8000))));
 api.post('/api/coaster/approvals/bulk', as(async (a, c) => bulkApprove(db(c), a, await body(c))));
 api.post('/api/coaster/claims/:id/retract', as(async (a, c) => retractClaim(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/unapprove', as(async (a, c) => unapproveClaim(db(c), a, param(c, 'id'), await body(c))));

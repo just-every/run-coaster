@@ -208,7 +208,11 @@ test('FOLLOWUP-001 reminders chase receipts, drafts, holds, questions and decisi
     [SAM, `Reminder: Attach the receipt for Officeworks`],
     [SAM, `Reminder: Submit ${number(draft.claim)}`],
   ].sort())
-  assert.match(h.messages.findLast(m => m.subject.startsWith('Reminder: Decide')).text, new RegExp(`/app#/claims/${pending.id}$`), 'the reminder links straight to the claim')
+  const approvalMail = h.messages.findLast(m => m.subject === `Reminder: Decide ${number(pending)}`)
+  const reviewLink = new URL(approvalMail.text.match(/https?:\/\/[^\s]+/)[0])
+  assert.equal(reviewLink.origin, h.origin)
+  assert.equal(reviewLink.pathname + reviewLink.search, '/app?review=email')
+  assert.ok(reviewLink.hash.startsWith('#/email-approval/'), 'the decision reminder links to the signed review')
   assert.deepEqual(await tick('2026-11-04', 10), [], 'each step is sent once')
 
   // Resolve some: Alex answers, then retracts the claim (the approver's reminders stop); Sam attaches the receipt.

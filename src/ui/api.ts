@@ -10,11 +10,15 @@ export function actFor(address: string) { actingFor = address; try { if (address
 export const apiHref = (path: string) => actingFor ? `/api/coaster/${path}${path.includes('?') ? '&' : '?'}actingFor=${encodeURIComponent(actingFor)}` : `/api/coaster/${path}`;
 
 /** Same-origin JSON call to the Coaster API; a refusal throws its plain-words message. */
-export async function call(path: string, input?: D) {
-  const headers: Record<string, string> = actingFor ? { 'x-coaster-acting-for': actingFor } : {};
+export class RequestError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
+export async function call(path: string, input?: D, approvalLink?: string) {
+  const headers: Record<string, string> = approvalLink !== undefined ? { 'x-coaster-approval-link': approvalLink } : actingFor ? { 'x-coaster-acting-for': actingFor } : {};
   const response = await fetch('/api/coaster/' + path, input ? { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(input) } : { headers });
   const body: any = await response.json().catch(() => ({ error: 'The server answered unexpectedly' }));
-  if (!response.ok) throw new Error(body.error || 'Request failed');
+  if (!response.ok) throw new RequestError(body.error || 'Request failed', response.status);
   return body;
 }
 

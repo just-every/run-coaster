@@ -1,6 +1,7 @@
 import type { Bindings } from '../auth.server';
 import { operatorMail } from '../mail.server.mjs';
 import { claimNumber } from './claims';
+import { emailApprovalLink } from './email-approvals';
 import { ruleEvent, type ExpenseAlertKind } from './events';
 import { expectedAt, feedDate } from './feeds/calendar.mjs';
 import { localHour, quietHour, type runReminders, type OpenReminder } from './reminders';
@@ -123,12 +124,19 @@ async function deliver(env: Bindings, at: string, day: string | null, alerts: Pe
   try {
     const mail = operatorMail(env);
     if (mail) {
+      const sentAt = new Date(at);
+      const mailLines = await Promise.all(lines.map(async ({ item, words, link }) => item?.approval ? {
+        words,
+        link: await emailApprovalLink(env, item.claim, first.email, item.approval, sentAt),
+        label: `Review revision ${item.approval.revision} in Coaster`,
+        expiry: ' This link expires in 7 days and can record one decision.',
+      } : { words, link, label: 'Open it in Coaster', expiry: '' }));
       const subject = day ? 'Coaster daily expense digest' : lines[0].subject;
       const escape = (value: string) => value.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
       const result = await mail.send({
         deliveryId: `expense-alert-${id}`, from: env.MAIL_FROM ?? '', to: [first.email], subject,
-        text: lines.map(({ words, link }) => `${words} Open it in Coaster: ${link}`).join('\n\n'),
-        html: lines.map(({ words, link }) => `<p>${escape(words)} <a href="${escape(link)}">Open it in Coaster</a></p>`).join(''),
+        text: mailLines.map(({ words, link, label, expiry }) => `${words} ${label}: ${link}${expiry}`).join('\n\n'),
+        html: mailLines.map(({ words, link, label, expiry }) => `<p>${escape(words)} <a href="${escape(link)}">${escape(label)}</a>${expiry}</p>`).join(''),
         headers: {},
       });
       status = result.status;
