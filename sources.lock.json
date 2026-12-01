@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "a452e4c957a4fd19f2a427c7968cd4c0f672e05d2c9ec2cf00825bab21f6bcbc",
+      "sha256": "e07ddf73cd14d2ea30b83735f08fbcacaed870a05412cf4350eb83e6e06c2d03",
       "executable": false
     },
     "LICENSE": {
@@ -1224,7 +1224,7 @@
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "96e746aac244a65c6e260f5611843bb538e7a1fd380f55d5b5fb79258ecaf900",
+      "sha256": "b8d1fb1f534f3a94b3e5232e9d511861781b65e5d0f909bd970885dcffb89d1f",
       "executable": false
     },
     "scripts/installer/program-feed-archive.mjs": {
@@ -1832,7 +1832,7 @@
       "executable": false
     },
     "src/coaster/imports/concur-policy.ts": {
-      "sha256": "0c75240d4f87a57e7ae52d54006b387dd0acc96d3560702a42b09b3c260c9b79",
+      "sha256": "79edd2f95ed1f08402730ba41af410231d7ff26e86f969ab48fee070c94fc309",
       "executable": false
     },
     "src/coaster/imports/concur-receipts.ts": {
@@ -5028,7 +5028,7 @@
       "executable": false
     },
     "src/ui/policy-change-preview.tsx": {
-      "sha256": "4a6a3737218c76e43e657b1a976010582e90a9171275b71074cf9fbb9f80e792",
+      "sha256": "81db3421a02d2189d75efd487ffda1d922a9db2ec71cda2b0c39bc651f8ed100",
       "executable": false
     },
     "src/ui/policy-review.tsx": {
@@ -5220,7 +5220,7 @@
       "executable": false
     },
     "tests/browser-policy-review.mjs": {
-      "sha256": "1c26109ffc693648501f459427e8da14c53e7dd8a6cb5ceeb14c763fcfc11cb2",
+      "sha256": "6734fc532cab7f146fb08c121e7be269b012d102cd8630122ed9c05e453f2c47",
       "executable": false
     },
     "tests/browser-receipt-signals.mjs": {
@@ -5320,7 +5320,7 @@
       "executable": false
     },
     "tests/coaster-concur.test.mjs": {
-      "sha256": "204c78716d504e766a7cef70471a32e3aa621c1fd04d76a8df379118332873d7",
+      "sha256": "e5404a18937a1338c1521df95756f58b34fdd1ebe310a5c2a7991e9e9fc532b5",
       "executable": false
     },
     "tests/coaster-correction-compatibility.test.mjs": {

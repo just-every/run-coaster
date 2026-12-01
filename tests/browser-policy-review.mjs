@@ -100,6 +100,7 @@ export async function hotelCapScreens(browser, root, origin) {
  const owner = await session(browser, root, origin, 'owner', 390);
  const finance = await session(browser, root, origin, 'finance', 390);
  const employee = await session(browser, root, origin, 'employee', 390);
+ const manager = await session(browser, root, origin, 'manager', 390);
  try {
   const category = await api(owner.context, origin, 'settings/categories', { name: 'Lodging', accountCode: '6200', taxCode: 'GST' });
   await finance.page.goto(origin + '/app#/settings');
@@ -131,19 +132,37 @@ export async function hotelCapScreens(browser, root, origin) {
    employee.page.getByRole('button', { name: 'Submit for approval', exact: true }).click(),
   ]);
   assert.equal(sent.status(), 200, await sent.text());
+  const submitted = await sent.json();
+  await api(manager.context, origin, `claims/${claim.id}/decision`, { revision: submitted.revision, version: submitted.version, decision: 'approved', acknowledge: true });
+  const approved = await api(manager.context, origin, `claims/${claim.id}`);
+  assert.equal(approved.claim.status, 'approved');
 
-  const replay = finance.page.getByRole('region', { name: 'Policy replay assistant', exact: true });
-  await replay.getByLabel('Proposed rule', { exact: true }).selectOption('nightly-hotel-cap');
-  assert.equal(await replay.getByLabel('Default nightly hotel cap', { exact: true }).inputValue(), '175.00');
-  await replay.getByLabel('City overrides', { exact: true }).fill('Denver = 215.00');
-  await replay.getByRole('button', { name: 'Update hotel cap in proposal', exact: true }).click();
-  await replay.getByLabel('Estimated review minutes per exception', { exact: true }).fill('4');
-  await replay.getByRole('button', { name: 'Preview proposed rules', exact: true }).click();
-  await replay.getByText('Affected claims (1)', { exact: true }).click();
-  await replay.getByText('After: No configurable exception', { exact: true }).waitFor();
+  async function preview(person) {
+   const replay = person.page.getByRole('region', { name: 'Policy replay assistant', exact: true });
+   await replay.getByLabel('Proposed rule', { exact: true }).selectOption('nightly-hotel-cap');
+   assert.equal(await replay.getByLabel('Default nightly hotel cap', { exact: true }).inputValue(), '175.00');
+   await replay.getByLabel('City overrides', { exact: true }).fill('Denver = 215.00');
+   await replay.getByRole('button', { name: 'Update hotel cap in proposal', exact: true }).click();
+   await replay.getByLabel('Estimated review minutes per exception', { exact: true }).fill('4');
+   await replay.getByRole('button', { name: 'Preview proposed rules', exact: true }).click();
+   await replay.getByText('Affected claims (1)', { exact: true }).click();
+   await replay.getByText('After: No configurable exception', { exact: true }).waitFor();
+   return replay.getByRole('button', { name: 'Adopt previewed rules', exact: true });
+  }
+  assert.equal(await (await preview(finance)).count(), 0);
   assert.equal(await finance.page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await owner.page.goto(origin + '/app#/settings');
+  const adopt = await preview(owner);
+  const [adopted] = await Promise.all([
+   owner.page.waitForResponse(r => r.url().endsWith('/api/coaster/policy/advice/adopt')),
+   adopt.click(),
+  ]);
+  assert.equal(adopted.status(), 200, await adopted.text());
+  const after = await api(manager.context, origin, `claims/${claim.id}`);
+  assert.deepEqual(after.revisions, approved.revisions);
+  assert.deepEqual(after.decisions, approved.decisions);
  } finally {
-  await Promise.all([owner.context.close(), finance.context.close(), employee.context.close()]);
+  await Promise.all([owner.context.close(), finance.context.close(), employee.context.close(), manager.context.close()]);
  }
 }
 
@@ -161,12 +180,24 @@ export async function policyReviewArchive(root){
   destination=await fresh();await command(destination,['setup','--owner-email','owner@harbourfinch.example','--port',String(await freePort())]);
   await mkdir(join(destination,'exports'),{recursive:true});await copyFile(archive,join(destination,'exports/policy-agent.rer'));
   await command(destination,['export','--output','exports/empty.rer']);const empty=rows(await records(join(destination,'exports/empty.rer')));
-  for(const kind of ['envelope','expense']){
-   await writeFile(join(destination,'exports/invalid.rer'),await tampered(archive,kind==='envelope'?'c_approval_envelopes':'c_revisions',row=>{if(kind==='envelope')row.limit_minor=-1;else{const snapshot=JSON.parse(row.snapshot);snapshot.expenseApprovals[0].version=999999;row.snapshot=JSON.stringify(snapshot)}},row=>kind==='envelope'?row.enabled===1:JSON.parse(row.snapshot).expenseApprovals?.length),{mode:0o600});
-   const log=await command(destination,['import','--input','exports/invalid.rer','--yes'],{expected:4});assert.match(log,/coaster_(approval_envelope|expense_approval)/);
-   await command(destination,['export','--output',`exports/after-${kind}-refusal.rer`]);assert.deepEqual(rows(await records(join(destination,`exports/after-${kind}-refusal.rer`))),empty,'malformed authority never writes a destination row');
+  const cases = {
+   approval_envelope: ['c_approval_envelopes', row => { row.limit_minor = -1; }, row => row.enabled === 1],
+   expense_approval: ['c_revisions', row => {
+    const snapshot = JSON.parse(row.snapshot); snapshot.expenseApprovals[0].version = 999999; row.snapshot = JSON.stringify(snapshot);
+   }, row => JSON.parse(row.snapshot).expenseApprovals?.length],
+   lodging_details: ['c_items', row => { row.lodging = JSON.stringify({ city: 'Denver', nightlyMinor: -1 }); }, row => row.lodging != null],
+   hotel_cap: ['c_policies', row => {
+    const rules = JSON.parse(row.rules), cap = rules.find(rule => rule.kind === 'nightly-hotel-cap');
+    cap.overrides.push({ city: 'DENVER', limit_minor: 20000 }); row.rules = JSON.stringify(rules);
+   }, row => JSON.parse(row.rules).some(rule => rule.kind === 'nightly-hotel-cap' && rule.overrides.length)],
+  };
+  assert.ok(before.some(r => r.table === 'c_revisions' && JSON.parse(r.row.snapshot).items.some(item => item.lodging?.city === 'Denver')));
+  for(const [kind, edit] of Object.entries(cases)){
+   await writeFile(join(destination,'exports/invalid.rer'),await tampered(archive,...edit),{mode:0o600});
+   const log=await command(destination,['import','--input','exports/invalid.rer','--yes'],{expected:4});assert.match(log,new RegExp(`coaster_${kind}`));
+   await command(destination,['export','--output',`exports/after-${kind}-refusal.rer`]);assert.deepEqual(rows(await records(join(destination,`exports/after-${kind}-refusal.rer`))),empty,`invalid ${kind} never writes a destination row`);
   }
   await command(destination,['import','--input','exports/policy-agent.rer','--yes']);await command(destination,['export','--output','exports/roundtrip.rer']);
-  assert.deepEqual(rows(await records(join(destination,'exports/roundtrip.rer'))),before,'envelopes, approvals, samples, explicit feedback and revisions round-trip exactly');
+  assert.deepEqual(rows(await records(join(destination,'exports/roundtrip.rer'))),before,'policy rules, lodging, envelopes, approvals, samples, feedback and revisions round-trip exactly');
  }finally{if(destination)await rm(destination,{recursive:true,force:true})}
 }

@@ -17,8 +17,20 @@ function Effects({ preview: p, currency }: { preview: D; currency: string }) {
 }
 
 export function PolicyChangePreview({ state, replay, onChanged, onNotice }: { state: D; replay?: D; onChanged: () => Promise<unknown>; onNotice: (message: string) => void }) {
-  const [rules, setRules] = useState<D[]>([]), [preview, setPreview] = useState<D>(), [kind, setKind] = useState('per-expense-limit'), [error, setError] = useState('');
-  useEffect(() => { call('policy').then(r => { const today = new Intl.DateTimeFormat('en-CA', { timeZone: state.business.timezone }).format(new Date()); setRules((r.versions.find((v: D) => v.effective_from <= today)?.rules ?? []).map(ruleInput)); setPreview(undefined); }, e => setError(e.message)); }, [state]);
+  const [rules, setRules] = useState<D[]>(), [preview, setPreview] = useState<D>(), [kind, setKind] = useState('per-expense-limit'), [error, setError] = useState('');
+  useEffect(() => {
+    let current = true;
+    setRules(undefined);
+    setPreview(undefined);
+    setError('');
+    call('policy').then(r => {
+      if (!current) return;
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: state.business.timezone }).format(new Date());
+      setRules((r.versions.find((v: D) => v.effective_from <= today)?.rules ?? []).map(ruleInput));
+    }, e => { if (current) setError(e.message); });
+    return () => { current = false; };
+  }, [state]);
+  if (!rules) return <div className="sub-form"><h3>Compare a policy change</h3>{error ? <p className="form-error" role="alert">{error}</p> : <p role="status">Loading policy rules…</p>}</div>;
   const update = (next: D[]) => { setRules(next); setPreview(undefined); };
   const hotelCap = rules.find(r => r.kind === 'nightly-hotel-cap');
   const adopt = async () => { if (!preview) return; try { const r = await call('policy/advice/adopt', { proposedRules: preview.rules, proposalToken: preview.proposalToken, minutesPerException: preview.minutesPerException }); setPreview(undefined); await onChanged(); onNotice(`Policy version ${r.policyVersion} adopted, effective ${day(r.effectiveFrom)}. Earlier records are unchanged.`); } catch (e) { setError((e as Error).message); } };
@@ -30,7 +42,7 @@ export function PolicyChangePreview({ state, replay, onChanged, onNotice }: { st
     </li>)}</ul></>}
     {rules.length ? <ul className="ruled-list">{rules.map((r, i) => <li key={i} className="job"><span>{ruleWords({ ...r, ...(r.limit ? { limit_minor: Math.round(Number(r.limit) * 100) } : {}) }, state.categories, state.business.currency)}</span><button className="button small" onClick={() => update(rules.filter((_, j) => i !== j))}>Remove from proposal</button></li>)}</ul> : <Empty title="No additional rules in this proposal" />}
     <Form label={kind === 'nightly-hotel-cap' && hotelCap ? 'Update hotel cap in proposal' : 'Add to proposal'} onSubmit={async v => { update(withPolicyRule(rules, kind, v)); }}>
-      <Field label="Proposed rule" name="kind" options={KINDS} defaultValue={kind} onChange={(e: ChangeEvent<HTMLSelectElement>) => setKind(e.target.value)} />
+      <Field label="Proposed rule" name="kind" options={KINDS} value={kind} onChange={(e: ChangeEvent<HTMLSelectElement>) => setKind(e.target.value)} />
       {CATEGORY_KINDS.includes(kind) && <Field label="Proposed category" name="category" options={state.categories.filter((c: D) => c.active).map((c: D) => ({ value: c.id, label: c.name }))} />}
       {LIMITS[kind] && <Field label="Proposed limit" name="limit" inputMode="decimal" />}
       {kind === 'nightly-hotel-cap' && <HotelCapFields key={JSON.stringify(hotelCap ?? null)} current={hotelCap} currency={state.business.currency} />}

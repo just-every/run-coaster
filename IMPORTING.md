@@ -287,7 +287,9 @@ Each policy has an opaque UUID `key`, `name` and `rules`, for example:
 ```
 
 Rules use POLICY-001's public input fields (`kind`, `hard`, and the applicable
-`category`, `limit`, `field`, `merchant` or `days`). A category refers to its
+`category`, `limit`, `field`, `merchant`, `days` or `overrides`). A nightly hotel
+cap takes a default `limit` and city `overrides` with `city` and `limit` fields.
+The merged policy can contain only one hotel-cap rule. A category refers to its
 configuration row UUID or an explicitly chosen native category. Only supported
 company-wide semantics are translated: a department/group scope, unknown rule,
 unknown rule property or conflicting deadline is listed as an error and blocks

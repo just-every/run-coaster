@@ -17,6 +17,21 @@ const check = (ok, code) => { if (!ok) refuse(code); };
 /** Staged BLOB cells arrive encoded ({blob: base64}) or as bytes. */
 const bytes = cell => cell && typeof cell === 'object' && typeof cell.blob === 'string' ? Buffer.from(cell.blob, 'base64') : Buffer.from(cell instanceof ArrayBuffer ? new Uint8Array(cell) : cell ?? []);
 
+const validCity = value => typeof value === 'string' && value.length > 0 && value.length <= 100 && value === value.trim().replace(/\s+/g, ' ');
+const validCents = value => Number.isSafeInteger(value) && value >= 0 && value <= 1e11;
+
+function validateLodging(item, lodging) {
+  if (lodging == null) return;
+  check(item.kind === 'receipt' && validCity(lodging.city) && validCents(lodging.nightlyMinor), 'lodging_details');
+  if (lodging.originalNightlyMinor !== undefined) {
+    check(item.original_currency && validCents(lodging.originalNightlyMinor) && lodging.originalNightlyMinor > 0 &&
+      lodging.originalNightlyMinor <= item.original_minor - (item.original_sales_tax_minor ?? 0), 'lodging_details');
+  } else {
+    check(!item.original_currency && lodging.nightlyMinor > 0 &&
+      lodging.nightlyMinor <= (item.claimed_minor ?? item.amount_minor) - (item.sales_tax_minor ?? 0), 'lodging_details');
+  }
+}
+
 /** Read-only checks on the staged archive before any row is written. */
 export async function validateCoasterArchive(read, manifest) {
   const [claims, items, allocations, receipts, revisions, decisions, batches, batchClaims, keys, captureReceipts] = await Promise.all(['c_claims', 'c_items', 'c_allocations', 'c_receipts', 'c_revisions', 'c_decisions', 'c_batches', 'c_batch_claims', 'c_reimbursement_keys', 'c_capture_receipts'].map(t => read(t)));
@@ -29,6 +44,11 @@ export async function validateCoasterArchive(read, manifest) {
   for (const item of items) {
     check(claimIds.has(item.claim_id), 'item_claim');
     check(allocations.filter(a => a.item_id === item.id).reduce((n, a) => n + a.amount_minor, 0) === item.amount_minor - (item.sales_tax_minor ?? 0), 'item_split');
+    if (item.lodging != null) {
+      const lodging = JSON.parse(item.lodging);
+      check(lodging != null, 'lodging_details');
+      validateLodging(item, lodging);
+    }
   }
   for (const a of allocations) check(itemIds.has(a.item_id), 'allocation_item');
   for (const r of receipts) {
@@ -42,7 +62,19 @@ export async function validateCoasterArchive(read, manifest) {
     }
     check(!r.claim_id || claimIds.has(r.claim_id), 'receipt_claim');
   }
-  for (const r of revisions) { check(claimIds.has(r.claim_id), 'revision_claim'); JSON.parse(r.snapshot); }
+  for (const r of revisions) {
+    check(claimIds.has(r.claim_id), 'revision_claim');
+    for (const item of JSON.parse(r.snapshot).items) validateLodging(item, item.lodging);
+  }
+  for (const policy of await read('c_policies')) {
+    const caps = JSON.parse(policy.rules).filter(rule => rule?.kind === 'nightly-hotel-cap');
+    check(caps.length <= 1, 'hotel_cap');
+    for (const cap of caps) {
+      check(typeof cap.hard === 'boolean' && validCents(cap.limit_minor) && Array.isArray(cap.overrides) && cap.overrides.length <= 50, 'hotel_cap');
+      check(cap.overrides.every(o => validCity(o?.city) && validCents(o.limit_minor)) &&
+        new Set(cap.overrides.map(o => o.city.normalize('NFC').toLowerCase())).size === cap.overrides.length, 'hotel_cap');
+    }
+  }
   const tasks = await read('c_workflow_tasks'), requests = await read('c_requests');
   for(const t of tasks) {
     check(t.kind==='claim' ? revisions.some(r=>r.claim_id===t.record_id&&r.revision===t.revision&&JSON.parse(r.snapshot).workflow) : requests.some(r=>r.id===t.record_id&&r.workflow), 'workflow_task_record');

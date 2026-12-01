@@ -1,8 +1,7 @@
 import { canonicalJson, sha256, type SourceRecord, type TargetRow } from '../../modules/import-kit/src/d1/index';
 import { configurationSource } from './configuration';
 import { categories } from '../items';
-import { parseRule } from '../policy';
-import { policyOn } from '../policy';
+import { parseRule, policyOn, validatePolicyRules, type Rule } from '../policy';
 import { localDay } from '../delegation';
 import { configurationSql } from '../policy-configuration';
 import { requireThat, type Data } from '../types';
@@ -21,19 +20,27 @@ export async function concurConfiguration(db: D1Database, raw: unknown, crosswal
   const base = await configurationSource(db, namespace, raw, crosswalk), errors = base.summary.errors;
   const policies = (input.policies ?? []) as Data[], known = await categories(db), current = await policyOn(db, localDay(timezone));
   for (const c of input.categories ?? []) if (!known.some(n => n.id === base.summary.crosswalk[c.key])) known.push({ id: base.summary.crosswalk[c.key], name: c.name, account_code: c.accountCode, tax_code: c.taxCode, limit_minor: null, active: 1, receipt_always: 0, per_person_limit_minor: null, required_fields: [] });
-  const imported: Data[] = [];
+  const imported: Rule[] = [];
   for (const policy of policies) {
     requireThat(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(policy.key ?? '') && typeof policy.name === 'string' && policy.name.trim() && Array.isArray(policy.rules), 'Each Concur policy needs an opaque UUID key, name and rules');
     const extra = Object.keys(policy).filter(k => !['key', 'name', 'rules'].includes(k)); if (extra.length) errors.push(`Policy ${policy.name}: unsupported ${extra.join(', ')}`);
     for (const sourceRule of policy.rules) {
-      const r = { ...sourceRule }, allowed = ['kind', 'hard', ...(['daily-limit','trip-limit','monthly-limit','per-expense-limit','attendee-limit'].includes(r.kind) ? ['category','limit'] : r.kind === 'required-field' ? ['category','field'] : ['blocked-category','approval-required'].includes(r.kind) ? ['category'] : r.kind === 'blocked-merchant' ? ['merchant'] : r.kind === 'deadline' ? ['days'] : r.kind === 'receipt-threshold' ? ['limit'] : [])];
+      const r = { ...sourceRule }, allowed = ['kind', 'hard', ...(['daily-limit','trip-limit','monthly-limit','per-expense-limit','attendee-limit'].includes(r.kind) ? ['category','limit'] : r.kind === 'required-field' ? ['category','field'] : ['blocked-category','approval-required'].includes(r.kind) ? ['category'] : r.kind === 'blocked-merchant' ? ['merchant'] : r.kind === 'deadline' ? ['days'] : r.kind === 'receipt-threshold' ? ['limit'] : r.kind === 'nightly-hotel-cap' ? ['limit', 'overrides'] : [])];
       const unknown = Object.keys(r).filter(k => !allowed.includes(k)); if (unknown.length) { errors.push(`Policy ${policy.name}: unsupported rule fields ${unknown.join(', ')}`); continue; }
       if (r.category) r.category = base.summary.crosswalk[r.category] ?? r.category;
-      try { imported.push(parseRule(r, known)); } catch (e) { errors.push(`Policy ${policy.name}: ${(e as Error).message}`); }
+      try {
+        if (r.kind === 'nightly-hotel-cap' && Array.isArray(r.overrides)) for (const entry of r.overrides) {
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+          const extraFields = Object.keys(entry).filter(k => !['city', 'limit'].includes(k));
+          requireThat(!extraFields.length, `Unsupported hotel cap override fields: ${extraFields.join(', ')}`);
+        }
+        imported.push(parseRule(r, known));
+      } catch (e) { errors.push(`Policy ${policy.name}: ${(e as Error).message}`); }
     }
   }
   const rules = [...new Map([...(current?.rules ?? []), ...imported].map(r => [canonicalJson(r), r])).values()];
-  if (rules.length > 50 || rules.filter(r => r.kind === 'deadline').length > 1) errors.push('The merged Concur policy must have at most 50 rules and one deadline');
+  if (rules.length > 50) errors.push('The merged policy must have at most 50 rules');
+  try { validatePolicyRules(rules); } catch (e) { errors.push(`Merged policy: ${(e as Error).message}`); }
   if (new Set(policies.map(p => p.key)).size !== policies.length) errors.push('Each Concur policy needs a distinct opaque UUID key');
   base.source.artifacts[0].name = `${namespace}-configuration.json`;
   for (const r of base.source.records) r.location.artifact = `${namespace}-configuration.json`;

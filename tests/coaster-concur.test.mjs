@@ -24,6 +24,13 @@ test('MOVE-002 owner previews, maps and imports Concur configuration and allocat
  const team=await setup(h)
  await h.post('policy',{rules:[{kind:'blocked-merchant',merchant:'Personal vendor',hard:true}]})
  const data=config(),before=(await h.get('state')).members.length,mail=h.messages.length,baseline=(await h.get('policy')).versions[0]
+ data.policies[0].rules.push({kind:'nightly-hotel-cap',limit:'175.00',overrides:[{city:'Denver',limit:'215.00'}],hard:true})
+ const unsupported=structuredClone(data)
+ unsupported.policies[0].rules[1].overrides[0].currency='USD'
+ assert.ok((await reviewed(h,unsupported)).preview.summary.errors.some(message=>message.includes('Unsupported hotel cap override fields: currency')))
+ const conflicting=structuredClone(data)
+ conflicting.policies[0].rules.push({kind:'nightly-hotel-cap',limit:'200.00'})
+ assert.ok((await reviewed(h,conflicting)).preview.summary.errors.some(message=>message.includes('Set one nightly hotel cap rule')))
  const reviewedConfig=await reviewed(h,data)
  assert.equal((await h.get('import')).jobs.length,0);assert.equal((await h.get('state')).members.length,before)
  await h.post('import/commit',reviewedConfig,team.jordan,403)
@@ -32,6 +39,7 @@ test('MOVE-002 owner previews, maps and imports Concur configuration and allocat
  const active=(await h.get('policy')).versions[0]
  assert.equal(active.rules.find(r=>r.category===cat.id).limit_minor,7000)
  assert.ok(active.rules.some(r=>r.kind==='blocked-merchant'&&r.merchant==='Personal vendor'&&r.hard),'source policy adds to existing finance rules')
+ assert.deepEqual(active.rules.find(r=>r.kind==='nightly-hotel-cap'),{kind:'nightly-hotel-cap',limit_minor:17500,overrides:[{city:'Denver',limit_minor:21500}],hard:true})
  assert.equal(active.configuration.receipt_threshold_minor,baseline.configuration.receipt_threshold_minor)
  for(const floor of baseline.configuration.categories)assert.deepEqual(active.configuration.categories.find(c=>c.id===floor.id),floor,'owner category floor is unchanged')
  const input=await historyInput(cat.id),p=await h.post('import/preview',input)
