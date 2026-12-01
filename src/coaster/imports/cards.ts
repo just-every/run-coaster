@@ -4,8 +4,7 @@ import { day, DATE_FORMATS, minor } from './expensify';
 import { receiptBytes } from '../claims';
 import { Fault, requireThat, type Data } from '../types';
 import type { FxConversion, FxResolver } from '../fx';
-import { refuseConcurFinancialData } from './concur-custody';
-import { NEXONIA_HISTORY_COLUMNS, NEXONIA_SOURCE, nexoniaAmount } from './nexonia';
+import { NEXONIA_HISTORY_COLUMNS, NEXONIA_SOURCE, checkNexoniaFinancialData, nexoniaAmount, nexoniaDay } from './nexonia';
 
 type Profile = { label: string; id: string; date: string; employee: string; merchant: string; amount: string; currency: string; memo: string; category: string; gl: string; receipt?: string; report?: string; approver?: string };
 
@@ -54,7 +53,7 @@ export async function cardSource(source: CardSource, raw: unknown, filename: unk
   requireThat(rows.length <= 2000, 'Import at most 2,000 charges per file');
   if (nexonia) {
     requireThat(rows.length > 0, 'The Nexonia CSV has no expense rows');
-    refuseConcurFinancialData(rows.map(row => headers.map(h => row[h])), headers, false);
+    checkNexoniaFinancialData(headers, rows, name);
   }
   const bytes = new TextEncoder().encode(raw), artifactHash = sha256(bytes), known = new Set<string>([...REQUIRED, ...OPTIONAL].flatMap(k => profile[k] ?? []));
   if (nexonia) {
@@ -78,7 +77,7 @@ export async function cardSource(source: CardSource, raw: unknown, filename: unk
     // A refund or credit comes in as negative-amount history, so a later feed can match it as well.
     const credit = parsedAmount.startsWith('-'), magnitude = minor(credit ? parsedAmount.slice(1) : parsedAmount), amount = magnitude === null ? null : credit ? -magnitude : magnitude;
     if (credit) credits.push(id);
-    const when = day(at(profile.date), date), employee = at(profile.employee).toLowerCase(), file = at(profile.receipt);
+    const when = (nexonia ? nexoniaDay : day)(at(profile.date), date), employee = at(profile.employee).toLowerCase(), file = at(profile.receipt);
     if (nexonia && !at(profile.report)) fail('MISSING_REPORT', `${NEXONIA_SOURCE.report} is empty`);
     if (!when) fail('BAD_DATE', `${profile.date} "${at(profile.date)}" is not a ${date} date`);
     if (amount === null || amount === 0) fail('BAD_AMOUNT', `${profile.amount} "${amountText}" must be an amount like 12.50 (a refund or credit like -12.50)`);
@@ -109,7 +108,10 @@ export async function cardSource(source: CardSource, raw: unknown, filename: unk
   const kept = [...receipts.values()].filter(r => used.has(r.name));
   const bundle: SourceBundle = { diagnostics, records, artifacts: [{ name, sha256: artifactHash, size: bytes.length, original: original(bytes) }, ...kept.map(r => ({ name: r.name, sha256: r.sha, size: r.bytes.length, original: original(r.bytes) }))] };
   const mapping: ImportMapping = {
-    version: sha256(canonicalJson({ kit: `${source}-transactions-v2`, date, currency, values: [...charges].map(([id, c]) => ({ id, value: c.value })) })),
+    // For Nexonia, overlapping exports share the mapping version. Import-kit
+    // still verifies each row's source and mapped-effect hashes before reuse.
+    version: sha256(canonicalJson(nexonia ? { kit: 'nexonia-expenses-v1', date, currency }
+      : { kit: `${source}-transactions-v2`, date, currency, values: [...charges].map(([id, c]) => ({ id, value: c.value })) })),
     map: record => blocked ? { effects: [], rejection: 'Resolve the file errors before importing' } : { effects: [{ targetKind: 'expense', targetId: `${source}:expense:${record.sourceId}`, value: charges.get(record.sourceId)!.value }] },
   };
   const values = [...charges.values()].map(c => c.value);

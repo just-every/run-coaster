@@ -122,7 +122,7 @@ In Nexonia, go to **Reporting → Create Report**, choose **Expenses**, and set
 **Summary** to **No**. Use the column names below as the CSV labels. Leave the
 report header and footer blank, with the column labels on the first row and
 one row per expense item. Then use **Actions → Run**, choose the people and date
-range you want, select **CSV**, and download the generated file.
+range you want, select **CSV**, and download the generated file in UTF-8.
 [Create a report](https://help.nexonia.com/hc/en-us/articles/115003668667-How-To-Create-Reports) ·
 [Nexonia's expense columns](https://help.nexonia.com/hc/en-us/article_attachments/115007595267) ·
 [Run and download the report](https://help.nexonia.com/hc/en-us/articles/115002472228-How-To-Run-Reports)
@@ -138,10 +138,15 @@ range you want, select **CSV**, and download the generated file.
 In Coaster, sign in as the owner and open **Move in → Expense history from
 Emburse → Nexonia**. Upload the CSV, choose its date format (defaults to
 **MM/DD/YYYY**), preview, and import. Coaster keeps the expense lines and their
-source report IDs as read-only history. The CSV carries no receipt images. Exact
-repeats within a file are flagged and skipped, and conflicting rows with the same
-expense ID block import. Uploading the same file again adds no expenses. Undo is
-available under **Imports**. [Synthetic example](tests/fixtures/nexonia-expenses.csv)
+source report IDs as read-only history. This export covers expense history only.
+Keep Nexonia's receipt images and account configuration separately. Preview
+names extra columns kept only in the original CSV. Exact repeats within a file
+are flagged and skipped. Preview counts identical rows already in history and
+blocks a changed row with a previously imported expense ID. Use the same
+columns and date format when exporting overlapping ranges. Foreign amounts
+use the owner-enabled ECB conversion and keep their original amount, currency
+and rate. Download the original CSV or undo the job under **Imports**.
+[Synthetic example](tests/fixtures/nexonia-expenses.csv)
 
 ## Emburse people, categories and ordered approval chains
 

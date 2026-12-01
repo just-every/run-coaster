@@ -120,7 +120,7 @@ try {
   for(const width of [1440,390])journeys.push(await perDiemJourney(browser,root,server.origin,owner,width,evidence,shots))
   for(const width of [1440,390])await concurJourney(owner,server.origin,width,evidence,shots)
   for(const width of [1440,390])await expensifyJourney(owner,server.origin,width,evidence,shots)
-  await nexoniaJourney(owner, server.origin)
+  for(const width of [1440,390])await nexoniaJourney(owner, server.origin, width)
   for(const width of [1440,390]){
     await cutoverJourney(owner,server.origin,width,evidence,shots)
     await cutoverCarryJourney(browser,root,owner,server.origin,width,evidence,shots)

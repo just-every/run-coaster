@@ -22,6 +22,18 @@ export function MoveIn({ state, reload }: ViewProps) {
   useEffect(() => { refresh().catch(e => setError(e.message)); }, []);
   const input = () => ({ csv: file?.csv, filename: file?.name, mapping: { date, statuses }, ...(receipts.length ? { receipts } : {}) });
   async function run(work: () => Promise<void>) { setBusy(true); setError(''); setNotice(''); try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }
+  async function downloadNexoniaOriginal(job: D) {
+    const { originals } = await call('import/status', { source: job.source, id: job.id, mappingVersion: job.mappingVersion });
+    const original = originals[0];
+    if (original?.original.status !== 'available') throw new Error('The original Nexonia CSV is unavailable.');
+    const bytes = Uint8Array.from(atob(original.original.base64), char => char.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = original.name;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
   async function look(mapping = statuses) {
     const result = await call('import/preview', { ...input(), mapping: { date, statuses: mapping } });
     const filled = { ...mapping };
@@ -57,8 +69,9 @@ export function MoveIn({ state, reload }: ViewProps) {
         <Section title="Imports" label="Imports">
           {jobs?.jobs.length ? <ul className="ruled-list">{jobs.jobs.map((j: D) => <li key={j.id} className="job">
             <span>{SOURCE_NAMES[j.source] ?? j.source} · {JOB_WORDS[j.state] ?? 'Import'} · {j.state === 'completed' || j.state === 'undone' ? `${j.total} records` : `${j.checkpoint} of ${j.total} records`}</span>
-            <span className="actions">{['queued', 'applying', 'failed'].includes(j.state) && <button className="button small" disabled={busy} onClick={() => run(async () => { await call('import/resume', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); await refresh(); })}>Resume</button>}
-              {j.state === 'completed' && <button className="button small" disabled={busy} onClick={() => run(async () => { await call('import/undo', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); setNotice('Import undone.'); await refresh(); })}>Undo import</button>}</span>
+            <span className="actions">{j.source === 'nexonia' && <button className="button small" disabled={busy} onClick={() => run(() => downloadNexoniaOriginal(j))}>Download original CSV</button>}
+              {['queued', 'applying', 'failed', 'undoing'].includes(j.state) && <button className="button small" disabled={busy} onClick={() => run(async () => { await call('import/resume', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); await refresh(); })}>{j.state === 'undoing' ? 'Resume undo' : 'Resume'}</button>}
+              {j.state === 'completed' && <button className="button small" disabled={busy} onClick={() => run(async () => { const { job } = await call('import/undo', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); setNotice(job.state === 'undone' ? 'Import undone.' : 'Use Resume undo in Imports to finish.'); await refresh(); })}>Undo import</button>}</span>
           </li>)}</ul> : <Empty title="Nothing imported yet">Each import is listed here with its records, and can be undone.</Empty>}
         </Section>
       </div>
