@@ -8,11 +8,12 @@ import { localDate } from './reports';
 import { businessDaysBetween, isBusinessDay } from './business-days';
 import { operatorMail } from '../mail.server.mjs';
 import { escalate } from './escalations';
+import { emailApprovalLink } from './email-approvals';
 import type { Bindings } from '../auth.server';
 import { now, requireThat, type Actor, type Data } from './types';
 
 /** One open item a person owes, keyed so that a new revision, approver or edit starts its own reminder sequence. */
-type Open = { key: string; person: string; claim: string; number: number; title: string; action: string; postedOn?: string };
+type Open = { key: string; person: string; claim: string; number: number; title: string; action: string; postedOn?: string; approval?: { revision: number; version: number; slot: number | null } };
 
 /** Everything someone owes today: receipts a draft still needs, unsubmitted claims, held claims (APPROVE-005), open
  * questions (APPROVE-006) and claims waiting for their approver. Anything resolved simply stops being open. */
@@ -22,9 +23,9 @@ export async function openItems(db: D1Database, settings: Business): Promise<Ope
     db.prepare("SELECT id,number,title,employee_email,revision FROM c_claims c WHERE status IN ('draft','returned') AND NOT (held_from IS NOT NULL AND revision=0) AND EXISTS(SELECT 1 FROM c_items i WHERE i.claim_id=c.id)"),
     db.prepare("SELECT id,number,title,employee_email FROM c_claims WHERE held_from IS NOT NULL AND status='returned' AND revision=0"),
     db.prepare('SELECT q.id,q.asks_email,c.id AS claim,c.number,c.title FROM c_comments q JOIN c_claims c ON c.id=q.claim_id WHERE q.asks_email IS NOT NULL AND NOT EXISTS(SELECT 1 FROM c_comments r WHERE r.parent_id=q.id AND (r.author_email=q.asks_email OR r.on_behalf_of=q.asks_email))'),
-    db.prepare("SELECT id,number,title,approver_email,revision FROM c_claims WHERE status='submitted' AND approver_email IS NOT NULL"),
+    db.prepare("SELECT id,number,title,approver_email,revision,version FROM c_claims WHERE status='submitted' AND approver_email IS NOT NULL"),
   ]);
-  const tasks=await db.prepare("SELECT t.*,c.number,c.title FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision WHERE c.status='submitted' AND t.status='waiting'").all<Data>();
+  const tasks=await db.prepare("SELECT t.*,c.number,c.title,c.version FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision WHERE c.status='submitted' AND t.status='waiting'").all<Data>();
   const agentQuestions=await receiptQuestions(db);
   const rows = (r: D1Result) => r.results as Data[];
   return [
@@ -34,8 +35,8 @@ export async function openItems(db: D1Database, settings: Business): Promise<Ope
     ...rows(unsubmitted).map(r => ({ key: `unsubmitted:${r.id}:${r.revision}`, person: r.employee_email, claim: r.id, number: r.number, title: r.title, action: `Submit ${claimNumber(r.number)}` })),
     ...rows(held).map(r => ({ key: `held:${r.id}`, person: r.employee_email, claim: r.id, number: r.number, title: r.title, action: `Answer the hold on ${claimNumber(r.number)}` })),
     ...rows(questions).map(r => ({ key: `question:${r.id}`, person: r.asks_email, claim: r.claim, number: r.number, title: r.title, action: `Answer the question on ${claimNumber(r.number)}` })),
-    ...tasks.results.map(t=>({key:`decision:${t.record_id}:${t.revision}:task${t.slot}:${t.email}`,person:t.email,claim:t.record_id,number:t.number,title:t.title,action:`Decide ${claimNumber(t.number)}`})),
-    ...rows(decisions).filter(r=>!tasks.results.some(t=>t.record_id===r.id)).map(r => ({ key: `decision:${r.id}:${r.revision}:${r.approver_email}`, person: r.approver_email, claim: r.id, number: r.number, title: r.title, action: `Decide ${claimNumber(r.number)}` })),
+    ...tasks.results.map(t=>({key:`decision:${t.record_id}:${t.revision}:task${t.slot}:${t.email}`,person:t.email,claim:t.record_id,number:t.number,title:t.title,action:`Decide ${claimNumber(t.number)}`,approval:{revision:t.revision,version:t.version,slot:t.slot}})),
+    ...rows(decisions).filter(r=>!tasks.results.some(t=>t.record_id===r.id)).map(r => ({ key: `decision:${r.id}:${r.revision}:${r.approver_email}`, person: r.approver_email, claim: r.id, number: r.number, title: r.title, action: `Decide ${claimNumber(r.number)}`, approval: { revision: r.revision, version: r.version, slot: null } })),
   ];
 }
 
@@ -93,8 +94,10 @@ async function remind(env: Bindings, mail: ReturnType<typeof operatorMail>, item
   if (!step || sentStep >= step) return;
   const claimed = await db.prepare('INSERT INTO c_reminders(key,step,person,sent_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING key').bind(item.key, step, item.person, at.toISOString()).first();
   if (!claimed) return;
-  const link = `${env.AUTH_ORIGIN}/app#/claims/${item.claim}`;
-  const words = `${item.action} “${item.title}”: it has waited ${age} business ${age === 1 ? 'day' : 'days'}. Open it in Coaster: ${link}`;
-  const sent = mail ? await mail.send({ deliveryId: `reminder-${item.key}-${step}`, from: env.MAIL_FROM ?? '', to: [item.person], subject: `Reminder: ${item.action}`, text: words, html: `<p>${words.replace(link, '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)}<a href="${link}">${link}</a></p>`, headers: {} }) : null;
+  const link = item.approval ? await emailApprovalLink(env, item.claim, item.person, item.approval, at) : `${env.AUTH_ORIGIN}/app#/claims/${item.claim}`;
+  const words = `${item.action} “${item.title}”: it has waited ${age} business ${age === 1 ? 'day' : 'days'}.`;
+  const label = item.approval ? `Review revision ${item.approval.revision} in Coaster` : 'Open it in Coaster';
+  const validity = item.approval ? ' This link expires in 7 days and can record one decision.' : '';
+  const sent = mail ? await mail.send({ deliveryId: `reminder-${item.key}-${step}`, from: env.MAIL_FROM ?? '', to: [item.person], subject: `Reminder: ${item.action}`, text: `${words} ${label}: ${link}${validity}`, html: `<p>${words.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)} <a href="${link}">${label}</a>.${validity}</p>`, headers: {} }) : null;
   await ruleEvent(db, 'reminder', 'reminder-sent', { claim: item.claim }, { item: item.key.startsWith('receipt-question:')?'private-employee-task':item.key, step, to: item.person, businessDays: age, ...(item.postedOn ? { postedOn: item.postedOn, channel: 'email' } : {}), mail: sent?.status ?? 'mail not set up' }).run();
 }

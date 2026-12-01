@@ -7,6 +7,7 @@ import { MoveIn } from './move-in';
 import { Settings } from './settings';
 import { FirstRun } from './first-run';
 import { Empty } from './parts';
+import { EmailApproval } from './email-approval';
 import { Rail, Topbar, Work, type Destination } from './shell';
 
 type Place = { view: string; id?: string };
@@ -42,6 +43,7 @@ export function App() {
     reload().catch(e => { if (!acting()) return setError(e.message); actFor(''); reload().catch(again => setError(again.message)); });
     return () => window.removeEventListener('hashchange', update);
   }, [reload]);
+  if (place.view === 'email-approval') return <EmailApproval key={place.id} token={place.id ?? ''} />;
   if (!state) return <div className="app"><Rail /><div className="workspace"><Work><section className="panel section">{error ? <p role="alert">{error} · <a href="/signin">Sign in</a></p> : <p className="muted">Opening your claims…</p>}</section></Work></div></div>;
   const nav = destinations(state), current = nav.some(d => d.view === place.view) ? place.view : 'not-found';
   const search = (text: string) => { setQuery(text); if (text && current !== 'claims' && current !== 'approvals') go('claims'); };

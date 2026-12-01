@@ -201,14 +201,18 @@ const choices: Record<string, string> = { approved: 'Approve', returned: 'Return
 
 /** The approver's decision, asked as the pick asks it: one question, three choices, one button that does the chosen
     thing. Deciding later changes nothing. */
-function Decision({ claim, items, exceptions, onDone, back }: { claim: D; items: D[]; exceptions: D[]; onDone: () => Promise<void>; back: string }) {
+export function Decision({ claim, items, exceptions, onDone, back, submit }: { claim: D; items: D[]; exceptions: D[]; onDone: () => Promise<void>; back: string; submit?: (input: D) => Promise<unknown> }) {
   const [hold, setHold] = useState<string[]>([]), [override, setOverride] = useState('');
   // Over the spend request threshold with no approved request linked: approving needs a recorded reason (CLAIM-005).
   const ungated = exceptions.some((x: D) => x.code === 'needs-pre-approval' && !hold.includes(x.item));
   const [choice, setChoice] = useState('approved'), [reason, setReason] = useState(''), [acknowledged, setAcknowledged] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function decide() {
     setBusy(true); setError('');
-    try { await call(`claims/${claim.id}/decision`, { revision: claim.revision, version: claim.version, decision: choice, reason, acknowledge: acknowledged, ...(choice === 'approved' && hold.length ? { hold } : {}), ...(choice === 'approved' && ungated ? { override } : {}) }); await onDone(); }
+    try {
+      const input = { revision: claim.revision, version: claim.version, decision: choice, reason, acknowledge: acknowledged, ...(choice === 'approved' && hold.length ? { hold } : {}), ...(choice === 'approved' && ungated ? { override } : {}) };
+      await (submit ? submit(input) : call(`claims/${claim.id}/decision`, input));
+      await onDone();
+    }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return <section className="panel-block decision" aria-label="Decision">

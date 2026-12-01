@@ -1292,7 +1292,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "d18b18ad07590c611457e880147d3df78bef360ea583336d5a56946a447f3d10",
+      "sha256": "f6a64c9d5f76ff38a36b2275802b9c0bb97951fc821587a0391296fa34eec409",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1512,7 +1512,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "96dc7d3645c102361d1a629ce7e8c7d19a489297a695a3a775beff1627490d67",
+      "sha256": "899ef0e27dfc7cabe4a8aeb523e4b59894cbe21356d06461b98e25defbae3274",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -1708,7 +1708,7 @@
       "executable": false
     },
     "src/coaster/decisions.ts": {
-      "sha256": "d44e641dc7b120458c498c4cb9e742c0c2902040648b1df177e55e463d9cce1c",
+      "sha256": "204b639ebff166bc1b98311e55c09b95e94b88fd77b4f715fa2dda3d09c0cea0",
       "executable": false
     },
     "src/coaster/delegates.ts": {
@@ -1721,6 +1721,10 @@
     },
     "src/coaster/departments.ts": {
       "sha256": "f2d4dc87e06609112c07b2339051ae1c7733fb17a9c98ca2745cabd9d8eb667d",
+      "executable": false
+    },
+    "src/coaster/email-approvals.ts": {
+      "sha256": "440cb056b03977adbf67315df579e86544964a77450ab0651e987585ec86a6d9",
       "executable": false
     },
     "src/coaster/erasure.ts": {
@@ -2176,7 +2180,7 @@
       "executable": false
     },
     "src/coaster/reminders.ts": {
-      "sha256": "8ed5f3e0162352b6e4542886466bea3783e945de426426ca9d3a745170c06052",
+      "sha256": "ac3b6b68718ef442d21ca2d859e1ce1450968280c50aa16adc99550c3fc98b96",
       "executable": false
     },
     "src/coaster/report-schedules.ts": {
@@ -2232,7 +2236,7 @@
       "executable": false
     },
     "src/coaster/workflow-decisions.ts": {
-      "sha256": "947fffbdb571659d1f4378891265c4853d36a934acef9fbdec03a60877596c7e",
+      "sha256": "9365352d6a16e7bca3456409170875690309f8967ea47609ad3469a3dc67fc20",
       "executable": false
     },
     "src/coaster/workflow-routing.ts": {
@@ -4868,11 +4872,11 @@
       "executable": false
     },
     "src/ui/api.ts": {
-      "sha256": "d7c29b14dabfdfd239dd8614c0038d30f499feacb1634c7197ad51aa91aa50e5",
+      "sha256": "647eab602e6ba90b3341bc547aee8cc780ee375daa1ff450c3ca8dec1a9b8571",
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "ab8a10733f16e56d3273cd47ed8cef70ca2c3f37ffa7afb1c9f55d6a131272cc",
+      "sha256": "e39321dcd28cd63042cca272751d8e8f14b84f644378044f1e118ec58af08b85",
       "executable": false
     },
     "src/ui/approval-delegation.tsx": {
@@ -4920,7 +4924,7 @@
       "executable": false
     },
     "src/ui/claim-panel.tsx": {
-      "sha256": "df904889076f91893bb3541649d5c608041b52610291942ca8fcfce8a62e337a",
+      "sha256": "05b67dea22608bed054b8cae6cdea9252a5a83faebbbaa6b3608d89bfb9b3222",
       "executable": false
     },
     "src/ui/claims-table.tsx": {
@@ -4959,6 +4963,10 @@
       "sha256": "117c8efd202fe80cb072bf438ff01b4706b1fdef86f9360089a4ea7b364cda7c",
       "executable": false
     },
+    "src/ui/email-approval.tsx": {
+      "sha256": "d8c10e24eecd6255a81d892a7cb4fea15d54a399219473983f80276c2f24550a",
+      "executable": false
+    },
     "src/ui/emburse-configuration.tsx": {
       "sha256": "7452740af9ce398c7f79d5c8e46c1ea226fa3083dfd46ba1402cb5a10d6e7cbf",
       "executable": false
@@ -4984,7 +4992,7 @@
       "executable": false
     },
     "src/ui/history.ts": {
-      "sha256": "e3ef2d0834df3e69ce64f9b9e7898db2af40f753dfc66b4999c6edfd5a584638",
+      "sha256": "4c46b419668db4717ca9517dc266fb70f7a904ccfd1df4a4c3b82f243771b7cf",
       "executable": false
     },
     "src/ui/icons.tsx": {
@@ -5317,6 +5325,10 @@
     },
     "tests/coaster-correction-compatibility.test.mjs": {
       "sha256": "bdf87886d19c424921ad071b9205e5f2bcd6ac9fa425a68d077bce194a801215",
+      "executable": false
+    },
+    "tests/coaster-email-approvals.test.mjs": {
+      "sha256": "64621732d4dc47f016062e0de745e9498ebbeec4aa8e792c6f7993e68ea4ef19",
       "executable": false
     },
     "tests/coaster-feed-health.test.mjs": {
