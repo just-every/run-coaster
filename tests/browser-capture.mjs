@@ -181,6 +181,12 @@ export async function assertHotelFolioUpload(browser,root,origin) {
     assert.equal(expense.original_minor, 41280)
     assert.equal(expense.original_sales_tax_minor, 5480)
     assert.equal(expense.allocations[0].original_minor, 35800)
-    return claim
+    const { receipts } = await api(context, origin, 'receipt-inbox')
+    const folio = receipts.find(receipt => receipt.name === 'two-night-stay.pdf')
+    assert.ok(folio, 'the original folio is still in the inbox after creating the draft')
+    const attached = await api(context, origin, `receipt-inbox/${folio.id}/attach`, {
+      expectedSequence: folio.lifecycleSequence, claimId: claim.id, itemId: expense.id, version: claim.version,
+    })
+    return attached.claim
   } finally { await context.close() }
 }

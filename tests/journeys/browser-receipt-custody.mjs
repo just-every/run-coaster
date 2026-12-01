@@ -114,7 +114,9 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
     for (const row of erasedRows.filter(row => ['c_capture_receipts', 'c_capture_receipt_events', 'c_capture_lifecycle'].includes(row.table)))
       assert.ok(!JSON.stringify(row).includes(PEOPLE.employee), 'erasure removes employee identity from inbox provenance/history')
     const dispositions = erasedRows.filter(row => row.table === 'c_capture_lifecycle')
-    assert.equal(dispositions.length, 7, 'three discards, two merges and two expanded-reason discards')
+    assert.deepEqual(dispositions.map(({ row }) => row.kind).sort(), [
+      'attached', 'discarded', 'discarded', 'discarded', 'discarded', 'discarded', 'merged', 'merged',
+    ], 'the folio attachment, five discards and two merges survive erasure')
     const reasoned = dispositions.filter(item => item.row.reason.includes('kept this duplicate'))
     assert.equal(reasoned.length, 5, 'every ordinary discard and merge retains its redacted reason')
     for (const { row } of reasoned) {

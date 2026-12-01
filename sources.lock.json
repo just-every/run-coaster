@@ -5304,11 +5304,11 @@
       "executable": false
     },
     "tests/browser-archive.mjs": {
-      "sha256": "c11d64ae5755beac7cfe760ad6295ad80b71014054c9a18d02a7bb4bf0c9f65d",
+      "sha256": "750dea41e3a4ac38fc719f6fccde7aba76696013095d9048848c83098f39856e",
       "executable": false
     },
     "tests/browser-capture.mjs": {
-      "sha256": "1c18191c0716e4ec6e80798c3b1c703e6ce55ae3e0c58d985a83a6757880b50c",
+      "sha256": "40e6bc7b3a68d29956326d285c9326626d6873f3c8071fee53b22b8d62d1f681",
       "executable": false
     },
     "tests/browser-email-approval.mjs": {
@@ -7712,7 +7712,7 @@
       "executable": false
     },
     "tests/journeys/browser-receipt-custody.mjs": {
-      "sha256": "eecff3b144a85d34e1d0ac843992242a31e4cd682e6ff06c31426b9b3e69534b",
+      "sha256": "f72ddc11376fb19abdd4026204f147b26d6f60f1f2cd0cd06704187cdb2af80d",
       "executable": false
     },
     "tests/journeys/browser-signal-investigation.mjs": {

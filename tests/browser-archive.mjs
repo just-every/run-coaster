@@ -46,7 +46,8 @@ export async function rejectInconsistentArchives(root, archive, { part = 0, of =
 /** CAPTURE-004 / AUDIT-001: re-sealed lifecycle corruption is still refused (the capture Verify shard, tests/capture.mjs).
     Each refusal stages the whole archive first, so CI runs every `of`-th case from `part` in parallel slices. */
 export async function rejectCaptureLifecycleArchives(root, archive, { part = 0, of = 1 } = {}) {
-  const source = rows(await records(archive)).filter(item => item.table === 'c_capture_lifecycle');
+  const isDisposition = row => row.kind === 'discarded' || row.kind === 'merged';
+  const source = rows(await records(archive)).filter(item => item.table === 'c_capture_lifecycle' && isDisposition(item.row));
   const expanded = source.find(item => item.row.reason.length > 1000);
   assert.ok(expanded, 'the archive holds the worst-case expanded reason');
   assert.ok(source.length >= 2 && source.some(item => item.row.kind === 'merged') && source.some(item => item.row.kind === 'discarded'), 'the public inbox journey discarded and merged originals');
@@ -87,7 +88,7 @@ export async function rejectCaptureLifecycleArchives(root, archive, { part = 0, 
   };
   for (const [name, change] of Object.entries(cases).filter((_, index) => index % of === part)) {
     const kind = name.startsWith('merge_') ? 'merged' : name.startsWith('discard_') ? 'discarded' : undefined;
-    await writeFile(join(root, 'exports/invalid-lifecycle.rer'), await tampered(archive, 'c_capture_lifecycle', change, row => !kind || row.kind === kind), { mode: 0o600 });
+    await writeFile(join(root, 'exports/invalid-lifecycle.rer'), await tampered(archive, 'c_capture_lifecycle', change, row => kind ? row.kind === kind : isDisposition(row)), { mode: 0o600 });
     const log = await command(root, ['import', '--input', 'exports/invalid-lifecycle.rer', '--yes'], { expected: 4 });
     assert.match(log, name === 'forged_marker' ? /schema_mismatch/ : /coaster_capture_(history|reason|merge|lifecycle_provenance|erasure_guard)/, `CAPTURE-004 refuses ${name}`);
     assert.ok(!log.includes('finance@dev.localhost') && !log.includes('Sam Taylor'), 'refusal never echoes identity or reason text');
