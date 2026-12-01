@@ -385,9 +385,9 @@ For New Expensify's Current view export, send `csv`, `filename` and
 owner-only preview and commit endpoints. `date` defaults to `YYYY-MM-DD`.
 `currency` explicitly confirms the business currency when the CSV omits ISO
 currency codes. `employees` maps exact `From` display names to email addresses
-and `summary.employeeNames` lists the names to map. Commit includes the
-reviewed fingerprint. The transaction IDs are shared with the report-template
-format.
+and `summary.employeeNames` lists the names to map. Commit echoes the top-level
+preview fingerprint and the same mapping, including choices that would leave
+history unchanged. The transaction IDs are shared with the report-template format.
 
 ## Policy review and compliant-spend envelopes (AGENT-005)
 

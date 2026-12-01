@@ -30,11 +30,13 @@ employees share a display name, filter and export their expenses separately
 so you can map the name to the correct employee each time.
 
 The file becomes read-only expense history, including credits and any report
-ID or receipt reference present. Use the report template below for full report
-records and receipt images. Identical rows with the same transaction ID are
-counted once. Conflicting duplicates and invalid rows block import and show
-their row numbers. Reusing a transaction ID with different data or switching
-formats for an overlapping transaction requires resolving the earlier import.
+ID or receipt reference present. Preview lists extra columns retained only in
+the original CSV. Exclude banking or full card-account columns before exporting.
+Use the report template below for full report records and receipt images.
+Identical rows with the same transaction ID are counted once. Preview flags
+transactions already in history. Conflicting duplicates and invalid rows block
+import and show their row numbers. Reusing a transaction ID with different data
+or switching formats for an overlapping transaction requires resolving the earlier import.
 Each UTF-8 file can contain up to 2 MB and 2,000 expense rows in the business's
 currency.
 

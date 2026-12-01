@@ -59,7 +59,7 @@ export function MoveIn({ state, reload }: ViewProps) {
             <p className="muted">In Expensify Spend → Expenses, add Transaction ID, Date, From, Merchant and Amount under Display → Edit columns. Select the expenses and <a href="https://help.expensify.com/articles/new-expensify/reports-and-expenses/How-to-Export-Expenses" target="_blank" rel="noreferrer">export Current view</a>.</p> :
             <p className="muted">Build the file with the <a href="https://integrations.expensify.com/Integration-Server/doc/export_report_template.html" target="_blank" rel="noreferrer">Expensify report export template</a>. Preview writes nothing. Import applies the reviewed file and mapping.</p>}
           <div className="record-form">
-            <Choice label="Expensify export format" value={format} onChange={(e: any) => { setFormat(e.target.value); setPreview(undefined); }}>
+            <Choice label="Expensify export format" value={format} disabled={busy} onChange={(e: any) => { setFormat(e.target.value); setPreview(undefined); }}>
               <option value="report-template">Report template CSV</option><option value="current-view">Current view expense CSV</option>
             </Choice>
             <label className="field field-wide"><span className="field-label">Expensify CSV</span><input type="file" accept=".csv,text/csv" disabled={busy} onChange={e => {
@@ -75,8 +75,8 @@ export function MoveIn({ state, reload }: ViewProps) {
               });
             }} /></label>
             {!currentView && <label className="field field-wide"><span className="field-label">Expensify receipt files</span><input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" onChange={async e => { setPreview(undefined); setReceipts(await Promise.all([...(e.target.files ?? [])].map(async f => ({ name: f.name, base64: await fileBase64(f) })))); }} /></label>}
-            <Choice label="Dates in the file" value={date} onChange={(e: any) => { setDate(e.target.value); setPreview(undefined); }}><option value="YYYY-MM-DD">2026-03-31</option><option value="MM/DD/YYYY">03/31/2026</option><option value="DD/MM/YYYY">31/03/2026</option></Choice>
-            {currentView && <label className="field field-wide"><span><input type="checkbox" checked={confirmedCurrency} onChange={e => { setConfirmedCurrency(e.target.checked); setNeedsReview(true); }} /> Amounts without a currency code are in {currency}</span></label>}
+            <Choice label="Dates in the file" value={date} disabled={busy} onChange={(e: any) => { setDate(e.target.value); setPreview(undefined); }}><option value="YYYY-MM-DD">2026-03-31</option><option value="MM/DD/YYYY">03/31/2026</option><option value="DD/MM/YYYY">31/03/2026</option></Choice>
+            {currentView && <label className="field field-wide"><span><input type="checkbox" checked={confirmedCurrency} disabled={busy} onChange={e => { setConfirmedCurrency(e.target.checked); setNeedsReview(true); }} /> Amounts without a currency code are in {currency}</span></label>}
             <div className="form-end"><button className="button primary" disabled={!file || busy} onClick={() => run(() => look())}>Preview</button></div>
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -86,7 +86,7 @@ export function MoveIn({ state, reload }: ViewProps) {
             <p>{currentView ? plural(s.expenses, 'expense') : `${s.reports} reports · ${s.expenses} expenses · ${s.receipts} receipts`} · {money(s.totalMinor, currency)}</p>
             {currentView && s.employeeNames?.length > 0 && <div className="record-form">
               {s.employeeNames.map((name: string) => <label className="field" key={name}><span className="field-label">Employee email for {name}</span>
-                <input type="email" value={Object.hasOwn(employees, name) ? employees[name] : ''} onChange={e => { setEmployees({ ...employees, [name]: e.target.value }); setNeedsReview(true); }} />
+                <input type="email" disabled={busy} value={Object.hasOwn(employees, name) ? employees[name] : ''} onChange={e => { setEmployees({ ...employees, [name]: e.target.value }); setNeedsReview(true); }} />
               </label>)}
             </div>}
             <div className="record-form">{s.statuses.map((status: string) => <Choice key={status} label={`Expensify “${status}” becomes`} value={statuses[status] ?? ''} onChange={(e: any) => setStatuses({ ...statuses, [status]: e.target.value })}><option value="">Choose…</option>{HISTORY.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Choice>)}</div>

@@ -1,6 +1,7 @@
 import { canonicalJson, sha256, type Diagnostic, type ImportMapping, type ImportPlan, type SourceBundle, type SourceRecord } from '../../modules/import-kit/src/d1/index';
 import { requireThat } from '../types';
 import { parseCsv } from './csv';
+import { refuseConcurFinancialData } from './concur-custody';
 import { day, DATE_FORMATS, minor, NAMESPACE } from './expensify';
 
 const REQUIRED = ['Transaction ID', 'Date', 'From', 'Merchant', 'Amount'];
@@ -17,7 +18,7 @@ type CurrentViewMapping = {
 function amountInBusinessCurrency(input: string, currency: string, confirmed: boolean) {
   const value = input.trim().replace(/\u2212/g, '-');
   const parentheses = value.startsWith('(') && value.endsWith(')');
-  const parts = /^(-)?\s*([A-Z]{3}|[A-Z]?[$€£¥])?\s*(-)?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s*([A-Z]{3}|[A-Z]?[$€£¥])?$/i
+  const parts = /^(-)?\s*([A-Z]{3}|[A-Z]{0,3}[$€£¥])?\s*(-)?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s*([A-Z]{3}|[A-Z]{0,3}[$€£¥])?$/i
     .exec(parentheses ? value.slice(1, -1) : value);
   if (!parts) return null;
   const [, sign, prefix, innerSign, whole, fraction = '', suffix] = parts;
@@ -52,6 +53,7 @@ export function expensifyCurrentView(raw: unknown, filename: unknown, config: Cu
   const missing = REQUIRED.filter(column => !headers.includes(column));
   requireThat(!missing.length, `The Expensify Current view CSV is missing columns: ${missing.join(', ')}. Add them under Display → Edit columns and export again.`);
   requireThat(rows.length > 0 && rows.length <= 2000, 'Export between 1 and 2,000 expenses per file');
+  refuseConcurFinancialData(rows.map(row => headers.map(header => row[header])), headers, false);
 
   const artifactHash = sha256(bytes);
   const diagnostics: Diagnostic[] = [], records: SourceRecord[] = [];
@@ -72,13 +74,13 @@ export function expensifyCurrentView(raw: unknown, filename: unknown, config: Cu
       diagnostic('error', 'BAD_TRANSACTION_ID', 'Transaction ID must contain its original digits. Export again if a spreadsheet shortened it.');
       continue;
     }
-    const payloadHash = sha256(canonicalJson(row)), previous = seen.get(id);
+    const rowHash = sha256(canonicalJson(row)), previous = seen.get(id);
     if (previous) {
-      if (previous.hash === payloadHash) diagnostic('warning', 'DUPLICATE_TRANSACTION', `Identical Transaction ID already included on row ${previous.row}`);
+      if (previous.hash === rowHash) diagnostic('warning', 'DUPLICATE_TRANSACTION', `Identical Transaction ID already included on row ${previous.row}`);
       else diagnostic('error', 'CONFLICTING_TRANSACTION', `Transaction ID has different values from row ${previous.row}`);
       continue;
     }
-    seen.set(id, { hash: payloadHash, row: location.row });
+    seen.set(id, { hash: rowHash, row: location.row });
     const at = (column: string) => (row[column] ?? '').trim();
     const from = at('From');
     if (from && !EMAIL.test(from)) employeeNames.add(from);
@@ -92,7 +94,10 @@ export function expensifyCurrentView(raw: unknown, filename: unknown, config: Cu
     if (amountMinor === null) diagnostic('error', 'BAD_AMOUNT', `Amount must be a decimal in ${currency}. Confirm the file currency if the amounts have no currency code.`);
     const merchant = at('Merchant');
     if (!merchant) diagnostic('error', 'MISSING_MERCHANT', 'Merchant is blank');
-    records.push({ namespace: NAMESPACE, kind: 'expense', sourceId: id, payload: row, payloadHash, artifactHash, location });
+    // Keep the source name in the original only. Erasing the mapped employee
+    // can then withdraw that artifact without leaving a second copy of the name.
+    const { From: _from, ...payload } = row;
+    records.push({ namespace: NAMESPACE, kind: 'expense', sourceId: id, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash, location });
     values.set(id, {
       source: NAMESPACE, format: 'current-view', transactionId: id, label: `Expensify expense ${id}`,
       employee: typeof employee === 'string' ? employee.trim().toLowerCase() : '', date, merchant, amountMinor, currency,
@@ -117,18 +122,25 @@ export function expensifyCurrentView(raw: unknown, filename: unknown, config: Cu
   } };
 }
 
-/** Check existing source claims before creating a job. The kit rechecks them when applying. */
-export async function currentViewConflicts(db: D1Database, plan: ImportPlan) {
+/** Compare overlapping expenses before creating a job. The kit rechecks them when applying. */
+export async function reviewCurrentViewOverlap(db: D1Database, plan: ImportPlan) {
   const { results } = await db.prepare(`
     SELECT identity, source_hash, effects_hash, mapping_version FROM ik_sources
     WHERE identity IN (SELECT value FROM json_each(?))
   `).bind(JSON.stringify(plan.entries.map(entry => entry.identity)))
     .all<{ identity: string; source_hash: string; effects_hash: string; mapping_version: string }>();
   const prior = new Map(results.map(row => [row.identity, row]));
-  return plan.entries.flatMap(entry => {
+  const errors: string[] = [], warnings: string[] = [];
+  for (const entry of plan.entries) {
     const row = prior.get(entry.identity);
-    if (!row || (row.source_hash === entry.source.payloadHash && row.mapping_version === plan.mappingVersion &&
-      row.effects_hash === sha256(canonicalJson(entry.effects)))) return [];
-    return [`Row ${entry.source.location.row}: Transaction ID ${entry.source.sourceId} was already imported with different data or from a different export format`];
-  });
+    if (!row) continue;
+    const prefix = `Row ${entry.source.location.row}: Transaction ID ${entry.source.sourceId}`;
+    if (row.source_hash === entry.source.payloadHash && row.mapping_version === plan.mappingVersion &&
+        row.effects_hash === sha256(canonicalJson(entry.effects))) {
+      warnings.push(`${prefix} is already in history and will be kept once`);
+    } else {
+      errors.push(`${prefix} was already imported with different data or from a different export format`);
+    }
+  }
+  return { errors, warnings };
 }

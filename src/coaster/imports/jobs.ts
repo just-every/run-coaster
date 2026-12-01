@@ -1,9 +1,9 @@
-import { applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, readD1ImportUndoReport, resumeD1Import, undoD1Import, type D1ImportContext } from '../../modules/import-kit/src/d1/index';
+import { applyD1ImportBatches, canonicalJson, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, readD1ImportUndoReport, resumeD1Import, sha256, undoD1Import, type D1ImportContext } from '../../modules/import-kit/src/d1/index';
 import { authority, need } from '../session';
 import { requireBusiness } from '../settings';
 import { Fault, requireThat, type Actor, type Data } from '../types';
 import { expensifySource, NAMESPACE } from './expensify';
-import { currentViewConflicts, expensifyCurrentView } from './expensify-current-view';
+import { reviewCurrentViewOverlap, expensifyCurrentView } from './expensify-current-view';
 import { HISTORY_SOURCES, cardSource, type CardSource } from './cards';
 import { historyTargetsFor } from './target';
 import { configurationSource } from './configuration';
@@ -43,14 +43,21 @@ export async function importAction(db: D1Database, actor: Actor, op: string, b: 
       : namespace==='concur' ? b.configuration!==undefined ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone) : await concurSource(b.csv,b.filename,b.mapping,b.receipts,business.currency,fx) : b.configuration !== undefined ? (requireThat(namespace === 'expensify' || ['certify','chromeriver','abacus'].includes(namespace), 'Choose an Expensify or Emburse configuration'), namespace === 'expensify' ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone,'expensify') : await configurationSource(db,namespace,b.configuration,b.mapping?.crosswalk)) : namespace === NAMESPACE ? expensifySource(b.csv, b.filename, b.mapping, business.currency, b.receipts) : await cardSource(namespace as CardSource, b.csv, b.filename, b.mapping, b.receipts, business.currency,fx);
     if (namespace === 'concur' || namespace === 'expensify') await refuseErasedConcurSource(db, source);
     const ctx = context(db, actor, mapping.version, namespace, business.timezone), plan = await planD1Import(source, mapping, ctx);
-    if (currentView && !summary.errors.length) summary.errors.push(...await currentViewConflicts(db, plan));
-    const review = { fingerprint: plan.fingerprint, mappingVersion: mapping.version, counts: plan.counts, summary };
+    if (currentView && !summary.errors.length) {
+      const overlap = await reviewCurrentViewOverlap(db, plan);
+      summary.errors.push(...overlap.errors);
+      summary.warnings.push(...overlap.warnings);
+    }
+    // Bind explicit choices even when they produce identical effects. Keep the
+    // kit's mapping version stable so unchanged rows can recur in other files.
+    const fingerprint = currentView ? sha256(canonicalJson([plan.fingerprint, b.mapping])) : plan.fingerprint;
+    const review = { fingerprint, mappingVersion: mapping.version, counts: plan.counts, summary };
     if (op === 'preview') return review;
     requireThat(!summary.errors.length && plan.counts.rejected === 0, 'Resolve the file errors before importing', 409);
-    requireThat(b.fingerprint === plan.fingerprint, 'The file or mapping changed since the preview; preview again', 409);
+    requireThat(b.fingerprint === fingerprint, 'The file or mapping changed since the preview; preview again', 409);
     // An undone import of the same file stays on record under its key; importing it again is a new operation.
     const undone = await db.prepare("SELECT COUNT(*) AS n FROM ik_jobs WHERE destination='main' AND namespace=? AND fingerprint=? AND state='undone'").bind(namespace, plan.fingerprint).first<{ n: number }>();
-    const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: b.fingerprint, operationKey: undone?.n ? `${plan.fingerprint}:${undone.n}` : plan.fingerprint });
+    const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: plan.fingerprint, operationKey: undone?.n ? `${plan.fingerprint}:${undone.n}` : plan.fingerprint });
     const applied = await applyD1ImportBatches(job.id, ctx);
     await ran(db, actor, 'import-committed', namespace, applied, plan.counts);
     return { ...review, job: applied };

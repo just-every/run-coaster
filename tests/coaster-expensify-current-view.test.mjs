@@ -57,6 +57,9 @@ test('COA-011 imports a downloaded Expensify Current view CSV once, reviews corr
   const reviewed = { ...input, fingerprint: preview.fingerprint }
   await h.post('import/commit', { ...reviewed, csv: csv.replace('73.16 USD', '73.17 USD') }, undefined, 409)
   await h.post('import/commit', { ...reviewed, mapping: { ...mapping, employees: { 'Lucía Vega': 'other@example.com' } } }, undefined, 409)
+  await h.post('import/commit', {
+    ...reviewed, mapping: { ...mapping, employees: { ...mapping.employees, 'Not in this file': 'unused@example.com' } },
+  }, undefined, 409)
   await h.post('import/commit', reviewed, member, 403)
   assert.deepEqual(await h.get('import'), { jobs: [], history: [] })
 
@@ -76,6 +79,12 @@ test('COA-011 imports a downloaded Expensify Current view CSV once, reviews corr
   assert.equal(history[9].comment, 'Supplier dinner\r\nTwo attendees')
   assert.equal(history[13].category, '')
   assert.deepEqual((await h.get('state')).claims, [])
+  const cutover = (await h.get('import/cutover')).imports.find(i => i.id === job.id)
+  assert.deepEqual(
+    cutover.records.filter(row => row.disposition === 'open-history').map(row => row.sourceStatus),
+    ['Approved', 'Approved', 'Approved', 'Approved', 'Approved', 'Open', 'Open'],
+  )
+  assert.equal(cutover.records.find(row => row.sourceStatus === 'Paid').disposition, 'history-only')
   const status = await h.post('import/status', job)
   assert.deepEqual(Buffer.from(status.originals.find(o => o.name === filename).original.base64, 'base64'), Buffer.from(csv))
   assert.equal(h.outbound.length, callsBeforeImport)
@@ -88,6 +97,15 @@ test('COA-011 imports a downloaded Expensify Current view CSV once, reviews corr
   assert.match(overlap.summary.errors[0], /Row 7: Transaction ID .* was already imported with different data/)
   await h.post('import/commit', { ...revised, fingerprint: overlap.fingerprint }, undefined, 409)
   assert.equal((await h.get('import')).jobs.length, 1)
+  const subset = { ...input, csv: csv.split('\r\n').slice(0, 2).join('\r\n'), filename: 'expense-subset.csv' }
+  const subsetPreview = await h.post('import/preview', subset)
+  assert.deepEqual(subsetPreview.summary.errors, [])
+  assert.match(subsetPreview.summary.warnings[0], /already in history and will be kept once/)
+  const subsetImport = await h.post('import/commit', { ...subset, fingerprint: subsetPreview.fingerprint })
+  assert.equal(subsetImport.job.state, 'completed')
+  assert.deepEqual((await h.get('import')).history, history)
+  await h.post('import/undo', { ...job, id: subsetImport.job.id })
+  assert.deepEqual((await h.get('import')).history, history)
 
   let claim = await h.post('claims', { title: 'Montréal expenses' }, member)
   claim = await h.post(`claims/${claim.id}/items`, {
@@ -119,4 +137,33 @@ test('COA-011 imports a downloaded Expensify Current view CSV once, reviews corr
   assert.notEqual(importedAgain.job.id, job.id)
   assert.deepEqual((await h.get('import')).history, history)
   assert.deepEqual((await other.get('import')).history, otherHistory)
+})
+
+test('Current view preserves unmapped columns in the original, refuses banking fields and erases a mapped identity', async t => {
+  const h = await harness()
+  t.after(() => h.close())
+  await configure(h, 'Harbour & Finch Studio')
+  const member = { email: employee, name: 'Lucía Vega', employee: true }
+  await h.post('settings/members', member)
+  const alias = 'L. Vega (Expense account)'
+  const header = 'Transaction ID,Date,From,Merchant,Amount,Reimbursable'
+  const row = `${transaction},2026-10-05,${alias},Metro Cab,18.60 USD,Yes`
+  const input = { filename, csv: `${header}\n${row}\n`, mapping: { format: 'current-view', employees: { [alias]: employee } } }
+  const sensitive = { ...input, csv: `${header},Bank Account\n${row},123456\n` }
+  const refused = await h.post('import/preview', sensitive, undefined, 400)
+  assert.match(refused.error, /banking or full card-account fields/)
+  assert.deepEqual(await h.get('import'), { jobs: [], history: [] })
+  const preview = await h.post('import/preview', input)
+  assert.deepEqual(preview.summary.warnings, ['Columns kept in the original file but not mapped: Reimbursable'])
+  const reviewed = { ...input, fingerprint: preview.fingerprint }
+  const committed = await h.post('import/commit', reviewed)
+  const job = { id: committed.job.id, mappingVersion: committed.mappingVersion }
+  const original = async () => (await h.post('import/status', job)).originals[0].original
+  assert.equal(Buffer.from((await original()).base64, 'base64').toString(), input.csv)
+  await h.post('settings/members', { ...member, active: false })
+  await h.post('settings/members/erase', { email: employee })
+  assert.equal((await original()).reason, 'unavailable-after-erasure')
+  const [kept] = (await h.get('import')).history
+  assert.equal(kept.employee, undefined)
+  assert.deepEqual([kept.merchant, kept.amountMinor], ['Metro Cab', 1860])
 })

@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "aea535c3b58cdab03321954196a4a60fd0bfa798b4029a40e0fcb708850b5d8e",
+      "sha256": "c98a5d396ec4abce0fe418bffbd6c377bed4c5c23a6785652784eaa832db6523",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3ee11cb1fc93211461ca7120b121f80329c7464bbe04ea42b9a5db3647d34c3b",
+      "sha256": "35c34b2f001667a25e180deb4877ff6f9f466859e8f1153e83f7076e207a4590",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b4b1c2580d5bafe3b712065784f92405e498101789cb79c61f381ba6201de4f0",
+      "sha256": "072d91232790076c02fd1e509eac56a387f1c1ae3ff7773ab40251e29aa06918",
       "executable": false
     },
     "DEMO.md": {
@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "1c3c2b724b2ccd1e30a549d2c73a73df1e06d1a397f83e03f1f22590289fcd0e",
+      "sha256": "645d7ff22430f55c6d49f644c16487874325d35c82c4a4baa7f571c2c38b86b8",
       "executable": false
     },
     "LICENSE": {
@@ -1856,11 +1856,11 @@
       "executable": false
     },
     "src/coaster/imports/cutover.ts": {
-      "sha256": "93c10d9e2516454637673de21cf68e6de87e1276df0a70259613745b76a2e21c",
+      "sha256": "70fe1d089594cd8bab4f9ae2e68a61225961e49f9458196445b5a7fcfe2daeeb",
       "executable": false
     },
     "src/coaster/imports/expensify-current-view.ts": {
-      "sha256": "4f056c3f872afa2e03b8191762b991d95c70e58927ab61555d9a60016a37491a",
+      "sha256": "8a5e24b091bdf46215e721625847d31523bdc57e3717d2b889604426cea555a5",
       "executable": false
     },
     "src/coaster/imports/expensify.ts": {
@@ -1868,7 +1868,7 @@
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "7c3fbce71aabd93d9f68f1edf58bb09a448a1dada64a05db51baade323575ee0",
+      "sha256": "6b14dc6b7a80d9cd40cbfde64c31d1ba16db2468ac59f8da3f6481e3e521b942",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
@@ -5004,7 +5004,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "0b6a3e447d4f22d399e29506e36a4893cd763440f3da086684afc544c04d5ed7",
+      "sha256": "63bd88ec0c9a3214200d5d3f0bf84f89a23219a9db74e2a3216f606a693cf2fb",
       "executable": false
     },
     "src/ui/parts.tsx": {
@@ -5324,7 +5324,7 @@
       "executable": false
     },
     "tests/coaster-expensify-current-view.test.mjs": {
-      "sha256": "b7a3caa886184b8658bbffcf0fc7617b494f9c05ce2fe4f1e7d5437e685128ee",
+      "sha256": "31d959d27da0af2ecbaee450d543553ec7e53e4b8c628b8185a091812defce8d",
       "executable": false
     },
     "tests/coaster-feed-health.test.mjs": {

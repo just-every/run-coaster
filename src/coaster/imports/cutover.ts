@@ -25,8 +25,8 @@ export async function cutoverReport(db: D1Database, actor: Actor) {
       const present = effect && retained.get(`${effect.targetKind}:${effect.targetId}`);
       const moved = !['undone', 'rolled_back'].includes(job.state) && present && canonicalJson(present) === canonicalJson(value);
       const carriedClaim = links.get(sourceKey(entry.source.kind, entry.source.sourceId));
-      const sourceStatus = value.status ?? value.mappedStatus;
-      const open = ['open', 'submitted', 'approved'].includes(sourceStatus);
+      const sourceStatus = value.status ?? value.mappedStatus ?? value.sourceStatus;
+      const open = ['open', 'submitted', 'processing', 'approved'].includes(sourceStatus?.toLowerCase());
       return { ordinal, carriedClaim, kind: entry.source.kind, sourceId: entry.source.sourceId, artifact: entry.source.location.artifact,
         row: entry.source.location.row, report: value.report ?? value.reportId, employee: value.employee,
         label: value.name ?? value.merchant, sourceStatus, currency: value.currency,
