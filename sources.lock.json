@@ -1208,7 +1208,7 @@
       "executable": false
     },
     "scripts/installer/expense-alert-archive.mjs": {
-      "sha256": "fb1e51887d39cb0ae8d86a1569767841ed2416f2f24ed0e21804170a532045f0",
+      "sha256": "c7f94f702432f8a25df79a6b9a88c995e16596957e0a75ddc704a3726a4bac3e",
       "executable": false
     },
     "scripts/installer/feed-health-archive.mjs": {
@@ -1748,7 +1748,7 @@
       "executable": false
     },
     "src/coaster/events.ts": {
-      "sha256": "bd68e859b31eb33102d1ad64ac9b9fb5b2affacdbb5394e2ab9e8660c4956f28",
+      "sha256": "89b8f9b7e0b43e58d2f17bf1adc70f0953b3b6bd51caa3e444bb8a42162ebfd9",
       "executable": false
     },
     "src/coaster/exceptions.ts": {
@@ -1760,7 +1760,7 @@
       "executable": false
     },
     "src/coaster/expense-alerts.ts": {
-      "sha256": "cfcbe558ad2baed55c5a148bb7e51c1bf5ce665046454828e400063ffc971cf8",
+      "sha256": "9c8bd30f5791723fe8d137c0a4e731f060aa0b367b5b34df052b94e2d4904681",
       "executable": false
     },
     "src/coaster/expense-approvals.ts": {
@@ -2196,7 +2196,7 @@
       "executable": false
     },
     "src/coaster/reminders.ts": {
-      "sha256": "5507aec4bbca545f8ec00a5006d3536357f1bea6b5c59c25f43e2101fa314079",
+      "sha256": "e49aad53d04306c0cf5cfb25c0c6bee2b099d0e927cde9c09abc15a03eb66ffc",
       "executable": false
     },
     "src/coaster/report-schedules.ts": {
@@ -5340,7 +5340,7 @@
       "executable": false
     },
     "tests/coaster-expense-alerts.test.mjs": {
-      "sha256": "5ee5370d876dd2ae20796a0dbad03391192aac355f6cab5ad8b7162e489107b3",
+      "sha256": "738e7114abc01260575887c96c11e295739c10aa0fb0ac6b31ecca602b8b787a",
       "executable": false
     },
     "tests/coaster-feed-health.test.mjs": {
@@ -5416,7 +5416,7 @@
       "executable": false
     },
     "tests/coaster.test.mjs": {
-      "sha256": "82a925cf0e60e8aeaabb9bdf761a6f19a835d91ae0a7919bc49856a0e8e74872",
+      "sha256": "13ebb0e9afe767267db188fd9f7399d4f64852dd59c71618207b992685500f00",
       "executable": false
     },
     "tests/coding-attachment-quality.mjs": {

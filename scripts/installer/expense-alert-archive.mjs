@@ -31,7 +31,11 @@ export async function validateExpenseAlertArchive(read, claims, revisions) {
     check(alert.delivery_id === null || (attempt?.member_id === member.member_id && attempt.attempted_at >= alert.created_at));
     if (alert.kind === 'reminder') {
       const item = reminders.get(alert.reminder_key);
-      check(item?.person === member.email && item.claim_id === claim.id && alert.claim_revision === null
+      // A missing receipt can move to the remaining draft during automatic
+      // submission. The discovery age still belongs to the original expense.
+      const movedExpense = item && /^(receipt|card-evidence):/.test(item.key)
+        && claimsById.get(item.claim_id)?.employee_email === member.email && claim.employee_email === member.email;
+      check(item?.person === member.email && (item.claim_id === claim.id || movedExpense) && alert.claim_revision === null
         && Number.isSafeInteger(alert.reminder_step) && alert.reminder_step > 0
         && Number.isSafeInteger(alert.business_days) && alert.business_days > 0);
     } else {

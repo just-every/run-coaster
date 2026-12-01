@@ -160,6 +160,14 @@ test('NOTIFY-001 revised and reassigned submissions reach the current reviewer, 
     assert.deepEqual(reminders.map(m => [m.to, m.subject]), [[[sam], `Reminder: Submit ${number(retracted)}`]])
     assert.match(reminders[0].text, /2 business days/)
     assert.deepEqual(await tick(wednesday + 'T16:17:00Z'), [])
+
+    const move = (version, approver) => h.post(`claims/${revision.id}/reassign`, { version, approver })
+    const moved = await move(revision.version, jordan)
+    const subject = `Claim submitted: ${number(revision)}`
+    assert.deepEqual((await tick(wednesday + 'T17:17:00Z')).map(m => [m.to[0], m.subject]), [[jordan, subject]])
+    await move(moved.version, priya)
+    assert.deepEqual((await tick(wednesday + 'T18:17:00Z', 2)).map(m => [m.to[0], m.subject]), [[priya, subject]])
+    assert.deepEqual(await tick(wednesday + 'T18:17:00Z'), [])
   } finally {
     await h.close()
   }

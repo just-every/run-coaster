@@ -29,7 +29,7 @@ const seesClaim = `(c.employee_email=m.email OR (c.status<>'draft' AND (
 // the same revision, provided they hold the relevant role.
 const currentRecipient = `m.active=1 AND ${notDeactivated('m.email')} AND CASE a.kind
   WHEN 'reminder' THEN ${seesClaim}
-    AND EXISTS(SELECT 1 FROM c_reminder_items r WHERE r.key=a.reminder_key AND r.claim_id=c.id AND r.person=m.email)
+    AND EXISTS(SELECT 1 FROM c_reminder_items r WHERE r.key=a.reminder_key AND r.person=m.email)
     AND NOT EXISTS(SELECT 1 FROM c_reminders s WHERE s.key=a.reminder_key AND
       (s.step=a.reminder_step OR (a.reminder_key NOT LIKE 'card-evidence:%' AND s.step>a.reminder_step)))
     AND NOT EXISTS(SELECT 1 FROM c_expense_alerts newer WHERE newer.reminder_key=a.reminder_key
@@ -61,7 +61,11 @@ export async function deliverExpenseAlerts(env: Bindings, at: Date, reminders: A
 
   const digests = new Map<string, { day: string; cutoff: number; alerts: PendingAlert[] }>();
   for (const alert of pending) {
-    if (alert.frequency === 'off' || (alert.reminder_key && (!businessDay || open.get(alert.reminder_key)?.person !== alert.email))) continue;
+    if (alert.frequency === 'off') continue;
+    if (alert.reminder_key) {
+      const item = open.get(alert.reminder_key);
+      if (!businessDay || item?.person !== alert.email || item.claim !== alert.claim_id) continue;
+    }
     const timezone = alert.timezone ?? settings.timezone;
     if (quietHour(localHour(at, timezone), alert.quiet_from ?? settings.quiet_from, alert.quiet_until ?? settings.quiet_until)) continue;
     if (alert.frequency === 'immediate') {

@@ -73,7 +73,8 @@ export async function runReminders(env: Bindings, at: Date) {
   await db.batch([
     db.prepare(`DELETE FROM c_expense_alerts WHERE delivery_id IS NULL AND reminder_key IS NOT NULL AND created_at<=?
       AND reminder_key NOT IN (SELECT value FROM json_each(?))`).bind(timestamp, JSON.stringify(items.map(item => item.key))),
-    ...items.map(i => db.prepare('INSERT INTO c_reminder_items(key,person,claim_id,first_seen_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING').bind(i.key, i.person, i.claim, timestamp)),
+    ...items.map(i => db.prepare(`INSERT INTO c_reminder_items(key,person,claim_id,first_seen_at)
+      SELECT ?,?,id,? FROM c_claims WHERE id=? AND version=? ON CONFLICT DO NOTHING`).bind(i.key, i.person, timestamp, i.claim, i.version)),
   ]);
   const today = localDate(timestamp, settings.timezone);
   const businessDay = isBusinessDay(today);
@@ -83,13 +84,15 @@ export async function runReminders(env: Bindings, at: Date) {
   const mail = mayEscalate ? operatorMail(env) : undefined;
   const queued = [];
   for (const item of items) {
-    const record = seen.get(item.key)!, age = businessDaysBetween(item.postedOn ?? localDate(record.first_seen_at, settings.timezone), today);
+    const record = seen.get(item.key);
+    if (!record) continue;
+    const age = businessDaysBetween(item.postedOn ?? localDate(record.first_seen_at, settings.timezone), today);
     const due = settings.reminder_days.filter(d => d <= age).length;
     // An overdue imported charge still owes every configured step, each with its own durable delivery identity.
     const last = record.sent ?? 0;
     const first = item.postedOn ? last + 1 : Math.max(last + 1, due);
     for (let step = first; step <= due; step++) {
-      queued.push(queueExpenseAlert(db, 'reminder', item.claim, [item.person], timestamp, { key: item.key, step, age }));
+      queued.push(queueExpenseAlert(db, 'reminder', item.claim, [item.person], timestamp, { key: item.key, step, age, claimVersion: item.version }));
     }
     if (mayEscalate) await escalate(env, settings, mail, item, age, at);
   }
