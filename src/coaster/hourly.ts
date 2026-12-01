@@ -4,6 +4,7 @@ import { runQboDaily } from './accounting/qbo';
 import { runtimeBindings, type Bindings } from '../auth.server';
 import { deliverReports } from './report-schedules';
 import { runReminders } from './reminders';
+import { deliverExpenseAlerts } from './expense-alerts';
 import { runBudgets } from './budgets';
 import { runAllowances } from './allowances';
 import { runAutoSubmit } from './auto-reports';
@@ -21,7 +22,7 @@ export async function runHourly(original: Bindings, at: Date) {
   await runProgramFeeds(env, at);
   await runCardMatching(env.DB, at);
   await runCashDrafts(env.DB, at);
-  await runReminders(env, at);
+  await deliverExpenseAlerts(env, at, await runReminders(env, at));
   await runBudgets(env, at);
   await runAllowances(env, at);
   await runAutoSubmit(env, at);

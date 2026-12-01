@@ -32,6 +32,7 @@ export async function rejectInconsistentArchives(root, archive, { part = 0, of =
     capture_bytes: ['c_capture_receipts', row => { row.size += 1 }],
     capture_reason: ['c_capture_lifecycle', row => { row.reason = 'x'.repeat(1001) }, row => row.kind === 'discarded'],
     decision_revision: ['c_decisions', row => { row.revision += 7 }],
+    expense_alerts: ['c_expense_alert_preferences', row => { row.timezone = 'Not/A_Time_Zone' }],
   }
   for (const [code, [table, change, pick]] of Object.entries(cases).filter((_, index) => index % of === part)) {
     await writeFile(join(root, `exports/${code}.rer`), await tampered(archive, table, change, pick), { mode: 0o600 })

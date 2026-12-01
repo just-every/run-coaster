@@ -65,7 +65,7 @@ The owner can review optional AI costs in Settings before enabling receipt readi
 
 Generated from the Status table in [CONTRACT.md](https://github.com/just-every/run-coaster/blob/main/CONTRACT.md). That source retains the acceptance requirements, current evidence and remaining work for each clause.
 
-**117 clauses: 60 done, 36 partial, 21 missing.**
+**117 clauses: 60 done, 37 partial, 20 missing.**
 
 | Clause | Title | Kind | Status |
 | --- | --- | --- | --- |
@@ -122,7 +122,7 @@ Generated from the Status table in [CONTRACT.md](https://github.com/just-every/r
 | FOLLOWUP-001 | Reminders that chase people | target | done |
 | FOLLOWUP-002 | Escalation with service levels | target | done |
 | FOLLOWUP-003 | Missing-evidence chasing on card spend | target | partial |
-| NOTIFY-001 | Notification delivery and preferences | target | missing |
+| NOTIFY-001 | Notification delivery and preferences | target | partial |
 | AUTO-001 | Automatic reports and scheduled submission | target | done |
 | PAY-001 | ACH reimbursement through a payment provider | target | missing |
 | PAY-002 | Employee bank details and change protection | target | partial |

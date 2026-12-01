@@ -169,6 +169,11 @@ try {
   await rm(archive, { force: true })
   await command(root, ['export', '--output', 'exports/installation.rer'])
   await copyFile(join(root, 'exports/installation.rer'), archive)
+  const portableRows = rows(await records(archive))
+  const alertMember = portableRows.find(({ table, row }) => table === 'c_members' && row.email === PEOPLE.employee).row.member_id
+  assert.ok(portableRows.some(({ table, row }) => table === 'c_expense_alert_preferences' &&
+    row.member_id === alertMember && row.timezone === 'America/Los_Angeles' && row.decisions === 'digest'))
+  assert.ok(portableRows.some(({ table, row }) => table === 'c_expense_alerts' && row.member_id === alertMember && row.kind === 'returned'))
   await command(root, ['import', '--input', 'exports/installation.rer', '--yes'], { expected: 4 })
 
   // ERASURE-001: the owner erases the departed employee in the screens; the later archive holds no trace of them and,
@@ -218,6 +223,9 @@ try {
   const invitation=await restoredOwner.context.request.post(server.origin+'/auth/invite',{headers:{origin:server.origin},data:{email:PEOPLE.employee,displayName:'Sam Taylor',role:'member',returnTo:'/app'}})
   assert.equal(invitation.status(),202)
   const restoredEmployee = await session(browser, second, server.origin, 'employee', 1440)
+  const restoredPreferences = (await api(restoredEmployee.context, server.origin, 'state')).expenseAlerts
+  assert.equal(restoredPreferences.timezone, 'America/Los_Angeles')
+  assert.equal(restoredPreferences.decisions, 'digest')
   await assertRestoredInbox(restoredEmployee.context, server.origin, capturedInbox)
   await restoredEmployee.context.close()
   const job = after.imported.jobs.find(j => j.source === 'expensify' && j.state === 'completed')

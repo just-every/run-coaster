@@ -4,6 +4,7 @@ import { currentWorkflow } from './workflow-configuration';
 import { claimReceiptBytes } from './receipts/claim-storage';
 import { policyConfiguration } from './policy-configuration';
 import { business } from './settings';
+import { expenseAlertPreferences } from './expense-alert-preferences';
 import { canSee, claimItems, loadClaim, visible, type Claim } from './claims';
 import { categories } from './items';
 import { findExceptions, perPersonShares } from './exceptions';
@@ -48,7 +49,9 @@ export async function workspace(db: D1Database, actor: Actor) {
   const waiting = (c: Claim & { submitted_at?: string }) => settings && c.status === 'submitted' && c.submitted_at ? businessDaysBetween(localDate(c.submitted_at, settings.timezone), today!) : null;
   return {
     actor: { email: actor.email, name: actor.name, roles: actor.roles, delegate: actor.delegate ?? null },
-    business: await business(db),
+    business: settings,
+    expenseAlerts: settings && !actor.delegate && (members.results as Data[]).some(m => m.email === actor.email && m.active)
+      ? await expenseAlertPreferences(db, actor.email, settings) : null,
     categories: await categories(db),
     coding: await codingCatalog(db),
     policyFields: policy?.rules.filter(r => r.kind === 'required-field').map(r => ({ category: r.category, field: r.field })) ?? [],

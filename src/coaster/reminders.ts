@@ -1,7 +1,7 @@
 import { cardEvidenceChases } from './card-evidence-chases';
 import { receiptQuestions } from './receipts/questions';
 import { authority, commit } from './session';
-import { event, ruleEvent } from './events';
+import { event, queueExpenseAlert } from './events';
 import { business, requireBusiness, type Business } from './settings';
 import { claimNumber } from './claims';
 import { localDate } from './reports';
@@ -12,30 +12,30 @@ import type { Bindings } from '../auth.server';
 import { now, requireThat, type Actor, type Data } from './types';
 
 /** One open item a person owes, keyed so that a new revision, approver or edit starts its own reminder sequence. */
-type Open = { key: string; person: string; claim: string; number: number; title: string; action: string; postedOn?: string };
+export type OpenReminder = { key: string; person: string; claim: string; version: number; number: number; title: string; action: string; postedOn?: string };
 
 /** Everything someone owes today: receipts a draft still needs, unsubmitted claims, held claims (APPROVE-005), open
  * questions (APPROVE-006) and claims waiting for their approver. Anything resolved simply stops being open. */
-export async function openItems(db: D1Database, settings: Business): Promise<Open[]> {
+export async function openItems(db: D1Database, settings: Business): Promise<OpenReminder[]> {
   const [receipts, unsubmitted, held, questions, decisions] = await db.batch([
-    db.prepare("SELECT i.id,i.merchant,c.id AS claim,c.number,c.title,c.employee_email FROM c_items i JOIN c_claims c ON c.id=i.claim_id WHERE c.status IN ('draft','returned') AND i.kind='receipt' AND i.card_charge_id IS NULL AND i.receipt_id IS NULL AND (i.amount_minor>? OR EXISTS(SELECT 1 FROM c_allocations a JOIN c_categories g ON g.id=a.category_id WHERE a.item_id=i.id AND g.receipt_always=1))").bind(settings.receipt_threshold_minor),
-    db.prepare("SELECT id,number,title,employee_email,revision FROM c_claims c WHERE status IN ('draft','returned') AND NOT (held_from IS NOT NULL AND revision=0) AND EXISTS(SELECT 1 FROM c_items i WHERE i.claim_id=c.id)"),
-    db.prepare("SELECT id,number,title,employee_email FROM c_claims WHERE held_from IS NOT NULL AND status='returned' AND revision=0"),
-    db.prepare('SELECT q.id,q.asks_email,c.id AS claim,c.number,c.title FROM c_comments q JOIN c_claims c ON c.id=q.claim_id WHERE q.asks_email IS NOT NULL AND NOT EXISTS(SELECT 1 FROM c_comments r WHERE r.parent_id=q.id AND (r.author_email=q.asks_email OR r.on_behalf_of=q.asks_email))'),
-    db.prepare("SELECT id,number,title,approver_email,revision FROM c_claims WHERE status='submitted' AND approver_email IS NOT NULL"),
+    db.prepare("SELECT i.id,i.merchant,c.id AS claim,c.version,c.number,c.title,c.employee_email FROM c_items i JOIN c_claims c ON c.id=i.claim_id WHERE c.status IN ('draft','returned') AND i.kind='receipt' AND i.card_charge_id IS NULL AND i.receipt_id IS NULL AND (i.amount_minor>? OR EXISTS(SELECT 1 FROM c_allocations a JOIN c_categories g ON g.id=a.category_id WHERE a.item_id=i.id AND g.receipt_always=1))").bind(settings.receipt_threshold_minor),
+    db.prepare("SELECT id,version,number,title,employee_email,revision FROM c_claims c WHERE status IN ('draft','returned') AND NOT (held_from IS NOT NULL AND revision=0) AND EXISTS(SELECT 1 FROM c_items i WHERE i.claim_id=c.id)"),
+    db.prepare("SELECT id,version,number,title,employee_email FROM c_claims WHERE held_from IS NOT NULL AND status='returned' AND revision=0"),
+    db.prepare('SELECT q.id,q.asks_email,c.id AS claim,c.version,c.number,c.title FROM c_comments q JOIN c_claims c ON c.id=q.claim_id WHERE q.asks_email IS NOT NULL AND NOT EXISTS(SELECT 1 FROM c_comments r WHERE r.parent_id=q.id AND (r.author_email=q.asks_email OR r.on_behalf_of=q.asks_email))'),
+    db.prepare("SELECT id,version,number,title,approver_email,revision FROM c_claims WHERE status='submitted' AND approver_email IS NOT NULL"),
   ]);
-  const tasks=await db.prepare("SELECT t.*,c.number,c.title FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision WHERE c.status='submitted' AND t.status='waiting'").all<Data>();
+  const tasks=await db.prepare("SELECT t.*,c.version,c.number,c.title FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision WHERE c.status='submitted' AND t.status='waiting'").all<Data>();
   const agentQuestions=await receiptQuestions(db);
   const rows = (r: D1Result) => r.results as Data[];
   return [
     ...await cardEvidenceChases(db, settings),
-    ...agentQuestions.map(q=>({key:`receipt-question:${q.id}`,person:q.employee,claim:q.claimId,number:q.claimNumber,title:q.title,action:'Answer your private receipt question'})),
-    ...rows(receipts).map(r => ({ key: `receipt:${r.id}`, person: r.employee_email, claim: r.claim, number: r.number, title: r.title, action: `Attach the receipt for ${r.merchant}` })),
-    ...rows(unsubmitted).map(r => ({ key: `unsubmitted:${r.id}:${r.revision}`, person: r.employee_email, claim: r.id, number: r.number, title: r.title, action: `Submit ${claimNumber(r.number)}` })),
-    ...rows(held).map(r => ({ key: `held:${r.id}`, person: r.employee_email, claim: r.id, number: r.number, title: r.title, action: `Answer the hold on ${claimNumber(r.number)}` })),
-    ...rows(questions).map(r => ({ key: `question:${r.id}`, person: r.asks_email, claim: r.claim, number: r.number, title: r.title, action: `Answer the question on ${claimNumber(r.number)}` })),
-    ...tasks.results.map(t=>({key:`decision:${t.record_id}:${t.revision}:task${t.slot}:${t.email}`,person:t.email,claim:t.record_id,number:t.number,title:t.title,action:`Decide ${claimNumber(t.number)}`})),
-    ...rows(decisions).filter(r=>!tasks.results.some(t=>t.record_id===r.id)).map(r => ({ key: `decision:${r.id}:${r.revision}:${r.approver_email}`, person: r.approver_email, claim: r.id, number: r.number, title: r.title, action: `Decide ${claimNumber(r.number)}` })),
+    ...agentQuestions.map(q=>({key:`receipt-question:${q.id}`,person:q.employee,claim:q.claimId,version:q.version,number:q.claimNumber,title:q.title,action:'Answer your private receipt question'})),
+    ...rows(receipts).map(r => ({ key: `receipt:${r.id}`, person: r.employee_email, claim: r.claim, version: r.version, number: r.number, title: r.title, action: `Attach the receipt for ${r.merchant}` })),
+    ...rows(unsubmitted).map(r => ({ key: `unsubmitted:${r.id}:${r.revision}`, person: r.employee_email, claim: r.id, version: r.version, number: r.number, title: r.title, action: `Submit ${claimNumber(r.number)}` })),
+    ...rows(held).map(r => ({ key: `held:${r.id}`, person: r.employee_email, claim: r.id, version: r.version, number: r.number, title: r.title, action: `Answer the hold on ${claimNumber(r.number)}` })),
+    ...rows(questions).map(r => ({ key: `question:${r.id}`, person: r.asks_email, claim: r.claim, version: r.version, number: r.number, title: r.title, action: `Answer the question on ${claimNumber(r.number)}` })),
+    ...tasks.results.map(t=>({key:`decision:${t.record_id}:${t.revision}:task${t.slot}:${t.email}`,person:t.email,claim:t.record_id,version:t.version,number:t.number,title:t.title,action:`Decide ${claimNumber(t.number)}`})),
+    ...rows(decisions).filter(r=>!tasks.results.some(t=>t.record_id===r.id)).map(r => ({ key: `decision:${r.id}:${r.revision}:${r.approver_email}`, person: r.approver_email, claim: r.id, version: r.version, number: r.number, title: r.title, action: `Decide ${claimNumber(r.number)}` })),
   ];
 }
 
@@ -61,40 +61,44 @@ export async function saveReminderSettings(db: D1Database, actor: Actor, b: Data
 
 export const localHour = (at: Date, timezone: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' }).format(at));
 /** Quiet hours run from `from` to `until` and may wrap midnight; equal hours mean none. */
-const quiet = (hour: number, from: number, until: number) => from === until ? false : from > until ? hour >= from || hour < until : hour >= from && hour < until;
+export const quietHour = (hour: number, from: number, until: number) => from > until ? hour >= from || hour < until : hour >= from && hour < until;
 
-/** The hourly run notes open items and sends each due email step on a US business day outside quiet hours.
+/** The hourly run notes open items and queues each due email step on a US business day.
  * Card evidence ages from its posting date; other tasks age from discovery. Complete evidence closes a card chase. */
 export async function runReminders(env: Bindings, at: Date) {
   const db = env.DB, settings = await business(db);
   if (!settings) return;
   const items = await openItems(db, settings);
-  if (items.length) await db.batch(items.map(i => db.prepare('INSERT INTO c_reminder_items(key,person,claim_id,first_seen_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING').bind(i.key, i.person, i.claim, at.toISOString())));
-  const today = localDate(at.toISOString(), settings.timezone);
-  if (!isBusinessDay(today) || quiet(localHour(at, settings.timezone), settings.quiet_from, settings.quiet_until)) return;
+  const timestamp = at.toISOString();
+  await db.batch([
+    db.prepare(`DELETE FROM c_expense_alerts WHERE delivery_id IS NULL AND reminder_key IS NOT NULL AND created_at<=?
+      AND reminder_key NOT IN (SELECT value FROM json_each(?))`).bind(timestamp, JSON.stringify(items.map(item => item.key))),
+    ...items.map(i => db.prepare(`INSERT INTO c_reminder_items(key,person,claim_id,first_seen_at)
+      SELECT ?,?,id,? FROM c_claims WHERE id=? AND version=? ON CONFLICT DO NOTHING`).bind(i.key, i.person, timestamp, i.claim, i.version)),
+  ]);
+  const today = localDate(timestamp, settings.timezone);
+  const businessDay = isBusinessDay(today);
+  if (!businessDay) return { settings, items, businessDay };
   const seen = new Map((await db.prepare('SELECT r.key,r.first_seen_at,(SELECT MAX(step) FROM c_reminders s WHERE s.key=r.key) AS sent FROM c_reminder_items r').all<Data>()).results.map(r => [r.key, r]));
-  const mail = operatorMail(env);
+  const mayEscalate = !quietHour(localHour(at, settings.timezone), settings.quiet_from, settings.quiet_until);
+  const mail = mayEscalate ? operatorMail(env) : undefined;
+  const queued = [];
   for (const item of items) {
-    const record = seen.get(item.key)!, age = businessDaysBetween(item.postedOn ?? localDate(record.first_seen_at, settings.timezone), today);
+    const record = seen.get(item.key);
+    if (!record) continue;
+    const age = businessDaysBetween(item.postedOn ?? localDate(record.first_seen_at, settings.timezone), today);
     const due = settings.reminder_days.filter(d => d <= age).length;
     // An overdue imported charge still owes every configured step, each with its own durable delivery identity.
-    if (item.postedOn) {
-      for (let step = (record.sent ?? 0) + 1; step <= due; step++) await remind(env, mail, item, age, step, record.sent ?? 0, at);
-    } else {
-      await remind(env, mail, item, age, due, record.sent ?? 0, at);
+    const last = record.sent ?? 0;
+    const first = item.postedOn ? last + 1 : Math.max(last + 1, due);
+    for (let step = first; step <= due; step++) {
+      queued.push(queueExpenseAlert(db, 'reminder', item.claim, [item.person], timestamp, { key: item.key, step, age, claimVersion: item.version }));
     }
-    await escalate(env, settings, mail, item, age, at);
+    if (mayEscalate) await escalate(env, settings, mail, item, age, at);
   }
-}
-
-/** Sends the item's reminder for this step once; a step already sent (or none due) sends nothing. */
-async function remind(env: Bindings, mail: ReturnType<typeof operatorMail>, item: Open, age: number, step: number, sentStep: number, at: Date) {
-  const db = env.DB;
-  if (!step || sentStep >= step) return;
-  const claimed = await db.prepare('INSERT INTO c_reminders(key,step,person,sent_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING key').bind(item.key, step, item.person, at.toISOString()).first();
-  if (!claimed) return;
-  const link = `${env.AUTH_ORIGIN}/app#/claims/${item.claim}`;
-  const words = `${item.action} “${item.title}”: it has waited ${age} business ${age === 1 ? 'day' : 'days'}. Open it in Coaster: ${link}`;
-  const sent = mail ? await mail.send({ deliveryId: `reminder-${item.key}-${step}`, from: env.MAIL_FROM ?? '', to: [item.person], subject: `Reminder: ${item.action}`, text: words, html: `<p>${words.replace(link, '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)}<a href="${link}">${link}</a></p>`, headers: {} }) : null;
-  await ruleEvent(db, 'reminder', 'reminder-sent', { claim: item.claim }, { item: item.key.startsWith('receipt-question:')?'private-employee-task':item.key, step, to: item.person, businessDays: age, ...(item.postedOn ? { postedOn: item.postedOn, channel: 'email' } : {}), mail: sent?.status ?? 'mail not set up' }).run();
+  if (queued.length) await db.batch([...queued, db.prepare(`DELETE FROM c_expense_alerts
+    WHERE delivery_id IS NULL AND reminder_key NOT LIKE 'card-evidence:%'
+      AND EXISTS(SELECT 1 FROM c_expense_alerts newer WHERE newer.reminder_key=c_expense_alerts.reminder_key
+        AND newer.reminder_step>c_expense_alerts.reminder_step)`)]);
+  return { settings, items, businessDay };
 }

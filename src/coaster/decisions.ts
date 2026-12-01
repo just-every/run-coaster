@@ -2,7 +2,7 @@ import { tasksFor } from './workflow-routing';
 import { decideWorkflowClaim } from './workflow-decisions';
 import { all, authority, commit, need } from './session';
 import { needRow, rowAuthority } from './permissions';
-import { event } from './events';
+import { event, queueExpenseAlert } from './events';
 import { claimState, loadClaim } from './claims';
 import { approveWithHold } from './holds';
 import { preApprovalOverride } from './requests';
@@ -47,6 +47,8 @@ export async function decide(db: D1Database, actor: Actor, id: string, b: Data, 
     ...(next ? [advanceChain(db, chain!)] : []),
     ...(b.decision === 'approved' && !next ? [auditSample(db, claim.id, claim.revision)] : []),
     event(db, actor, next ? 'claim-step-approved' : `claim-${b.decision}`, { claim: claim.id }, { ...context, revision: claim.revision, ...(chain ? { step: chain.position + 1, steps: chain.steps.length, nextApprover: next?.approver ?? null } : {}), reason: recorded, preApprovalOverride: override, exceptionsAcknowledged: b.decision === 'approved' ? exceptions.length : 0, onBehalfOf }),
+    next ? queueExpenseAlert(db, 'submitted', claim.id, [next.approver], at)
+      : queueExpenseAlert(db, b.decision, claim.id, [claim.employee_email], at),
   ]);
   return loadClaim(db, id);
 }
@@ -67,10 +69,12 @@ export async function reassign(db: D1Database, actor: Actor, id: string, b: Data
   requireThat(to !== (task?.email??claim.approver_email), 'The claim is already waiting for that person');
   requireThat(await db.prepare(`SELECT 1 FROM c_members WHERE email=? AND active=1 AND is_${role}=1`).bind(to).first(), 'The new approver must be an active member with the manager role');
   const reason = optionalText(b.reason, 'Reason', 500);
+  const at = now();
   await commit(db, all(rowAuthority(actor, 'settings'), claimState(claim.id, claim.version, ['submitted'])), [
     ...(task ? [db.prepare("UPDATE c_workflow_tasks SET email=?,on_behalf_of=NULL WHERE kind='claim' AND record_id=? AND revision=? AND slot=?").bind(to,id,claim.revision,task.slot)] : []),
-    db.prepare('UPDATE c_claims SET approver_email=?,on_behalf_of=NULL,version=version+1,updated_at=? WHERE id=?').bind(to, now(), claim.id),
+    db.prepare('UPDATE c_claims SET approver_email=?,on_behalf_of=NULL,version=version+1,updated_at=? WHERE id=?').bind(to, at, claim.id),
     event(db, actor, 'claim-reassigned', { claim: claim.id }, { from: task?.email??claim.approver_email, to, reason, slot:task?.slot }),
+    queueExpenseAlert(db, 'submitted', claim.id, [to], at),
   ]);
   return loadClaim(db, id);
 }

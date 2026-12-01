@@ -451,7 +451,9 @@ test('AUTO-001 expenses file themselves into a report by month or trip and submi
   assert.equal((await add('2026-06-09', 'Uber', '21.30', t.c.travel, png('uber-9'))).id, held.id)
   const before = h.messages.length
   await tick('2026-06-09', 10)
-  assert.ok(h.messages.slice(before).some(m => m.to.includes(SAM) && m.subject === 'Reminder: Attach the receipt for Delta'), 'the held flight is still chased for its receipt')
+  const reminder = h.messages.slice(before).find(m => m.to.includes(SAM) && m.subject === 'Reminder: Attach the receipt for Delta')
+  assert.ok(reminder, 'the held flight is still chased for its receipt')
+  assert.ok(reminder.text.endsWith(`/app#/claims/${held.id}`), 'the reminder opens the draft that still holds the flight')
 }))
 
 test('RETAIN-001 paid and rejected claims past the owner\'s retention are proposed, removed only on confirmation with a receipt, and a legal hold blocks expiry until released', () => withAgency(async (h, t) => {

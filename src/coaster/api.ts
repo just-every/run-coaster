@@ -41,6 +41,7 @@ import { reviewFeedback } from './policy-review-feedback';
 import { saveApprovalRule } from './auto-approval';
 import { report } from './reports';
 import { saveReminderSettings } from './reminders';
+import { saveExpenseAlertPreferences } from './expense-alert-preferences';
 import { saveSpendView, spend } from './spend';
 import { budgetReport, importBudgets, saveBudget } from './budgets';
 import { addExpense, saveAutoSubmit } from './auto-reports';
@@ -281,6 +282,7 @@ api.post('/api/coaster/retention/:id/confirm', as(async (a, c) => confirmExpiry(
 api.post('/api/coaster/legal-holds', as(async (a, c) => placeHold(db(c), a, await body(c))));
 api.post('/api/coaster/legal-holds/:id/release', as(async (a, c) => releaseLegalHold(db(c), a, param(c, 'id'))));
 api.post('/api/coaster/settings/reminders', as(async (a, c) => saveReminderSettings(db(c), a, await body(c))));
+api.post('/api/coaster/settings/expense-alerts', as(async (a, c) => saveExpenseAlertPreferences(db(c), a, await body(c))));
 api.post('/api/coaster/settings/audit-sample', as(async (a, c) => saveAuditSample(db(c), a, await body(c))));
 api.post('/api/coaster/audit-samples/finding', as(async (a, c) => recordFinding(db(c), a, await body(c))));
 api.get('/api/coaster/reports/:name', as(async (a, c) => report(db(c), a, param(c, 'name'), c.req.query())));

@@ -11,6 +11,7 @@ import { validateBankArchive } from './bank-archive.mjs';
 import { validateCodingArchive } from './coding-archive.mjs';
 import { validateAccountingCorrectionsArchive } from './accounting-corrections-archive.mjs';
 import { validateStatementArchive } from './statement-archive.mjs';
+import { validateExpenseAlertArchive } from './expense-alert-archive.mjs';
 
 const refuse = code => { throw new PortabilityError('coaster_' + code, 409); };
 const check = (ok, code) => { if (!ok) refuse(code); };
@@ -69,6 +70,7 @@ export async function validateCoasterArchive(read, manifest) {
     if(own.length&&['approved','batched','reimbursed'].includes(c.status)) check(own.every(t=>t.status==='approved')&&decisions.filter(d=>d.claim_id===c.id&&d.revision===c.revision&&d.decision==='approved'&&d.workflow_final===1).length===1,'workflow_completion');
   }
   for (const d of decisions) check(revisions.some(r => r.claim_id === d.claim_id && r.revision === d.revision), 'decision_revision');
+  await validateExpenseAlertArchive(read, claims, revisions);
   // Approval authority and its immutable submission evidence round-trip together.
   const envelopes=await read('c_approval_envelopes'),approvalRules=await read('c_approval_rules');
   for(const envelope of envelopes)check(Number.isInteger(envelope.version)&&envelope.version>0&&[0,1].includes(envelope.enabled)&&(envelope.enabled?Number.isInteger(envelope.limit_minor)&&envelope.limit_minor>0:envelope.limit_minor===null)&&typeof envelope.set_by==='string','approval_envelope');
