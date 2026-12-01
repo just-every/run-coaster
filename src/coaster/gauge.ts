@@ -116,7 +116,7 @@ async function sendExpense(config: Connection, expense: Expense, receipt: Origin
   }
   if (response.status !== 200 && response.status !== 201) {
     await response.body?.cancel().catch(() => {});
-    throw new Fault(502, `Gauge did not accept the expense (HTTP ${response.status}). Check the receiver and retry.`);
+    throw new Fault(502, `Gauge did not confirm the expense (HTTP ${response.status}). Check the receiver and retry.`);
   }
   const result: Data | null = await response.json<Data>().catch(() => null);
   requireThat(result?.sourceId === expense.sourceId && result.projectId === expense.projectId &&

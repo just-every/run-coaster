@@ -1808,7 +1808,7 @@
       "executable": false
     },
     "src/coaster/gauge.ts": {
-      "sha256": "69b265d1501b3d2bad2f35eaf329147d24d4b09fab2da43db14a20eb817d0c48",
+      "sha256": "5dd356183b50644e70f243a2e8b73d0e3a923e6f2e3259a4299ef94cd9f2d83a",
       "executable": false
     },
     "src/coaster/handoff.ts": {
