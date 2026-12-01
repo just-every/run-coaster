@@ -29,7 +29,7 @@ stream reconnect. The optional `limit` bounds a page. Match events by claim
 type, actor, time, and the approval revision and disposition. A non-final
 approval is a workflow step. An automatic approval or hold release emits a
 decision directly. Reopening for the approver emits a pending event on the new
-revision; retraction and unapproval back to the employee close the previous
+revision. Retraction and unapproval back to the employee close the previous
 revision as `retracted` and `unapproved`, respectively.
 
 Personal keys can follow their sponsor's own claims. Business tokens need

@@ -29,7 +29,9 @@ SELECT a.id, a.seq, 'coaster://claims/' || a.claim_id AS uri,
     'uri', 'coaster://claims/' || a.claim_id,
     'at', a.at,
     'actor', json(CASE
-      WHEN a.actor_email GLOB 'former-member-*' THEN json_object('kind', 'person', 'person',
+      WHEN length(a.actor_email) = 22 AND a.actor_email GLOB 'former-member-*'
+        AND substr(a.actor_email, 15) NOT GLOB '*[^0-9a-f]*'
+      THEN json_object('kind', 'person', 'person',
         json_object('id', a.actor_email, 'name', 'Former member ' || substr(a.actor_email, 15)))
       WHEN m.member_id IS NOT NULL THEN json_object('kind', 'person', 'person', json_object('id', m.member_id, 'name', m.name))
       ELSE json_object('kind', 'business')
@@ -79,7 +81,9 @@ END;
 
 -- Native erasure replaces the address before replacing the member row.
 CREATE TRIGGER c_agent_claim_approval_erase AFTER UPDATE OF actor_email ON c_events
-WHEN OLD.actor_email != NEW.actor_email AND NEW.actor_email GLOB 'former-member-*'
+WHEN OLD.actor_email != NEW.actor_email
+  AND length(NEW.actor_email) = 22 AND NEW.actor_email GLOB 'former-member-*'
+  AND substr(NEW.actor_email, 15) NOT GLOB '*[^0-9a-f]*'
 BEGIN
   UPDATE agent_door_events
   SET event = json_set(event, '$.actor', json_object('kind', 'person', 'person',

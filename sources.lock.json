@@ -348,7 +348,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "0dd5c9915628a9bc4a56b4eaa310194db81b846396717f25df4d84388181d92a",
+      "sha256": "7dca2021bb3f937c2f02aa87763626a0adb5093793e2bef4001e21cb85f729ea",
       "executable": false
     },
     "docs/approvals.md": {
@@ -420,7 +420,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "8362fb432bbc200e68e791e05709a544eb234ad493da09d4aeb657650587eed9",
+      "sha256": "ca54577048acd288fd8289a3daf1d14e60692bbdb2513b9e3c1ab1324b2739d1",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -800,7 +800,7 @@
       "executable": false
     },
     "migrations/core/0094_claim_approval_events.sql": {
-      "sha256": "927ec73fbdecfb324d06a0b181f8eba7e6e1c79f2da0cda469015d1cc4fc6233",
+      "sha256": "634f30780cc78ea2b54ad227d69d318fc38988047cd067eaae6f7162426fe2ac",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -5128,7 +5128,7 @@
       "executable": false
     },
     "tests/coaster-agent-events.test.mjs": {
-      "sha256": "4c7b29accaa7c6a9a2e6edb139050b5c98f66bf8a379ad53e32c97c20d58beb9",
+      "sha256": "8136fc34e577173ddf981a6b10d20509d538df62b8ca999b91ad91df8ee26030",
       "executable": false
     },
     "tests/coaster-agent-replay.test.mjs": {

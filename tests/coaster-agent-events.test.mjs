@@ -201,6 +201,7 @@ test('BASE-AGENT-010 Business subscriptions and replay follow changes to the spo
     const foreign = proposalClient(request, h.origin, await accessToken({ ...context, business: 'another-business' }))
     assert.equal((await foreign('tools/call', { name: 'coaster.events.list', arguments: {} })).status, 401)
     assert.equal((await foreign('resources/read', { uri })).status, 401)
+    assert.equal((await foreign('subscriptions/listen', { notifications: { resourceSubscriptions: [uri] } })).status, 401)
 
     stream = await listen(h, token, [uri, ownUri])
     assert.deepEqual((await stream.next()).params.notifications.resourceSubscriptions, [uri, ownUri])
@@ -223,6 +224,9 @@ test('BASE-AGENT-010 replay follows retraction, partial approval, hold release a
   const h = await harness()
   try {
     const t = await agency(h)
+    const approverAddress = 'former-member-reviewer@harbourfinch.example'
+    const approver = await h.person(approverAddress, { employee: true, manager: true })
+    await h.post('settings/members', { email: 'sam@harbourfinch.example', name: 'sam', employee: true, approver: approverAddress })
     const policy = await h.mf.dispatchFetch(h.origin + '/agents/api/policy', { method: 'PUT', headers: {
       origin: h.origin, cookie: h.owner, 'content-type': 'application/json',
     }, body: JSON.stringify({ document: autonomousPolicy() }) })
@@ -242,12 +246,12 @@ test('BASE-AGENT-010 replay follows retraction, partial approval, hold release a
     const { items } = await h.get(path, t.sam)
     claim = await h.post(path + '/decision', {
       version: claim.version, revision: claim.revision, decision: 'approved', hold: [items[1].id], reason: 'Check this item',
-    }, t.priya)
+    }, approver)
     const { revisions } = await h.get(path, t.sam)
     const heldId = revisions.at(-1).snapshot.split.heldClaim
     const { claim: held } = await h.get(`claims/${heldId}`, t.sam)
-    await h.post(`claims/${held.id}/release`, { version: held.version, reason: 'Checked this item' }, t.priya)
-    await h.post(path + '/unapprove', { version: claim.version, to: 'employee', reason: 'Correct this claim' }, t.priya)
+    await h.post(`claims/${held.id}/release`, { version: held.version, reason: 'Checked this item' }, approver)
+    await h.post(path + '/unapprove', { version: claim.version, to: 'employee', reason: 'Correct this claim' }, approver)
 
     const answer = await client('tools/call', { name: 'coaster.events.list', arguments: {} })
     assert.equal(answer.result?.isError, false)
@@ -261,6 +265,8 @@ test('BASE-AGENT-010 replay follows retraction, partial approval, hold release a
       [`coaster://claims/${held.id}`, 'approval.decided', 'approved', 1],
       [uri, 'approval.decided', 'unapproved', 3],
     ])
+    assert.equal(events[3].actor.person.name, 'former-member-reviewer')
+    assert.ok(!JSON.stringify(events).includes(approverAddress))
   } finally {
     await h.close()
   }
