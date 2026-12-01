@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { agency, harness, receipt } from './harness.mjs'
+import { validateCaptureArchive } from '../scripts/installer/capture-archive.mjs'
 
 async function fixture(run, options = {}) { const h = await harness(options); try { await run(h, await agency(h)) } finally { await h.close() } }
 async function draft(h, t, title, date = '2026-05-10') {
@@ -136,6 +137,11 @@ test('AGENT-009 assembles owned card spend and a published GSA allowance into on
   assert.deepEqual((await h.get(`claims/${foreign.claim_id}`, t.alex)).items.map(i => i.card_charge_id), [foreign.id])
   assert.equal((await h.get('state', t.sam)).claims.length, claimsBefore + 1)
   assert.equal(h.outbound.length, outbound)
+  const read = async table => (await h.db.prepare(`SELECT * FROM ${table}`).all()).results
+  const stored = (await read('c_capture_receipts')).find(r => r.id === original.id)
+  const manifest = { objects: [{ bucket: 'COASTER_RECEIPTS', key: stored.object_key, size: bytes.length,
+    sha256: matched.receipt_sha256, httpMetadata: { contentType: 'image/png' } }] }
+  await validateCaptureArchive(read, manifest)
   const undo = await h.post(`statements/${imported.file}/undo`, {}, t.morgan)
   assert.ok(undo.kept.some(c => c.charge === taxi.id && c.reason === 'it was grouped into a trip'))
 }))

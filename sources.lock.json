@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "b31d0a5b21f4033d87969020d7cefb98cab79f1f40c722b4ae45d97e40efcb1b",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "a420993b689960eb2ba47e793350169afa17d6a32c7c228daf9506e5aef00824",
       "executable": false
     },
     "DEMO.md": {
@@ -1192,7 +1192,7 @@
       "executable": false
     },
     "scripts/installer/capture-archive.mjs": {
-      "sha256": "a7c6c630d1742fad1d88640d4b38a64c18b73e995fdaad00fda6c7d28f7a593b",
+      "sha256": "0c6a4c117e86839eac110124a0a8cfd0e04950d6dc186a581e3f878f05d5dc8b",
       "executable": false
     },
     "scripts/installer/coding-archive.mjs": {
@@ -5276,7 +5276,7 @@
       "executable": false
     },
     "tests/coaster-agents.test.mjs": {
-      "sha256": "d704b5c8785822445ff54c7b1fcc770a1f51013075b9415c23dac96ad2f8e80a",
+      "sha256": "d668b1044840b4da35576787ce22832889e6adf2d11b02ccc4dc26e35226add4",
       "executable": false
     },
     "tests/coaster-api.test.mjs": {
@@ -7524,7 +7524,7 @@
       "executable": false
     },
     "tests/journeys/browser-preparations.mjs": {
-      "sha256": "4a606f2589857d00a71a3ba0b3acd600dda9cb1766bd9d52a5930d481f2b3784",
+      "sha256": "b293ae09aeb5dd39271ad625580fbcbcd731ef10864e7bdbf40e51d6aa5fb241",
       "executable": false
     },
     "tests/journeys/browser-receipt-agents.mjs": {

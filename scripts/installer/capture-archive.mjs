@@ -36,10 +36,12 @@ export async function validateCaptureArchive(read, manifest) {
     if (proposal.status !== 'accepted' || !proposal.result_id || proposal.decided_by !== proposal.for_email) continue;
     const payload = JSON.parse(proposal.payload);
     if (payload.preparation !== 'card-trip') continue;
+    check(Array.isArray(payload.items), 'match_basis');
     for (const item of payload.items) {
       if (!item.receipt?.originalId) continue;
       tripMoves.set(item.receipt.originalId, [...(tripMoves.get(item.receipt.originalId) ?? []), {
-        item: item.id, source: item.sourceClaim, destination: proposal.result_id, owner: proposal.for_email, sha256: item.receipt.sha256,
+        item: item.id, receipt: item.receipt.id, source: item.sourceClaim, destination: proposal.result_id,
+        owner: proposal.for_email, sha256: item.receipt.sha256,
       }]);
     }
   }
@@ -50,6 +52,7 @@ export async function validateCaptureArchive(read, manifest) {
     while (id && !lineage.has(id)) { lineage.add(id); id = claimsById.get(id)?.held_from; }
     return lineage.has(attachment.claim_id) || tripMoves.get(attachment.receipt_id)?.some(move =>
       move.item === attachment.item_id && move.source === attachment.claim_id && lineage.has(move.destination)
+      && (move.destination !== alias.claim_id || move.receipt === alias.id)
       && move.owner === alias.owner_email && move.sha256 === alias.sha256);
   }
   const merchantValid = value => {
