@@ -8,6 +8,7 @@ import { claimNumber } from './claims';
 import { holdOn } from './retention';
 import { erasureContext } from './imports/jobs';
 import { HISTORY_SOURCES } from './imports/cards';
+import { SAGE_EXPENSE_PROFILE } from './imports/sage';
 import { email, Fault, now, requireThat, uid, type Actor, type Data } from './types';
 
 /** Personal-data erasure with financial-record retention (ERASURE-001). */
@@ -215,7 +216,10 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
   ];
   const checkpoint = [...await redactionStatements(db), ...await invalidateTransfersStatements(db)].map(asSql);
   try {
-    await retireD1ImportCustody({ target: {kind:'member',id:member.member_id}, values: [address], related: { source: record => (record.namespace==='concur' && ((record.payload as Data).employee===address || (record.payload as Data).approver===address)) || ((record.kind === 'approval-chain' || record.kind === 'card') && (memberSources.some(s=>s.namespace===record.namespace&&s.key===(record.payload as Data).employee) || (record.kind === 'approval-chain' && ((record.payload as Data).steps ?? []).some((key:string)=>memberSources.some(s=>s.namespace===record.namespace&&s.key===key))))), original: bytes => { const content = new TextDecoder().decode(bytes); return content.includes(address) || content.includes(member.name); }, fields: [...IMPORTED_PATHS.map(path => ({ path, value: address, optional: true })), {path:['email'],value:address,optional:true}, {path:['targetId'],value:member.member_id,optional:true}] } }, native, erasureContext(db, actor), checkpoint);
+    await retireD1ImportCustody({ target: {kind:'member',id:member.member_id}, values: [address], related: { source: record =>
+      (record.namespace === 'sage' && (record.payload as Data)[SAGE_EXPENSE_PROFILE.employee]?.trim().toLowerCase() === address) ||
+      (record.namespace==='concur' && ((record.payload as Data).employee===address || (record.payload as Data).approver===address)) ||
+      ((record.kind === 'approval-chain' || record.kind === 'card') && (memberSources.some(s=>s.namespace===record.namespace&&s.key===(record.payload as Data).employee) || (record.kind === 'approval-chain' && ((record.payload as Data).steps ?? []).some((key:string)=>memberSources.some(s=>s.namespace===record.namespace&&s.key===key))))), original: bytes => { const content = new TextDecoder().decode(bytes); return content.includes(address) || content.includes(member.name); }, fields: [...IMPORTED_PATHS.map(path => ({ path, value: address, optional: true })), {path:['email'],value:address,optional:true}, {path:['targetId'],value:member.member_id,optional:true}] } }, native, erasureContext(db, actor), checkpoint);
   } catch (error) {
     const message = String((error as Error)?.message ?? error); 
     if (message.includes('c_guard') || message.includes('CHECK constraint failed')) throw new Fault(409, 'This changed while you were working, or your access changed; reload and try again');

@@ -22,6 +22,16 @@ export function MoveIn({ state, reload }: ViewProps) {
   useEffect(() => { refresh().catch(e => setError(e.message)); }, []);
   const input = () => ({ csv: file?.csv, filename: file?.name, mapping: { date, statuses }, ...(receipts.length ? { receipts } : {}) });
   async function run(work: () => Promise<void>) { setBusy(true); setError(''); setNotice(''); try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }
+  async function downloadSageCsv(job: D) {
+    const { originals } = await call('import/status', { source: job.source, id: job.id, mappingVersion: job.mappingVersion });
+    const artifact = originals.find((original: D) => original.kind === 'artifact');
+    if (artifact?.original.status !== 'retained') throw new Error('The original CSV is no longer available.');
+    const bytes = Uint8Array.from(atob(artifact.original.base64), character => character.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = artifact.name; link.click();
+    URL.revokeObjectURL(url);
+  }
   async function look(mapping = statuses) {
     const result = await call('import/preview', { ...input(), mapping: { date, statuses: mapping } });
     const filled = { ...mapping };
@@ -31,7 +41,7 @@ export function MoveIn({ state, reload }: ViewProps) {
   }
   const s = preview?.summary, currency = state.business?.currency ?? 'USD';
   return <Work className="move-in">
-    <PageHead title="Move in from Expensify" line="Past Expensify reports come in as read-only history: never claims to approve or pay, but Coaster uses them to flag an expense someone claims again." />
+    <PageHead title="Move in" line="Bring in expense history from your previous tool. Coaster keeps it read-only and uses it to flag possible duplicate claims." />
     <div className="cards">
       <div className="cards-2">
         <Section title="Import a file" label="Import a file">
@@ -57,7 +67,8 @@ export function MoveIn({ state, reload }: ViewProps) {
         <Section title="Imports" label="Imports">
           {jobs?.jobs.length ? <ul className="ruled-list">{jobs.jobs.map((j: D) => <li key={j.id} className="job">
             <span>{SOURCE_NAMES[j.source] ?? j.source} · {JOB_WORDS[j.state] ?? 'Import'} · {j.state === 'completed' || j.state === 'undone' ? `${j.total} records` : `${j.checkpoint} of ${j.total} records`}</span>
-            <span className="actions">{['queued', 'applying', 'failed'].includes(j.state) && <button className="button small" disabled={busy} onClick={() => run(async () => { await call('import/resume', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); await refresh(); })}>Resume</button>}
+            <span className="actions">{j.source === 'sage' && j.state === 'completed' && <button className="button small" disabled={busy} onClick={() => run(() => downloadSageCsv(j))}>Download original CSV</button>}
+              {['queued', 'applying', 'failed'].includes(j.state) && <button className="button small" disabled={busy} onClick={() => run(async () => { await call('import/resume', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); await refresh(); })}>Resume</button>}
               {j.state === 'completed' && <button className="button small" disabled={busy} onClick={() => run(async () => { await call('import/undo', { source: j.source, id: j.id, mappingVersion: j.mappingVersion }); setNotice('Import undone.'); await refresh(); })}>Undo import</button>}</span>
           </li>)}</ul> : <Empty title="Nothing imported yet">Each import is listed here with its records, and can be undone.</Empty>}
         </Section>

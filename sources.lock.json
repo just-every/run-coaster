@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "c3ee274f2ec33919cd294c3b4cfbe072190f3d8d2db401d2d7f5379536b31e8f",
       "executable": false
     },
     "base-copies.json": {
@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "cdcefb411f3a55822cfe9bf85b97e091b77b761804ded1d518604e7f726942c4",
+      "sha256": "6498532c97b799864636eaf98dd4671621683aa08e6298ce05d47ba15cd20563",
       "executable": false
     },
     "LICENSE": {
@@ -1724,7 +1724,7 @@
       "executable": false
     },
     "src/coaster/erasure.ts": {
-      "sha256": "4889210d162b14c46ab4f97dc21e0e41977f76d993cbe30859a6cb799c81adb5",
+      "sha256": "f8465a3c739c140237ea7c9d9a75914430f6906c2c4bab53f15375dbeac73f78",
       "executable": false
     },
     "src/coaster/escalation-chains.ts": {
@@ -1816,7 +1816,7 @@
       "executable": false
     },
     "src/coaster/imports/cards.ts": {
-      "sha256": "b5c3f6764d6cb78d620d46d336c33ba515d1025c78c80c80431d316c6d11a44e",
+      "sha256": "9e0348556a248edad5121fee729385c46f7781d7068deb7d4b191cb005788048",
       "executable": false
     },
     "src/coaster/imports/carry.ts": {
@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "70ac84d48e830a14cad261d72646b508d7738a36243148af735295d22c233eb4",
+      "sha256": "50d05ee85a0aadeaf180a56530ef89de864ba7e6969eee623778d92bb3e45fb2",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
@@ -1876,7 +1876,7 @@
       "executable": false
     },
     "src/coaster/imports/sage.ts": {
-      "sha256": "da34b5a2542e17df4d524696659096e7d2d957a29b89704e76964140426bd5e0",
+      "sha256": "c334b9d67ac144829e92c9b8bf0b7824ea0be282e288073ed6fcdf35d3854c00",
       "executable": false
     },
     "src/coaster/imports/target.ts": {
@@ -4916,7 +4916,7 @@
       "executable": false
     },
     "src/ui/card-history.tsx": {
-      "sha256": "f38f645120a8fa32ad08eda6ef49f4dcbb3150490e3eb9fef77145d1661950e4",
+      "sha256": "75c1f2c95f50aba7cdc302d125e383092995c278da95eef9b00072b5927bd48a",
       "executable": false
     },
     "src/ui/card-reconciliation.tsx": {
@@ -5004,7 +5004,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "de4dd35784dca6da1e6f5446b1ce47331b1f76bd726f8f78d6fe63a33f9ae1d9",
+      "sha256": "b9fa32001559d93fd01f5062e8c21edac06af41e0073383dd5cd551c86f00921",
       "executable": false
     },
     "src/ui/parts.tsx": {
@@ -5380,7 +5380,7 @@
       "executable": false
     },
     "tests/coaster-sage-import.test.mjs": {
-      "sha256": "881c216ef1a52fd1958c32c9f7386782cef027de0d2d51967dc55a5d498ccdc5",
+      "sha256": "b0e529541368f3c8680e6058aceb0e310d6b289c37061ed78e64c6e8907f0b8e",
       "executable": false
     },
     "tests/coaster-statements.test.mjs": {

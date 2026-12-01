@@ -20,23 +20,37 @@ export function CardHistory({ kind, history, currency, onImported }: { kind: key
   const input = () => ({ source: tool, csv: file?.csv, filename: file?.name, mapping: { date }, receipts });
   async function run(work: () => Promise<void>) { setBusy(true); setError(''); setNotice(''); try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }
   const s = preview?.summary, charges = history.filter(h => kind === 'card' ? h.card : kind === 'emburse' ? h.emburse : h.source === 'sage');
+  async function apply() {
+    const { job, summary } = await call('import/commit', { ...input(), fingerprint: preview!.fingerprint });
+    const added = s.charges - (summary.repeats ?? 0);
+    setNotice(job.state !== 'completed' ? `Reviewed ${job.checkpoint} of ${job.total} records. Resume in Imports to finish.`
+      : added ? `Imported ${plural(added, k.imported)}.` : 'These expenses are already in Sage history.');
+    setPreview(undefined);
+    await onImported();
+  }
   return <Section title={k.title} label={k.label}>
     <p className="muted">{k.words}{kind === 'sage' && <> <a href="https://www.fylehq.com/help/en/articles/1918176-exporting-expenses-from-sage-expense-management" target="_blank" rel="noreferrer">Sage export instructions</a></>}</p>
+    {kind === 'sage' && <p className="muted">Use a custom CSV with one row per expense and these column headers: Expense ID, Date of Spend, Employee Email, Merchant, Amount and Currency. Purpose, Category, Report Number and State are optional.</p>}
     <div className="record-form">
       {k.tool && <Choice label={k.tool} value={tool} onChange={(e: any) => { setTool(e.target.value); setPreview(undefined); }}>{k.tools.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Choice>}
-      <label className="field field-wide"><span className="field-label">{k.file}</span><input type="file" accept=".csv,text/csv" onChange={async e => {
-        const f = e.target.files?.[0];
+      <label className="field field-wide"><span className="field-label">{k.file}</span><input type="file" accept=".csv,text/csv" disabled={busy} onChange={async e => {
+        const field = e.currentTarget, f = field.files?.[0];
         setPreview(undefined);
-        if (kind !== 'sage') { if (f) setFile({ name: f.name, csv: await f.text() }); return; }
         setFile(undefined);
         setError('');
+        setNotice('');
         if (f) {
-          try { setFile({ name: f.name, csv: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await f.arrayBuffer()) }); }
-          catch { setError('Choose the UTF-8 CSV downloaded from Sage Expense Management.'); }
+          if (kind === 'sage' && f.size > 2_000_000) { setError('Choose a Sage CSV of at most 2 MB.'); return; }
+          try {
+            const csv = kind === 'sage' ? new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await f.arrayBuffer()) : await f.text();
+            if (field.files?.[0] === f) setFile({ name: f.name, csv });
+          } catch {
+            if (field.files?.[0] === f) setError(kind === 'sage' ? 'Choose the UTF-8 CSV downloaded from Sage Expense Management.' : 'The CSV could not be read. Choose the file again.');
+          }
         }
       }} /></label>
       {k.receipts && <label className="field field-wide"><span className="field-label">{k.receipts}</span><input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" onChange={async e => { setPreview(undefined); setReceipts(await Promise.all([...(e.target.files ?? [])].map(async f => ({ name: f.name, base64: await fileBase64(f) })))); }} /></label>}
-      <Choice label={k.dates} value={date} onChange={(e: any) => { setDate(e.target.value); setPreview(undefined); }}><option value="YYYY-MM-DD">2026-03-31</option><option value="MM/DD/YYYY">03/31/2026</option><option value="DD/MM/YYYY">31/03/2026</option></Choice>
+      <Choice label={k.dates} value={date} disabled={busy} onChange={(e: any) => { setDate(e.target.value); setPreview(undefined); }}><option value="YYYY-MM-DD">2026-03-31</option><option value="MM/DD/YYYY">03/31/2026</option><option value="DD/MM/YYYY">31/03/2026</option></Choice>
       <div className="form-end"><button className="button primary" disabled={!file || busy} onClick={() => run(async () => setPreview(await call('import/preview', input())))}>{k.preview}</button></div>
     </div>
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -44,12 +58,13 @@ export function CardHistory({ kind, history, currency, onImported }: { kind: key
     {s && <div className="preview">
       <h3>Preview · nothing imported yet</h3>
       <p>{plural(s.charges, k.noun)}{k.receipts && ` · ${plural(s.receipts, 'receipt')}`} · {money(s.totalMinor, currency)}{s.credits.length ? ` · ${plural(s.credits.length, 'refund or credit', 'refunds or credits')} as negative amounts` : ''}</p>
-      <button className="button primary" disabled={busy || s.errors.length > 0 || preview?.counts.rejected > 0} onClick={() => run(async () => { const { job } = await call('import/commit', { ...input(), fingerprint: preview!.fingerprint }); setNotice(job.state === 'completed' ? `Imported ${plural(s.charges, k.imported)}.` : `Imported ${job.checkpoint} of ${job.total} records. Resume in Imports to finish.`); setPreview(undefined); await onImported(); })}>Import {plural(s.charges, k.noun)}</button>
+      {s.repeats > 0 && <p className="muted">{plural(s.repeats, 'expense')} already in Sage history.</p>}
+      <button className="button primary" disabled={busy || s.errors.length > 0 || preview?.counts.rejected > 0} onClick={() => run(apply)}>Import {plural(s.charges, k.noun)}</button>
       {s.errors.length > 0 && <><h3>Fix these first</h3><ul className="ruled-list">{s.errors.map((m: string) => <li key={m} className="form-error">{m}</li>)}</ul></>}
       {s.warnings.map((m: string) => <p key={m} className="muted">{m}</p>)}
     </div>}
     {charges.length ? <table className="plain"><thead><tr><th>{kind === 'card' ? 'Charge' : 'Expense'}</th><th>Employee</th><th>Date</th><th>Memo</th><th className="figure">Amount</th></tr></thead><tbody>
-      {charges.map(c => <tr key={c.id}><td>{c.label} · {c.merchant}{c.report ? ` · report ${c.report}` : ''}{c.receipt ? ' · receipt kept' : ''}</td><td>{c.employee}{c.approver ? <small className="muted"> · approved by {c.approver}</small> : null}</td><td>{day(c.date)}</td><td>{c.memo}</td><td className="figure">{money(c.amountMinor, c.currency)}{c.original_minor != null && c.original_currency !== c.currency && <small className="split-line" style={{ whiteSpace: 'normal' }}>{money(c.original_minor, c.original_currency)} original · 1 {c.original_currency} = {c.fx_rate} {c.currency} · rate {day(c.fx_date)} · {c.fx_source === 'ECB reference rates' ? 'ECB reference rate, not your card’s rate' : c.fx_source}</small>}</td></tr>)}
+      {charges.map(c => <tr key={c.id}><td>{c.label}{c.merchant && ` · ${c.merchant}`}{c.report ? ` · report ${c.report}` : ''}{c.receipt ? ' · receipt kept' : ''}{kind === 'sage' && (c.category || c.status) && <small className="split-line">{[c.category, c.status].filter(Boolean).join(' · ')}</small>}</td><td>{c.employee}{c.approver ? <small className="muted"> · approved by {c.approver}</small> : null}</td><td>{day(c.date)}</td><td>{c.memo}</td><td className="figure">{money(c.amountMinor, c.currency)}{c.original_minor != null && c.original_currency !== c.currency && <small className="split-line" style={{ whiteSpace: 'normal' }}>{money(c.original_minor, c.original_currency)} original · 1 {c.original_currency} = {c.fx_rate} {c.currency} · rate {day(c.fx_date)} · {c.fx_source === 'ECB reference rates' ? 'ECB reference rate, not your card’s rate' : c.fx_source}</small>}</td></tr>)}
     </tbody></table> : <Empty title={k.empty} />}
   </Section>;
 }

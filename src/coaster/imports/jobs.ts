@@ -4,6 +4,7 @@ import { requireBusiness } from '../settings';
 import { Fault, requireThat, type Actor, type Data } from '../types';
 import { expensifySource, NAMESPACE } from './expensify';
 import { HISTORY_SOURCES, cardSource, type CardSource } from './cards';
+import { reviewSageHistory } from './sage';
 import { historyTargetsFor } from './target';
 import { configurationSource } from './configuration';
 import { refuseErasedConcurSource } from './concur-custody';
@@ -16,10 +17,9 @@ import { createFx } from '../fx';
 /** Jobs belong to the owner role, so a restored installation's owner can still resume or undo them. */
 const PRINCIPAL = 'role:owner';
 
-/** Each kit imports under its own namespace: Expensify reports (COA-011), one card tool's charges (MOVE-004) or one
- * Emburse product's expenses (MOVE-003). */
+/** Each export profile imports under its own namespace. */
 const NAMESPACES = [NAMESPACE, ...Object.keys(HISTORY_SOURCES), 'concur'];
-const namespaceOf = (value: unknown) => { const ns = value === undefined || value === null || value === '' ? NAMESPACE : String(value); requireThat(NAMESPACES.includes(ns), 'Import from Expensify, Ramp, Brex, Navan, Certify, Chrome River or Abacus'); return ns; };
+const namespaceOf = (value: unknown) => { const ns = value === undefined || value === null || value === '' ? NAMESPACE : String(value); requireThat(NAMESPACES.includes(ns), 'Choose a supported import source'); return ns; };
 
 function context(db: D1Database, actor: Actor, mappingVersion: string, namespace: string, timezone = 'UTC'): D1ImportContext {
   const guard = authority(actor, 'owner');
@@ -38,15 +38,19 @@ export async function importAction(db: D1Database, actor: Actor, op: string, b: 
     if(namespace==='concur' && b.configuration===undefined){const active=new Set((await categories(db)).filter(c=>c.active).map(c=>c.id));requireThat(Object.values(b.mapping?.categories??{}).every(id=>typeof id==='string'&&active.has(id)), 'Map Concur expense types to active categories');}
     const { source, mapping, summary } = namespace==='concur' ? b.configuration!==undefined ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone) : await concurSource(b.csv,b.filename,b.mapping,b.receipts,business.currency,fx) : b.configuration !== undefined ? (requireThat(namespace === 'expensify' || ['certify','chromeriver','abacus'].includes(namespace), 'Choose an Expensify or Emburse configuration'), namespace === 'expensify' ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone,'expensify') : await configurationSource(db,namespace,b.configuration,b.mapping?.crosswalk)) : namespace === NAMESPACE ? expensifySource(b.csv, b.filename, b.mapping, business.currency, b.receipts) : await cardSource(namespace as CardSource, b.csv, b.filename, b.mapping, b.receipts, business.currency,fx);
     if (namespace === 'concur' || namespace === 'expensify') await refuseErasedConcurSource(db, source);
+    const repeats = namespace === 'sage' ? await reviewSageHistory(db, source, mapping, summary.errors) : undefined;
     const ctx = context(db, actor, mapping.version, namespace, business.timezone), plan = await planD1Import(source, mapping, ctx);
-    const review = { fingerprint: plan.fingerprint, mappingVersion: mapping.version, counts: plan.counts, summary };
+    const review = { fingerprint: plan.fingerprint, mappingVersion: mapping.version, counts: plan.counts, summary: { ...summary, ...(repeats !== undefined ? { repeats } : {}) } };
     if (op === 'preview') return review;
     requireThat(!summary.errors.length && plan.counts.rejected === 0, 'Resolve the file errors before importing', 409);
     requireThat(b.fingerprint === plan.fingerprint, 'The file or mapping changed since the preview; preview again', 409);
     // An undone import of the same file stays on record under its key; importing it again is a new operation.
     const undone = await db.prepare("SELECT COUNT(*) AS n FROM ik_jobs WHERE destination='main' AND namespace=? AND fingerprint=? AND state='undone'").bind(namespace, plan.fingerprint).first<{ n: number }>();
     const job = await createD1ImportJob(plan, { ...ctx, reviewedFingerprint: b.fingerprint, operationKey: undone?.n ? `${plan.fingerprint}:${undone.n}` : plan.fingerprint });
-    const applied = await applyD1ImportBatches(job.id, ctx);
+    const applied = await applyD1ImportBatches(job.id, ctx).catch(error => {
+      if (namespace === 'sage' && error instanceof Error && error.message === 'SOURCE_ID_CONTENT_CONFLICT') throw new Fault(409, 'Another import changed these Sage expenses. Preview the file again.');
+      throw error;
+    });
     await ran(db, actor, 'import-committed', namespace, applied, plan.counts);
     return { ...review, job: applied };
   }

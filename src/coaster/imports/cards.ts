@@ -70,10 +70,11 @@ export async function cardSource(source: CardSource, raw: unknown, filename: unk
     if (credit) credits.push(id);
     const when = day(at(profile.date), date), employee = at(profile.employee).toLowerCase(), file = at(profile.receipt);
     if (!when) fail('BAD_DATE', `${profile.date} "${at(profile.date)}" is not a ${date} date`);
-    if (amount === null || amount === 0) fail('BAD_AMOUNT', `${profile.amount} "${amountText}" must be an amount like 12.50 (a refund or credit like -12.50)`);
+    const validAmount = amount !== null && (amount !== 0 || source === 'sage');
+    if (!validAmount) fail('BAD_AMOUNT', `${profile.amount} "${amountText}" must be an amount like 12.50 (a refund or credit like -12.50)`);
     const originalCurrency = at(profile.currency).toUpperCase();
     let conversion: FxConversion | undefined;
-    if (fx && when && amount !== null && amount !== 0) {
+    if (fx && when && validAmount) {
       try { conversion = await fx(amount, originalCurrency, when); }
       catch (error) { fail('FX_CONVERSION', (error as Error).message); }
     } else if (originalCurrency !== currency) fail('OTHER_CURRENCY', `currency ${at(profile.currency)} is not this business's ${currency}`);
@@ -99,7 +100,8 @@ export async function cardSource(source: CardSource, raw: unknown, filename: unk
   const kept = [...receipts.values()].filter(r => used.has(r.name));
   const bundle: SourceBundle = { diagnostics, records, artifacts: [{ name, sha256: artifactHash, size: bytes.length, original: original(bytes) }, ...kept.map(r => ({ name: r.name, sha256: r.sha, size: r.bytes.length, original: original(r.bytes) }))] };
   const mapping: ImportMapping = {
-    version: sha256(canonicalJson({ kit: `${source}-transactions-v2`, date, currency, values: [...charges].map(([id, c]) => ({ id, value: c.value })) })),
+    version: sha256(canonicalJson(source === 'sage' ? { kit: 'sage-expenses-v1', date, currency }
+      : { kit: `${source}-transactions-v2`, date, currency, values: [...charges].map(([id, c]) => ({ id, value: c.value })) })),
     map: record => blocked ? { effects: [], rejection: 'Resolve the file errors before importing' } : { effects: [{ targetKind: 'expense', targetId: `${source}:expense:${record.sourceId}`, value: charges.get(record.sourceId)!.value }] },
   };
   const values = [...charges.values()].map(c => c.value);

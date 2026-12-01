@@ -7,6 +7,10 @@ const fixture = new URL('./fixtures/sage-business-expenses.csv', import.meta.url
 const expenseId = 'E/2026/11/T/31'
 const input = csv => ({ source: 'sage', csv, filename: 'sage-business-expenses.csv', mapping: { date: 'MM/DD/YYYY' } })
 const setup = (h, name) => h.post('settings/business', { name, currency: 'USD', timezone: 'America/Chicago' })
+const columns = 'Expense ID,Date of Spend,Employee Email,Merchant,Amount,Currency'
+const spend = `${expenseId},11/02/2026,INES@harbourfinch.example,North Pier Café,42.08,USD`
+const statusOf = ({ job, mappingVersion }) => ({ source: 'sage', id: job.id, mappingVersion })
+const upload = async (h, data) => h.post('import/commit', { ...data, fingerprint: (await h.post('import/preview', data)).fingerprint })
 
 test('Sage Business Expenses CSV previews row errors, imports reviewed history once and can be undone', async t => {
   const h = await harness()
@@ -60,6 +64,58 @@ test('Sage Business Expenses CSV previews row errors, imports reviewed history o
   assert.deepEqual((await h.get('import')).history, [])
 })
 
+test('Sage previews overlapping, changed and unmapped expense data before retaining a new export', async t => {
+  const h = await harness()
+  t.after(() => h.close())
+  await setup(h, 'Harbour & Finch Studio')
+  const original = input(`${columns},Project\n${spend},Site visit\n`)
+  const first = await upload(h, original)
+  const another = 'second-expense,11/08/2026,ines@harbourfinch.example,Second store,0.00,USD,Operations'
+  const later = { ...original, filename: 'later.csv', csv: `${original.csv}${another}\n` }
+  const changed = { ...later, csv: later.csv.replace('Site visit', 'Client meeting') }
+  const conflict = await h.post('import/preview', changed)
+  assert.match(conflict.summary.errors[0], /Row 2: This Expense ID was imported with different data/)
+  await h.post('import/commit', { ...changed, fingerprint: conflict.fingerprint }, undefined, 409)
+  assert.equal((await h.get('import')).jobs.length, 1)
+
+  const preview = await h.post('import/preview', later)
+  assert.equal(preview.summary.repeats, 1)
+  assert.deepEqual(preview.summary.warnings, ['Columns kept in the original file but not mapped: Project'])
+  assert.deepEqual(preview.summary.errors, [])
+  const laterImport = await h.post('import/commit', { ...later, fingerprint: preview.fingerprint })
+  assert.equal(laterImport.job.state, 'completed')
+  assert.deepEqual((await h.get('import')).history.map(r => [r.transactionId, r.amountMinor]), [[expenseId, 4208], ['second-expense', 0]])
+  const { originals } = await h.post('import/status', statusOf(laterImport))
+  assert.equal(Buffer.from(originals[0].original.base64, 'base64').toString(), later.csv)
+  await h.post('import/undo', statusOf(laterImport))
+  assert.deepEqual((await h.get('import')).history.map(r => r.transactionId), [expenseId])
+  await h.post('import/undo', statusOf(first))
+  await h.post('import/commit', { ...changed, fingerprint: conflict.fingerprint }, undefined, 409)
+})
+
+test('Sage refuses banking columns and cannot reintroduce an erased expense', async t => {
+  const h = await harness()
+  t.after(() => h.close())
+  await setup(h, 'Harbour & Finch Studio')
+  const member = { email: 'ines@harbourfinch.example', name: 'Ines Finch', employee: true }
+  await h.post('settings/members', member)
+  const bank = input(`${columns},Bank Account Number\n${spend},synthetic-account\n`)
+  const refused = await h.post('import/preview', bank, undefined, 400)
+  assert.match(refused.error, /Export without banking fields or full card numbers/)
+  assert.doesNotMatch(refused.error, /synthetic-account/)
+  assert.deepEqual(await h.get('import'), { jobs: [], history: [] })
+
+  const data = input(`${columns}\n${spend}\n`)
+  const imported = await upload(h, data)
+  await h.post('settings/members', { ...member, active: false })
+  await h.post('settings/members/erase', { email: member.email })
+  const status = await h.post('import/status', statusOf(imported))
+  assert.equal(status.originals[0].original.reason, 'unavailable-after-erasure')
+  const { history } = await h.get('import')
+  assert.deepEqual(history.map(r => [r.employee, r.amountMinor, r.merchant]), [[undefined, 4208, 'North Pier Café']])
+  assert.match((await h.post('import/preview', data, undefined, 409)).error, /contains erased records/)
+})
+
 test('Sage history and job authority stay within the signed-in Coaster installation', async t => {
   const first = await harness()
   t.after(() => first.close())
@@ -68,9 +124,8 @@ test('Sage history and job authority stay within the signed-in Coaster installat
   await setup(first, 'Harbour & Finch Studio')
   await setup(second, 'Balsam Works')
   const employee = await first.person('ines@harbourfinch.example', { employee: true })
-  const header = 'Expense ID,Date of Spend,Employee Email,Merchant,Amount,Currency'
-  const firstRow = input(`${header}\n${expenseId},11/02/2026,ines@harbourfinch.example,North Pier Café,42.08,USD\n`)
-  const secondRow = input(`${header}\n${expenseId},11/02/2026,employee@balsam.example,Petal Supply,19.30,USD\n`)
+  const firstRow = input(`${columns}\n${spend}\n`)
+  const secondRow = input(`${columns}\n${expenseId},11/02/2026,employee@balsam.example,Petal Supply,19.30,USD\n`)
   const firstPreview = await first.post('import/preview', firstRow)
   await first.post('import/preview', firstRow, employee, 403)
   await first.post('import/commit', { ...firstRow, fingerprint: firstPreview.fingerprint }, employee, 403)

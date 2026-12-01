@@ -187,15 +187,22 @@ export email and upload it directly. [Sage's export instructions](https://www.fy
 | `Amount`, `Currency` | The expense amount and its matching currency code. Use a decimal amount and a three-letter currency code. |
 
 You can also include `Purpose`, `Category`, `Report Number` and `State`.
-Keep the Sage expense IDs to deduplicate overlapping exports.
+Preview names additional columns that are kept in the original CSV but are
+unavailable as Coaster history fields. Omit banking fields and full card numbers.
 
 In Coaster, open **Move in → Expense history from Sage Expense Management**.
 Choose the file, select the date format, and click **Preview Sage export**.
-Resolve any row errors, then click **Import**. The CSV and expenses are kept
-as read-only history. Re-uploading the same file adds no expenses, and **Undo
-import** is available in **Imports**. The CSV flow brings in expense history
-without creating claims, payments or receipt attachments. Each file can hold
-up to 2 MB and 2,000 expenses.
+Resolve any row errors, then click **Import**. Overlapping exports reuse
+unchanged rows with the same Sage expense ID. If a previously imported row
+has changed, preview asks you to remove that row from the new file or undo
+the earlier import before replacing it. **Imports** lets you download the
+original CSV byte for byte and undo the import. Member erasure withdraws
+affected originals and prevents the erased expense IDs from returning.
+
+Expenses are retained as read-only history. Receipt links stay in the original
+CSV and are never fetched. The import creates no claims, payments or receipt
+attachments. For foreign expenses, enable ECB conversion in Settings. Each
+UTF-8 CSV can hold up to 2 MB and 2,000 expenses. The test export is synthetic.
 
 # Statement file import (OFX, QFX and CSV credit-card statements)
 
