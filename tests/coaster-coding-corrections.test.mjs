@@ -1,13 +1,14 @@
-// Public native correction, batch and export doors. Provider-close fixtures qualify eligibility only.
+// Public native correction, statement, batch and export doors.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {harness,agency,receipt} from './harness.mjs'
 import {desktopEdge} from './fixtures/desktop.mjs'
+import {validateAccountingCorrectionsArchive} from '../scripts/installer/accounting-corrections-archive.mjs'
 
 let next=0
 const counts=async h=>{
- const tables=['c_claims','c_items','c_allocations','c_revisions','c_decisions','c_coding_corrections','c_coding_batch_selections','c_events','c_batch_claims','c_reimbursement_keys','c_qbd_requests','c_batches','c_members','c_accounting_periods','c_card_ledger']
+ const tables=['c_claims','c_items','c_allocations','c_revisions','c_decisions','c_coding_corrections','c_coding_batch_selections','c_events','c_batch_claims','c_reimbursement_keys','c_qbd_requests','c_batches','c_members','c_accounting_periods','c_card_ledger','c_card_ledger_adjustments']
  return Promise.all(tables.map(async t=>[t,(await h.db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()).results]))
 }
 async function submitted(h,t,extra={}){
@@ -173,6 +174,101 @@ test('ACCT-008 native correction preserves submitted evidence across every expen
   console.log('PROBE ACCT-008 3: retained former-batch selections and unrelated posting -> correction accepted')
   console.log('PROBE ACCT-008 4: no posting and own open posting -> accepted; own closed entry -> 409 with no writes; reversal omitted')
   console.log('PROBE ACCT-008 5: disallowed roles -> 403 with no writes; keys and revoked delegates refused')
+ }finally{await h.close()}
+})
+
+test('ACCT-006 finance closes March and posts an April reversal and replacement for just one card split',async()=>{
+ const h=await harness()
+ try{
+  const t=await agency(h),employee=(await h.get('state',t.sam)).actor.email
+  const issuer='Synthetic March card'
+  await h.post('statements/cards',{issuer,last4:'2222',employee})
+  const content=(await readFile('tests/fixtures/statements/reconcile-earlier.qfx','utf8'))
+   .replaceAll('202609','202603').replace('<DTEND>20260309','<DTEND>20260331')
+  const file={format:'qfx',name:'synthetic-march.qfx',issuer,category:t.c.office,content}
+  const preview=await h.post('statements/preview',file,t.morgan)
+  const imported=await h.post('statements/commit',{...file,fingerprint:preview.fingerprint},t.morgan)
+  const {claim,items:[item]}=await h.get(`claims/${imported.claims[0]}`,t.sam)
+  const attached=await h.post(`claims/${claim.id}/receipts`,{version:claim.version,item:item.id,...await receipt('hotel')},t.sam)
+  const edited=await h.post(`claims/${claim.id}/items`,{version:attached.claim.version,item:item.id,kind:'receipt',
+   date:item.spent_on,merchant:item.merchant,amount:'64.00',receipt:attached.receipt,
+   allocations:[{category:t.c.office,amount:'32.00'},{category:t.c.travel,amount:'32.00'}]},t.sam)
+  const submitted=await h.post(`claims/${claim.id}/submit`,{version:edited.version},t.sam)
+  const approved=await h.post(`claims/${claim.id}/decision`,{version:submitted.version,revision:submitted.revision,decision:'approved',acknowledge:true},t.priya)
+  const reconciliation=await h.post(`statements/${imported.file}/reconcile`,{last4:'2222',openingBalance:'0.00',statementBalance:'64.00'},t.morgan)
+  const periodPath=`statements/reconciliations/${reconciliation.id}`
+  const march=await h.post(periodPath+'/close',{},t.morgan)
+  const liability=`Card liability · ${issuer} ····2222`
+  assert.equal(march.period.end,'2026-03-31')
+  assert.equal(march.ledger.cardAccountMinor,6400)
+  assert.equal(march.ledger.matches,true)
+  assert.deepEqual(march.ledger.entries.map(e=>[e.kind,e.posted_on,e.debit_account,e.credit_account,e.amount_minor]),[
+   ['purchase','2026-03-09','Expense · 6500 Office supplies',liability,3200],
+   ['purchase','2026-03-09','Expense · 6200 Travel',liability,3200],
+  ])
+  assert.deepEqual(march.ledger.adjustments,[])
+  const detail=await h.get(`claims/${claim.id}`,t.morgan)
+  assert.deepEqual(detail.cardCorrectionPeriods[item.id],{closedThrough:'2026-03-31',canReplace:true})
+  const path=`claims/${claim.id}/coding-corrections`
+  const request=await body(h,approved,{allocation:1,accountCode:'6955',reason:'Move travel to the client travel account'})
+  const april={...request,postedOn:'2026-04-03'}
+  const before=await counts(h),evidence=await stable(h,claim.id)
+  await h.post(path,request,t.morgan,409)
+  await h.post(path,{...april,postedOn:'2026-03-31'},t.morgan,409)
+  await h.post(path,{...april,postedOn:'2026-13-01'},t.morgan,400)
+  await h.post(path,april,t.sam,403)
+  assert.deepEqual(await counts(h),before)
+
+  const attempts=await Promise.all([h.send('/api/coaster/'+path,april,t.morgan),h.send('/api/coaster/'+path,april,t.morgan)])
+  assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409])
+  const posted=await h.get(periodPath,t.morgan)
+  assert.deepEqual(posted.ledger.entries,march.ledger.entries)
+  assert.equal(posted.ledger.cardAccountMinor,6400)
+  assert.equal(posted.ledger.matches,true)
+  const legs=posted.ledger.adjustments
+  assert.deepEqual(legs.map(e=>[e.kind,e.posted_on,e.debit_account,e.credit_account,e.amount_minor]),[
+   ['reversal','2026-04-03',liability,'Expense · 6200 Travel',3200],
+   ['replacement','2026-04-03','Expense · 6955 Travel',liability,3200],
+  ])
+  const balance=new Map()
+  for(const e of legs){
+   balance.set(e.debit_account,(balance.get(e.debit_account)??0)+e.amount_minor)
+   balance.set(e.credit_account,(balance.get(e.credit_account)??0)-e.amount_minor)
+  }
+  assert.deepEqual([...balance],[[liability,0],['Expense · 6200 Travel',-3200],['Expense · 6955 Travel',3200]])
+  const after=await h.get(`claims/${claim.id}`,t.morgan)
+  assert.deepEqual(after.revisions,detail.revisions)
+  assert.deepEqual(after.decisions,detail.decisions)
+  assert.deepEqual(await stable(h,claim.id),evidence)
+  const [correction]=after.codingCorrections
+  assert.equal(after.codingCorrections.length,1)
+  assert.deepEqual([correction.allocation,correction.before_code,correction.after_code,correction.posted_on],[1,'6200','6955','2026-04-03'])
+  assert.ok(legs.every(e=>e.correction_id===correction.id&&e.purchase_id===legs[0].purchase_id))
+  const history=(await h.get('history?q=expense-account-code-corrected',t.morgan)).lines
+  assert.equal(history.length,1)
+  assert.ok(history[0].seq>0)
+  assert.equal(history[0].detail.postedOn,'2026-04-03')
+  assert.equal(history[0].detail.purchase,legs[0].purchase_id)
+  const committed=await counts(h)
+  await h.post(path,april,t.morgan,409)
+  assert.deepEqual(await counts(h),committed)
+  assert.deepEqual((await h.get(periodPath,t.morgan)).ledger,posted.ledger)
+
+  const followUp=await body(h,after.claim,{allocation:1,sequence:1,accountCode:'6956',postedOn:'2026-04-08'})
+  await h.post(path,followUp,t.morgan)
+  const revised=(await h.get(periodPath,t.morgan)).ledger
+  assert.deepEqual(revised.entries,march.ledger.entries)
+  assert.equal(revised.cardAccountMinor,6400)
+  assert.deepEqual(revised.adjustments.slice(2).map(e=>[e.debit_account,e.credit_account]),[
+   [liability,'Expense · 6955 Travel'],['Expense · 6956 Travel',liability],
+  ])
+  const readArchiveTable=async table=>(await h.db.prepare(`SELECT * FROM ${table}`).all()).results
+  await validateAccountingCorrectionsArchive(readArchiveTable)
+  await assert.rejects(validateAccountingCorrectionsArchive(async table=>{
+   const rows=await readArchiveTable(table)
+   return table==='c_card_ledger_adjustments'?rows.map(row=>({...row,replacement_account:'Expense · 6999 Travel'})):rows
+  }),/coaster_accounting_corrections/)
+  await assert.rejects(h.db.prepare('DELETE FROM c_card_ledger_adjustments').run(),/permanent/)
  }finally{await h.close()}
 })
 
