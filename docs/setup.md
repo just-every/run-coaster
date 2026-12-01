@@ -40,7 +40,30 @@ Add each person with their **Name**, **Email** and **Roles**:
 - **Card admin** assigns statement cards and reads card spend.
 - **Auditor** and **Bookkeeper** read submitted claims; the bookkeeper exports the files for the books.
 
-Every employee needs an **Approving manager**, and can belong to a **Department** with a head. Then choose **Invite**: Coaster emails them a sign-in link. A person you untick **Active** for loses access at once, and so does any agent key they made; name a **Successor** to take over the claims waiting on them, their reports and their unsubmitted card charges.
+Add a **Manager** first. If this person only approves, untick the default
+**Employee** role. For a staff member who just submits expenses, leave
+**Employee** selected on its own and select their **Approving manager**.
+Choose **Add person**, then use **Invite** on that person's row. Saving the
+person sets their Coaster role. Accepting the invitation creates their
+sign-in account or, after a restore, connects their new account to the saved
+role and records by email.
+
+On a hosted installation, ask the person to open the newest invitation from
+their inbox. Someone who has already accepted the invitation can sign in again
+at `/signin` using the same email address.
+
+On a local installation, the invitation goes to the development outbox. Open
+the private `RER_OPEN` address from your running checkout in a separate browser
+profile or private window so it can access the outbox. After the address
+finishes signing you in, open `/__dev/outbox` on that same origin. Copy the
+invitation addressed to the staff member, then follow it and confirm that
+person's sign-in. Keep the original owner tab open in your other profile.
+Check the name in the app menu. An employee-only account can create and see
+its own claims. **Approvals**, **Batches** and business administration are
+unavailable to that account.
+
+To remove someone's access, choose **Change** and untick **Active**. Name a
+**Successor** if they have open approvals, reports or unsubmitted card charges.
 
 ## Then
 

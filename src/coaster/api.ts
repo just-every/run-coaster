@@ -24,6 +24,7 @@ import { changeAttachment } from './receipts/attachments';
 import { Hono, type Context } from 'hono';
 import { deploymentHealth } from '../base/deployment-health';
 import { operatorAuth, runtimeBindings, type Bindings } from '../auth.server';
+import { AuthError } from '../modules/operator-auth/index.mjs';
 import { agent, need, person } from './session';
 import { saveBusiness, saveCategory, saveMember, savePaymentControls } from './settings';
 import { accountablePlan, markNonAccountable } from './accountable-plan';
@@ -226,10 +227,20 @@ api.post('/api/coaster/settings/members/invite', as(async (a, c) => {
   const b = await body(c), member = await db(c).prepare('SELECT email,name,is_admin FROM c_members WHERE email=? AND active=1').bind(String(b.email ?? '').toLowerCase()).first<{ email: string; name: string; is_admin: number }>();
   requireThat(member, 'Save the member before inviting them', 404);
   requireThat(a.roles.owner || !member.is_admin, 'Only the owner invites another admin', 403);
-  const sent = await operatorAuth(runtimeBindings(c.env)).invite(c.req.raw, { email: member.email, displayName: member.name, role: member.is_admin ? 'admin' : 'member', returnTo: '/app' });
-  // Recorded only once the sign-in link was handed to the mail provider; a refused invitation adds nothing (AUDIT-001).
+  const env = runtimeBindings(c.env);
+  try {
+    await operatorAuth(env).invite(c.req.raw, { email: member.email, displayName: member.name, role: member.is_admin ? 'admin' : 'member', returnTo: '/app' });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      if (error.code === 'invitation_conflict') throw new Fault(409, 'This address already has an account or a conflicting invitation. If the person already joined, ask them to sign in.');
+      if (error.code === 'mail_unavailable') throw new Fault(503, 'The invitation could not be delivered. Check the installation mail settings and try again.');
+      throw new Fault(error.status, 'The invitation was refused. Check the address and your invitation permissions.');
+    }
+    throw error;
+  }
+  // Record only invitations accepted by the mail transport (AUDIT-001).
   await event(db(c), a, 'member-invited', {}, { email: member.email }).run();
-  return sent;
+  return { status: 'accepted', ...(env.AUTH_LOCAL === 'true' && env.MAIL_PROVIDER === 'development' ? { delivery: 'outbox' } : {}) };
 }));
 
 api.get('/api/coaster/batches/:id', as(async (a, c) => batchDetail(db(c), a, param(c, 'id'))));

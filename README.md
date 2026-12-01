@@ -107,6 +107,13 @@ checkout's actual commands and flags. The maintained pins are Node 22.20.0 and
 pnpm 10.12.4. Read `RUN-LOCALLY.md` for data custody, deploy requirements and
 remote-transfer support.
 
+## Adapt and operate your checkout
+
+Use the [Harbour & Vine example](examples/harbour-and-vine/README.md) for a
+business adaptation on its own branch. See [Team setup](docs/setup.md#people)
+for staff invitations, [Backup and restore](docs/backup-and-restore.md) for
+data custody, and [Upgrading](UPGRADING.md) for rehearsing a seed release.
+
 ## What Coaster does
 
 - Claims with receipt photos or PDFs, mileage and per diem, split across categories and cost centers.

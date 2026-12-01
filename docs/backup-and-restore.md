@@ -1,32 +1,68 @@
-Your whole installation can be exported to one file and restored into a new, empty installation: claims, every revision and decision, receipt bytes (including the R2 receipt inbox and its provenance), batches, history and imported Expensify history.
+Coaster’s local archive contains the supported business records in one file.
+It includes business settings, categories, staff roles, claims, revisions,
+decisions, history, reimbursement batches, imported records and receipt bytes
+in both the database and the receipt inbox.
 
-## Back up
+For bookkeeping, download the accounting and reimbursements CSVs under
+**Batches** or **Exports**. To recover an installation or keep its underlying
+evidence, use the archive. CSVs cover their selected batches or periods.
 
-From the Coaster folder:
+## Back up a local installation
+
+From the checkout that runs the business:
 
 ```sh
-rer export --output exports/installation.rer
+rer dev --stop
+rer export --output exports/before-upgrade.rer
+git rev-parse HEAD
+git status --short
 ```
 
-The archive is private: it holds your receipts and people's details. Keep it somewhere safe, and keep several.
+Stop preview too if it is running. Keep the archive and the exact source
+commit together in your private backups. Save application name and colour
+changes from `src/branding.json` and any other source changes in Git before
+recording the commit. Keep the source available in your business repository.
+The archive holds personal data and receipts. Restrict access to it.
 
-The archive does not include sign-in accounts, sessions, the local outbox or private settings such as secrets. Those belong to the installation, not to the business's records.
+Sign-in accounts, sessions, outbox messages, private configuration, provider
+credentials and agent keys live outside the archive. Keep installation secrets
+in your usual private storage. A restore needs fresh sign-in accounts and
+requires you to reconnect providers and issue new keys. Use a separate owner
+account only if you intend to transfer custody. Reuse staff email addresses
+when inviting them back so they regain access to their existing records.
 
-## Restore
+This procedure covers local state. `rer export` in this checkout reads the
+local database and object store. For a hosted installation, arrange custody
+of its D1 and R2 resources with the hosting operator before making changes.
 
-Restore into an empty installation, for example a fresh copy on a new computer:
+## Rehearse in an empty checkout
+
+From the same business repository, create a separate worktree at the recorded
+source revision. Give it an archive path outside both checkouts and an unused
+loopback port. Run these from the new directory:
 
 ```sh
-npx -y @runeditrun/rer setup just-every/run-coaster
-cd run-coaster
-rer import --input exports/installation.rer --yes
+rer install
+rer setup --owner-email owner@example.com --port 8791
+rer import --input /absolute/private/path/before-upgrade.rer --yes
+rer export --output exports/restored.rer
+node scripts/compare-backups.mjs /absolute/private/path/before-upgrade.rer exports/restored.rer
 rer dev
 ```
 
-`rer import` checks the archive before it writes anything. A damaged archive, or one whose claims, batches and receipts do not agree, is refused and nothing changes. It only restores into an installation with no records yet.
+Use your actual owner email. Complete **Finish setup** in the browser. Check a
+claim and its receipt, approval history and a reviewed batch. Invite one
+restored staff member from **Settings → People** and verify their scope in a
+separate browser context. Make the comparison before inviting staff or changing
+settings, since those actions add history. The comparison streams and validates
+both archives and compares the portable rows and binary contents. It exits 1
+if the contents differ and 2 if an archive cannot be verified.
 
-After the restore, every claim, receipt, batch and history line is identical, and the owner can still undo an Expensify move-in made before the backup.
+Import checks the archive before applying it and requires an empty business
+database. If it refuses, keep the original copy and read the error before
+retrying. When recovering after an erasure, use the latest archive. If you
+need an older archive, also supply the latest erasure checkpoint with
+`--journal /absolute/private/path/later.rer` so a restore cannot bring back
+erased records.
 
-## Start over
-
-`rer reset --yes` removes this computer's Coaster data after listing exactly what it removes. Export first if you want to keep it. Your export archives are kept.
+For an upgrade or rollback procedure, see `UPGRADING.md` in the source checkout.

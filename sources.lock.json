@@ -356,7 +356,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "4a9719b984e8960aa014417758ec64fe84b7a3ffdc8aae5700599a8572160f4d",
+      "sha256": "5ac982ddd86850e6e24259a2844239b37757f7574500e12770ea8b8a78241efd",
       "executable": false
     },
     "docs/batches.md": {
@@ -392,7 +392,7 @@
       "executable": false
     },
     "docs/setup.md": {
-      "sha256": "4b38aeb42e3446b79938bb85660b67e124bf4b409c29b090c187c6bf90916231",
+      "sha256": "15ccfb20119599f45a6dddb07aa60d52ee360789f86fbf439b6e17437a768627",
       "executable": false
     },
     "docs/site.json": {
@@ -405,6 +405,10 @@
     },
     "evidence/payroll-gusto-sandbox.jsonl": {
       "sha256": "117c664d5e32e4e206159734fd8293809f0ecf1813d2a2a753b78ec5a3cf0ddc",
+      "executable": false
+    },
+    "examples/harbour-and-vine/README.md": {
+      "sha256": "af749bd32e21f5bb9d16af68270288af11dc59a9e92d718949b0818763480294",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -808,7 +812,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "e9abba20bb3dd74baa9eeb03a33853e98ddc76239bd745e8618cb28a79946e7b",
+      "sha256": "e739460651161f5c9160c944248d2b80e8883e1c00dfa92d0441a88f717e72d8",
       "executable": false
     },
     "package.json": {
@@ -964,7 +968,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "99806a1c692da2fd73447abd5fb9c254c0b8a4e13a28d896c9d03ffb6a69bfa7",
+      "sha256": "f01b248a4976060455c41921e6898a55b6b982b8bafb7be2386e9a7f78c2bf40",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -984,7 +988,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "5ff085d13310245f9b1304348e92dfea0d60fc348beb575ee468ad82be299bcb",
+      "sha256": "0c15a67e6cdafb7d2e9c726d3508b7c047cace621fdd66cbf3259c8c21859da0",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -1001,6 +1005,10 @@
     },
     "scripts/ci/verify-app.mjs": {
       "sha256": "76616e72be955db445649bf25d528ba48ee39b65a9fd5b0a811b8a91e200faf3",
+      "executable": false
+    },
+    "scripts/compare-backups.mjs": {
+      "sha256": "df8d3fbe2455b92820111658e210606fc8002f25f57618f985d6618e02458d39",
       "executable": false
     },
     "scripts/contract-docs.mjs": {
@@ -1512,7 +1520,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "96dc7d3645c102361d1a629ce7e8c7d19a489297a695a3a775beff1627490d67",
+      "sha256": "ad628889ee63264ebd9ac90c0d73d0a7860cdd6d6a240f14b7b089f4a1721170",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -5100,7 +5108,7 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "2512d9ffefe4231e4bc73b1bc031f90734852bd5dd4df74aca5e8b0079b8e794",
+      "sha256": "9932ad5785f9c725f590be0413c7d579392c94367e0618badaa02680c5799f94",
       "executable": false
     },
     "src/ui/shell.tsx": {
@@ -7753,6 +7761,10 @@
     },
     "tsconfig.json": {
       "sha256": "35c79c1727d4833c73020f418566b0020d8bc9d2af36c37e51936ec3c269ae6a",
+      "executable": false
+    },
+    "UPGRADING.md": {
+      "sha256": "bdb456fead3452b31e17794a314f44f2aa22ecc927226141bc5d30950b284585",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
