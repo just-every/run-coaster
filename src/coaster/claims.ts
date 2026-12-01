@@ -111,9 +111,11 @@ export async function saveItem(db: D1Database, actor: Actor, id: string, b: Data
   for (const a of item.attendees ?? []) if (a.email) requireThat(await db.prepare('SELECT 1 FROM c_members WHERE email=?').bind(a.email).first(), `${a.name} is not a Coaster member; add them as a guest`);
   const statements: D1PreparedStatement[] = [];
   let itemId: string = proposedId, position: number;
+  let privateInboxEdit = false;
   if (b.item) {
     const existing = await db.prepare('SELECT i.id,i.position,i.receipt_id,i.card_charge_id,i.card_liability,i.card_personal,i.receipt_resolution,a.capture_receipt_id FROM c_items i LEFT JOIN c_receipts a ON a.id=i.receipt_id WHERE i.id=? AND i.claim_id=?').bind(b.item, claim.id).first<{ id: string; position: number; receipt_id: string | null; card_charge_id: string | null; card_liability: 'company' | 'individual'; card_personal: number; receipt_resolution: string | null; capture_receipt_id: string | null }>();
     requireThat(existing, 'Expense not found on this claim', 404);
+    privateInboxEdit = claim.status === 'draft' && !!existing.capture_receipt_id;
     if (existing.card_charge_id) {
       // Statement facts never change by any route (FEED-004); coding, memo, attendees and receipt stay editable.
       const charge = await db.prepare('SELECT descriptor,amount_minor,posted_on,transaction_on FROM c_card_charges WHERE id=?').bind(existing.card_charge_id).first<{ descriptor: string; amount_minor: number; posted_on: string; transaction_on: string | null }>();
@@ -137,7 +139,7 @@ export async function saveItem(db: D1Database, actor: Actor, id: string, b: Data
     const human=requestFields(b);
     if(Object.keys(flatten(human)).length)statements.push(...humanObservation(db,automatic.target,human,item.spent_on));
   }
-  statements.push(...insertItem(db, claim.id, itemId, position, item, receiptId), claimTotal(db, claim.id), event(db, actor, b.item ? 'expense-changed' : 'expense-added', { claim: claim.id }, { item: itemId, merchant: item.merchant, amountMinor: item.amount_minor, receipt: receiptId, request: item.request_id, allowance: item.allowance_id ?? null, claimedMinor: item.claimed_minor ?? null }));
+  statements.push(...insertItem(db, claim.id, itemId, position, item, receiptId), claimTotal(db, claim.id), event(db, actor, b.item ? 'expense-changed' : 'expense-added', { claim: claim.id }, privateInboxEdit ? { item: itemId } : { item: itemId, merchant: item.merchant, amountMinor: item.amount_minor, receipt: receiptId, request: item.request_id, allowance: item.allowance_id ?? null, claimedMinor: item.claimed_minor ?? null }));
   await commit(db, all(authority(actor, 'employee'), coding.guard, ...(automatic?[automatic.guard]:[]), ...(allowance ? [allowance.guard] : []), claimState(claim.id, claim.version, ['draft', 'returned'])), statements);
   return loadClaim(db, id);
 }

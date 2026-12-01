@@ -21,7 +21,7 @@ function orderedDimensions(catalog: D): D[] {
   return result;
 }
 /** Each choice belongs to its selected parent; changing a level clears its dependent selections. */
-export function CodingFields({ catalog, value, categories, onChange, enforceRequired = true }: { catalog: D; value: Record<string,string>; categories: string[]; onChange: (next: Record<string,string>) => void; enforceRequired?: boolean }) {
+export function CodingFields({ catalog, value, categories, onChange, enforceRequired = true, allowSuggested = false }: { catalog: D; value: Record<string,string>; categories: string[]; onChange: (next: Record<string,string>) => void; enforceRequired?: boolean; allowSuggested?: boolean }) {
   function select(dimension: string, id: string) {
     const next = { ...value }, cleared = new Set([dimension]);
     delete next[dimension]; if (id) next[dimension] = id;
@@ -33,7 +33,7 @@ export function CodingFields({ catalog, value, categories, onChange, enforceRequ
     const choices = catalog.values.filter((v: D) => v.dimension_id === d.id && offered(catalog,v) && (!d.parent_id || v.parent_value_id === value[d.parent_id]));
     const unavailable = value[d.id] && !choices.some((v: D) => v.id === value[d.id]);
     const parent = catalog.dimensions.find((p: D) => p.id === d.parent_id);
-    return <Field key={d.id} label={d.name} name={`coding:${d.id}`} required={required} value={value[d.id] ?? ''} options={[...choices.map(option), ...(unavailable ? [{ value: value[d.id], label: 'Unavailable; choose an active value' }] : [])]} onChange={(e: any) => select(d.id,e.target.value)} hint={`${source(d)}${required ? ' · required' : ' · optional'}${parent ? ` · choose ${parent.name} first` : ''}`} />;
+    return <Field key={d.id} label={d.name} name={`coding:${d.id}`} required={required && !allowSuggested} value={value[d.id] ?? ''} options={[...choices.map(option), ...(unavailable ? [{ value: value[d.id], label: 'Unavailable; choose an active value' }] : [])]} onChange={(e: any) => select(d.id,e.target.value)} hint={`${source(d)}${required ? (allowSuggested ? ' · required on the saved expense' : ' · required') : ' · optional'}${parent ? ` · choose ${parent.name} first` : ''}`} />;
   })}</>;
 }
 

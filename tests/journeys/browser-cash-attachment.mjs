@@ -39,9 +39,13 @@ export async function runCashAttachmentJourney({ evidence = resolve('.cache/coas
     await command(cash,['import','--input','exports/aged.rer','--yes']);
     server=await start(cash,cashPort,{site:true});browser=await launch();
     const cashOwner=await session(browser,cash,server.origin,'owner',1440)
-    await inviteRestoredPerson(cashOwner.context,server.origin,PEOPLE.employee);await cashOwner.context.close()
+    await inviteRestoredPerson(cashOwner.context,server.origin,PEOPLE.employee)
+    const catalog = await api(cashOwner.context, server.origin, 'coding')
+    const level = await api(cashOwner.context, server.origin, 'coding/dimensions', { version: catalog.version, name: 'Store location', kind: 'location', required: true })
+    const store = await api(cashOwner.context, server.origin, 'coding/values', { version: level.version, dimension: level.saved, name: 'Uptown' })
+    await cashOwner.context.close()
     await cashWindowJourney(browser,cash,server.origin,evidence,shots,()=>server.scheduled());
-    await createExpenseJourney(browser,cash,server.origin,evidence,shots);
+    await createExpenseJourney(browser,cash,server.origin,evidence,shots,{ dimension: level.saved, value: store.saved });
     await attachmentJourney(browser,cash,server.origin,evidence,shots,server.siteOrigin);
     // The entered expense now belongs to FOLLOWUP-001 as well. Finish its first hourly cycle before taking the replay baseline.
     const settled=await server.scheduled();assert.equal(settled.status,200,await settled.text());

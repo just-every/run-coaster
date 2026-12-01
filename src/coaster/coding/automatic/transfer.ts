@@ -1,9 +1,10 @@
 import { all, type Sql } from '../../session';
-import { codingCatalog, catalogState } from '../model';
-import { categories } from '../../items';
-import type { Data } from '../../types';
-import { flatten, inactiveReason, itemFields, unflatten, type Evidence, type ReceiptCodingCandidate } from './model';
+import { codingCatalog, catalogState, type Catalog } from '../model';
+import { categories, type Category } from '../../items';
+import { requireThat, type Data } from '../../types';
+import { fieldsInput, flatten, inactiveReason, itemFields, unflatten, type Flat, type Evidence, type ReceiptCodingCandidate } from './model';
 import { codingContext, contextState, contextWrite, suggestionWrites, feedbackForEdit, targetSuggestions, type Target } from './storage';
+import { mergeRequest, requestFields } from './intake';
 import { proposeCoding } from './engine';
 import { currentSettings, settingsStill } from '../../receipts/reading/settings';
 
@@ -35,6 +36,51 @@ async function importerPlaceholder(db:D1Database,item:Data,context:Data|null) {
   return !(await targetSuggestions(db,'item',item.id)).some(s=>s.evidence.some((e:Evidence)=>e.field==='category'));
 }
 
+/** The same source rules apply whether the expense exists already or is being inserted in this batch. */
+async function attachmentProposal(db: D1Database, target: Target, receiptId: string, receipt: Data | null,
+  existing: Flat, protectedFields: string[], reading: Awaited<ReturnType<typeof savedReading>>,
+  catalog: Catalog, known: Category[]) {
+  const entered: Flat = {};
+  if (receipt) {
+    const values = flatten(receipt.values);
+    for (const field of receipt.humanFields) {
+      if (values[field] && !protectedFields.includes(field)) entered[field] = values[field];
+    }
+    if (inactiveReason(unflatten({ ...existing, ...entered }), catalog, known)) {
+      for (const field of Object.keys(entered)) delete entered[field];
+    }
+  }
+  const proposal = await proposeCoding(db, target.employee, {
+    merchant: target.merchant, mcc: target.mcc, values: unflatten({ ...existing, ...entered }), protectedFields,
+  }, reading?.candidate);
+  const evidence: Evidence[] = proposal.evidence.map(entry =>
+    entry.source === 'receipt-reading' ? reading!.evidence.get(entry.field)! : entry);
+  const receiptFields = Object.keys(entered);
+  for (const field of receiptFields) {
+    evidence.push({ field, source: 'receipt-entry', reason: 'Coding entered by the employee on the attached original' });
+  }
+  const patch = { ...flatten(proposal.fields), ...entered };
+  const guards = [proposal.guard, catalogState(catalog.version), ...(reading?.guards ?? []),
+    contextState({ ...target, kind: 'receipt', id: receiptId }, receipt?.version ?? 0)];
+  return { proposal: { ...proposal, fields: unflatten(patch), appliedFields: Object.keys(patch), evidence }, receiptFields, guards };
+}
+
+export async function prepareInboxExpense(db: D1Database, target: Target, receiptId: string, input: Data) {
+  const receipt = await codingContext(db, 'receipt', receiptId);
+  requireThat(!receipt || receipt.employee_email === target.employee, 'Receipt not found', 404);
+  const human = fieldsInput(requestFields(input)), existing = flatten(human);
+  const [catalog, known, reading] = await Promise.all([
+    codingCatalog(db), categories(db), receipt && savedReading(db, receipt, receiptId),
+  ]);
+  const { proposal, receiptFields, guards } = await attachmentProposal(db, target, receiptId, receipt,
+    existing, Object.keys(existing), reading, catalog, known);
+  const values = unflatten({ ...existing, ...flatten(proposal.fields) });
+  return { input: mergeRequest(input, proposal.fields), guards, writes: [
+    contextWrite(db, target, 1, values, [...Object.keys(existing), ...receiptFields]),
+    ...suggestionWrites(db, target, proposal, 1),
+  ] };
+}
+
 /** An attached original may fill empty coding only. Statement facts and any existing employee/approver coding win.
  * Human-entered receipt coding is carried as human input; generated suggestions are recomputed against today's catalog. */
 export async function receiptTransfer(db:D1Database,item:Data,receiptId:string,actor='automation: receipt coding') {
@@ -42,28 +88,26 @@ export async function receiptTransfer(db:D1Database,item:Data,receiptId:string,a
   if(!receipt)return {writes:[],guards:[]};
   const context=await codingContext(db,'item',item.id),catalog=await codingCatalog(db),known=await categories(db);
   if(receipt.employee_email!==context?.employee_email&&context)return {writes:[],guards:[]};
-  const existing=flatten(itemFields(item)),receiptFields=flatten(receipt.values),entered:Record<string,string>={};
-  for(const field of receipt.humanFields as string[]) if((!existing[field]||context&&!context.humanFields.includes(field))&&receiptFields[field]&&!(field==='category'&&item.allocations.length>1))entered[field]=receiptFields[field];
-  const human=unflatten(entered);
-  if(inactiveReason(human,catalog,known))for(const k of Object.keys(entered))delete entered[k];
-  const reading=await savedReading(db,receipt,receiptId),logical={...existing};
-  if(reading&&await importerPlaceholder(db,item,context))delete logical.category;
-  const proposal=await proposeCoding(db,receipt.employee_email,{merchant:receipt.merchant,mcc:context?.mcc,values:unflatten({...logical,...entered}),protectedFields:context?.humanFields??[]},reading?.candidate);
-  proposal.evidence=proposal.evidence.map(entry=>entry.source==='receipt-reading'?reading!.evidence.get(entry.field)!:entry);
-  const patch={...flatten(proposal.fields),...entered};
+  const existing = flatten(itemFields(item)), logical = { ...existing };
+  const reading = await savedReading(db, receipt, receiptId);
+  if (reading && await importerPlaceholder(db, item, context)) delete logical.category;
+  const protectedFields = [...(context?.humanFields ?? Object.keys(existing)), ...(item.allocations.length > 1 ? ['category'] : [])];
+  const target: Target = {kind:'item',id:item.id,claim:item.claim_id,employee:receipt.employee_email,merchant:item.merchant,mcc:context?.mcc};
+  const { proposal, receiptFields, guards } = await attachmentProposal(db, { ...target, merchant: receipt.merchant },
+    receiptId, receipt, logical, protectedFields, reading, catalog, known);
+  const patch = flatten(proposal.fields);
   const merged=unflatten({...existing,...patch});
   if(inactiveReason(merged,catalog,known))return {writes:[],guards:[]};
   if(!Object.keys(patch).length)return {writes:[],guards:[]};
   const value={...item,allocations:item.allocations.map((a:Data)=>({...a,...(patch.category?{category_id:patch.category}:{})})),coding:merged.dimensions??{},project:merged.project??'',customer:merged.customer??'',description:merged.memo??''};
   for(const kind of ['project','customer'] as const){const selected=catalog.values.find(v=>value.coding[v.dimension_id]===v.id&&catalog.dimensions.some(d=>d.id===v.dimension_id&&d.kind===kind));if(selected)value[kind]=selected.name;}
-  const target:Target={kind:'item',id:item.id,claim:item.claim_id,employee:receipt.employee_email,merchant:item.merchant,mcc:context?.mcc},version=(context?.version??0)+1;
-  const evidence:Evidence[]=[...proposal.evidence,...Object.keys(entered).map(field=>({field,source:'receipt-entry',reason:'Coding entered by the employee on the attached original; no employee or approver had filled the expense field'}))];
-  return {guards:[proposal.guard,catalogState(catalog.version),...(reading?.guards??[]),contextState(target,version-1),contextState({kind:'receipt',id:receiptId,employee:receipt.employee_email,merchant:receipt.merchant},receipt.version)],writes:[
-    ...(Object.keys(entered).length?await feedbackForEdit(db,target,value,actor):[]),
+  const version = (context?.version ?? 0) + 1;
+  return {guards:[...guards, contextState(target,version-1)],writes:[
+    ...(receiptFields.length ? await feedbackForEdit(db,target,value,actor) : []),
     ...(patch.category?[db.prepare('UPDATE c_allocations SET category_id=? WHERE item_id=?').bind(patch.category,item.id)]:[]),
     db.prepare('UPDATE c_items SET coding=?,project=?,customer=?,description=? WHERE id=?').bind(JSON.stringify(value.coding),value.project,value.customer,value.description,item.id),
-    contextWrite(db,target,version,itemFields(value),[...(context?.humanFields??[]),...Object.keys(entered)]),
-    ...suggestionWrites(db,target,{...proposal,fields:unflatten(patch),appliedFields:Object.keys(patch),evidence},version),
+    contextWrite(db,target,version,itemFields(value),[...(context?.humanFields??[]),...receiptFields]),
+    ...suggestionWrites(db,target,proposal,version),
   ]};
 }
 

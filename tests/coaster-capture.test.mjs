@@ -152,3 +152,49 @@ test('CAPTURE-001 thirty mixed uploads retain exact originals and provenance in 
   } finally { await h.close() }
 })()
 })
+
+test('CAPTURE-004 an inbox expense keeps receipt coding and private draft edits through concurrent delegate saves', async () => {
+  const h = await harness()
+  try {
+    const team = await agency(h)
+    const receipt = await upload(h, team.sam, 'counter.png', Buffer.from([137,80,78,71,13,10,26,10,0]))
+    const merchant = 'Private counter purchase'
+    const catalog = await h.get('coding')
+    const dimension = await h.post('coding/dimensions', { version: catalog.version, name: 'Store', kind: 'location', required: true })
+    const location = await h.post('coding/values', { version: dimension.version, dimension: dimension.saved, name: 'Uptown' })
+    const coding = { [dimension.saved]: location.saved }
+    const path = `receipt-inbox/${receipt.id}/expense`
+    const body = { expectedSequence: 0, date: '2026-11-02', merchant, amount: '13.89', category: team.c.meals }
+    await h.post(path, body, team.alex, 404)
+    await h.post(path, body, h.owner, 403)
+    await h.post(path, body, team.sam, 400)
+    await h.post(`coding/automatic/receipts/${receipt.id}`, { version: 0, merchant,
+      values: { category: team.c.office, dimensions: coding, memo: 'Customer visit' } }, team.sam)
+    await h.post(path, { ...body, expectedSequence: 1 }, team.sam, 409)
+    const before = (await h.get('state', team.sam)).claims.length
+    const delegate = 'alex@harbourfinch.example'
+    await h.post('delegates', { delegate, level: 'submit' }, team.sam)
+    const save = () => h.send('/api/coaster/' + path, body, team.alex, { 'x-coaster-acting-for': SAM })
+    const attempts = await Promise.all([save(), save()])
+    assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409])
+    const claim = attempts.find(r => r.status === 200).value
+    assert.equal((await h.get('state', team.sam)).claims.length, before + 1)
+    const detail = await h.get(`claims/${claim.id}`, team.sam)
+    assert.equal(detail.items.length, 1)
+    assert.equal(detail.receipts.length, 1)
+    const [item] = detail.items
+    assert.equal(item.receipt_sha256, receipt.sha256)
+    assert.equal(item.allocations[0].category_id, team.c.meals)
+    assert.deepEqual(item.coding, coding)
+    assert.equal(item.description, 'Customer visit')
+    assert.ok(item.codingSuggestions.some(s => s.evidence.some(e => e.source === 'receipt-entry' && e.field === 'memo')))
+    const original = (await h.get('receipt-inbox', team.sam)).receipts.find(r => r.id === receipt.id)
+    assert.deepEqual(original.lifecycle.map(e => [e.kind, e.actorEmail, e.onBehalfOf]), [['attached', delegate, SAM]])
+    const editedMerchant = 'Private corrected purchase'
+    await h.post(`claims/${claim.id}/items`, { ...body, version: claim.version, kind: 'receipt', item: item.id,
+      merchant: editedMerchant, receipt: item.receipt_id, coding }, team.sam)
+    for (const q of [merchant, editedMerchant, receipt.name, receipt.sha256]) {
+      assert.deepEqual((await h.get('history?q=' + encodeURIComponent(q))).lines, [])
+    }
+  } finally { await h.close() }
+})

@@ -1,7 +1,7 @@
-import { receiptTransfer, chargeEvidenceForReceipt } from '../coding/automatic/transfer';
+import { receiptTransfer, chargeEvidenceForReceipt, prepareInboxExpense } from '../coding/automatic/transfer';
 import { all, authority, commit } from '../session';
 import { claimState, claimTotal, loadClaim, claimItems, insertClaim, insertItem } from '../claims';
-import { prepareItemInput, requestFields } from '../coding/automatic/intake';
+import { requestFields } from '../coding/automatic/intake';
 import { humanObservation } from '../coding/automatic/storage';
 import { checkedCoding } from '../coding/validation';
 import { categories, pricedItem } from '../items';
@@ -33,14 +33,15 @@ function attachmentLine(db: D1Database, actor: Actor, id: string, sequence: numb
 
 /** Save the expense and attach the stored original together, including when opening a new draft. */
 export async function createExpenseFromReceipt(db: D1Database, actor: Actor, id: string, b: Data) {
-  const { sequence, at } = await terminal(db, actor, id, b, ['expectedSequence', 'date', 'merchant', 'amount', 'category', 'currency', 'manualRate', 'salesTax', 'request']);
+  const { sequence, at } = await terminal(db, actor, id, b, ['expectedSequence', 'date', 'merchant', 'amount', 'category', 'currency', 'manualRate', 'salesTax', 'request', 'coding']);
   requireThat(!await db.prepare(attachedSql).bind(id).first(), 'This receipt is already attached to an expense; reload the inbox', 409);
   requireThat(typeof b.category === 'string' && b.category, 'Choose an expense category');
   const draft = await db.prepare(`SELECT c.id, c.version ${cashDraftClaim}`).bind(id, actor.email).first<{ id: string; version: number }>();
   const claimId = draft?.id ?? uid(), itemId = uid(), alias = uid();
   const title = 'Receipt expense', business = await requireBusiness(db);
   const input = { ...b, kind: 'receipt' };
-  const automatic = await prepareItemInput(db, actor.email, claimId, itemId, input);
+  const target = { kind: 'item' as const, id: itemId, employee: actor.email, claim: claimId, merchant: b.merchant };
+  const automatic = await prepareInboxExpense(db, target, id, input);
   const request = await linkableRequest(db, actor.email, b.request);
   const priced = await pricedItem(automatic.input, business, await categories(db));
   const coding = await checkedCoding(db, [{ ...priced, request_id: request }]);
@@ -56,12 +57,12 @@ export async function createExpenseFromReceipt(db: D1Database, actor: Actor, id:
     { sql: 'EXISTS(SELECT 1 FROM c_business WHERE id=1 AND currency=?)', params: [business.currency] },
     ...(draft ? [claimState(claimId, draft.version, ['draft'])] : []),
     ...(request ? [{ sql: "EXISTS(SELECT 1 FROM c_requests WHERE id=? AND employee_email=? AND status='approved')", params: [request, actor.email] }] : []),
-    automatic.guard, coding.guard), [
+    ...automatic.guards, coding.guard), [
     ...(!draft ? [insertClaim(db, claimId, actor.email, title, business.currency, null), event(db, actor, 'claim-created', { claim: claimId }, { title })] : []),
     receiptAlias(db, id, claimId, alias),
     ...insertItem(db, claimId, itemId, position, item, alias),
     ...automatic.writes,
-    ...humanObservation(db, automatic.target, requestFields(input), item.spent_on),
+    ...humanObservation(db, target, requestFields(input), item.spent_on),
     attachmentLine(db, actor, id, sequence, at, claimId, itemId),
     claimTotal(db, claimId),
     event(db, actor, 'expense-added', { claim: claimId }, { item: itemId }),

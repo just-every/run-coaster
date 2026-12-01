@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { api, session } from '../browser-journey.mjs'
 
 /** CAPTURE-004: the same save completes a cash reservation or opens a new draft with its original. */
-export async function createExpenseJourney(browser, root, origin, evidence, shots) {
+export async function createExpenseJourney(browser, root, origin, evidence, shots, store) {
   for (const width of [1440, 390]) {
     const employee = await session(browser, root, origin, 'employee', width)
     try {
@@ -28,6 +28,7 @@ export async function createExpenseJourney(browser, root, origin, evidence, shot
       const merchant = cash ? 'Harbour View Bistro' : 'Harbour Counter'
       await form.getByLabel('Paid to', { exact: true }).fill(merchant)
       await form.getByLabel('Expense category', { exact: true }).selectOption({ label: 'Meals' })
+      await form.getByLabel('Store location', { exact: true }).selectOption({ label: 'Uptown' })
       assert.equal(await form.locator('input[type=file]').count(), 0, 'the form reuses the inbox original')
       await card.getByText('Approvers and finance can see this receipt once the expense is submitted.', { exact: false }).waitFor()
       const path = join(evidence, `receipt-expense-form-${width}.png`)
@@ -61,6 +62,7 @@ export async function createExpenseJourney(browser, root, origin, evidence, shot
       assert.equal(detail.items.length, 1, 'save and replay leave one expense')
       assert.equal(detail.receipts.length, 1, 'save and replay leave one claim receipt alias')
       const [item] = detail.items
+      assert.deepEqual(item.coding, { [store.dimension]: store.value })
       assert.equal(item.merchant, merchant)
       assert.equal(item.spent_on, cash ? original.cashDraft.expense_date : '2026-10-20')
       assert.equal(item.receipt_sha256, createHash('sha256').update(bytes).digest('hex'))
