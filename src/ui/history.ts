@@ -46,6 +46,8 @@ export function describe(e: D, names: Record<string, string> = {}) {
     'batch-reimbursed': `Marked paid by ${who} · reference ${d.reference} on ${day(d.paidOn)}`,
     'reimbursement-returned': `${who} recorded a bank return for ${d.claim} on ${day(d.returnedOn)} · ${d.code} · ${d.reason}`,
     'reimbursement-replaced': `${who} recorded the replacement for ${d.claim} on ${day(d.paidOn)} · reference ${d.reference}`,
+    'card-charge-classified': `${who} marked the card charge ${d.personal ? 'personal' : 'business'}`,
+    'card-repayment-settled': `${who} recorded a personal card repayment of ${money(d.amountMinor ?? 0, d.currency)} · reference ${d.reference}`,
     'payroll-connected': `${who} connected the Gusto sandbox company`,
     'payroll-disconnected': `${who} disconnected Gusto sandbox`,
     'payroll-employee-mapped': `${who} mapped ${names[d.email] ?? d.email} to a Gusto employee`,

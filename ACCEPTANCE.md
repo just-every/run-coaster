@@ -21,7 +21,7 @@ a floor that no later change may weaken:
 - access is scoped by employee, approver and finance role in every handler (COA-008);
 - export and restore recover receipt bytes and decision history (COA-012).
 
-**117 clauses: 60 done, 40 partial, 17 missing.** Statuses describe the implementation tree carrying this file, including unlanded candidate work, and match CONTRACT.md's Status table; new target clauses are build
+**117 clauses: 60 done, 41 partial, 16 missing.** Statuses describe the implementation tree carrying this file, including unlanded candidate work, and match CONTRACT.md's Status table; new target clauses are build
 requirements, not current interface or homepage promises.
 
 ## How it is proven
@@ -111,7 +111,7 @@ the incumbent-shaped files in `tests/fixtures/`.
 
 - **CARD-001 — Company cards through an issuing partner. Status: missing.** In the issuing partner's test mode, issue a virtual card with a $500 monthly limit and a blocked category; authorize an allowed purchase, see a blocked-category and an over-limit decline with reasons, freeze the card and see the next authorization declined. Native slice evidence: . Open scope: No issuing partner integration.
 
-- **CARD-002 — Personal spend on company cards. Status: missing.** Mark a sandbox charge personal, repay by netting against a reimbursement and by ACH debit; see both settle and clear the balance; leave one overdue and see the reminder and, for an issued card, the freeze. See each repayment and personal-spend mark in AUDIT-001's history in order, refused for edit and delete, and identical after restore. Open scope: No personal-spend repayment.
+- **CARD-002 — Personal spend on company cards. Status: partial.** Mark a sandbox charge personal, repay by netting against a reimbursement and by ACH debit; see both settle and clear the balance; leave one overdue and see the reminder and, for an issued card, the freeze. Native slice evidence: The cardholder marks their own company-card charge personal on an editable report and sees the balance on Claims. A same-currency draft batch reserves deductions up to the amount payable after cash advances. Batch review and exports show the net payout, and payment confirmation settles the deduction once in numbered history. `tests/coaster-personal-card.test.mjs` proves a synthetic USD 40 charge against a USD 100 claim, a USD 60 payout, one settlement despite retry, and partial carry-forward after an advance. `tests/browser-individual-liability.mjs` shows the classification, balance and net payout at 1440 and 390 pixels. `tests/individual-liability-archive.mjs` exercises CLI restore of repayment evidence. Open scope: ACH debit collection, finance-set repayment windows, overdue reminders and issued-card freezes.
 
 - **CLAIM-001 — US mileage. Status: partial.** Enter a three-stop round trip from addresses and see the calculated miles and route; apply a commute deduction; record a GPS trip on the mobile build; see each priced at its date's rate and the distance source retained. Existing evidence: `src/coaster/items.ts`; `tests/coaster.test.mjs` (COA-002). Open scope: Mileage is miles × the IRS rate in force on its date (LOCALE-001) with exact rounding; no miles default, address routing, multi-stop, commute deduction, odometer or GPS trips.
 

@@ -664,6 +664,29 @@ CT approved the native policy WITH RIDERS on 27 October 2026. AGENT-007 remains 
 
 `POST /api/coaster/claims/:id/items/classify` accepts `{version, item, personal: boolean}` from the original cardholder in their own native employee session, on a draft or returned claim. Other people, delegates, agents, stale versions and frozen claims are refused. Ordinary expense editing preserves classification and source money facts. Submission freezes liability and classification with each revision. Only individual business charges contribute to reimbursement totals, accounting lines and once-only source transaction keys; company charges and individual personal charges contribute zero. Individual charges cannot enter the company card ledger or transfer their liability to a successor. Numbered charge, classification and batch events and all financial evidence survive CLI export and restore; program execution credentials do not. These batches establish no provider settlement or QuickBooks bill. CT approved the classification and liability foundation WITH RIDERS on 27 October 2026; scoped human classification delegation remains unfinished. Company feed connections require the owner, admin or finance person’s own native session and a sign-in from the last ten minutes under the newer SEC-001 boundary; Submit-only and Full delegates cannot connect or disconnect programs. Deactivation revokes access while individual charges remain with the original cardholder. Restore validates source amounts and every card reimbursement key before any destination write.
 
+## Personal company-card repayments (CARD-002, partial)
+
+The cardholder uses the same `POST /api/coaster/claims/:id/items/classify`
+route to mark an imported company-card purchase on their own draft or returned
+claim personal. `GET state` returns their `personalCardBalances` by currency,
+with `owedMinor`, `reservedMinor` and `settledMinor`. The owed amount includes
+deductions reserved in unpaid batches. The holder can mark a charge business
+again while it is editable and has no reserved or settled repayment.
+
+When finance drafts a batch, Coaster deducts the oldest available personal
+charges from the holder’s reimbursement in the same currency, after any cash
+advance. A deduction can use the full payout. Any excess carries forward.
+Removing a claim recalculates the remaining draft, which finance reviews again.
+The batch detail shows each person’s `cardDeductionMinor` and net `amountMinor`.
+The accounting file includes a negative `card-repayment` line, the reimbursement
+file includes `personal_card_deduction`, and the batch PDF shows the net payout
+and deduction.
+
+Recording a released batch’s payment settles its reservations in the same
+transaction. The existing Gusto sandbox confirmation settles reservations when
+it marks the batch paid. The numbered history records one settlement per
+charge in each paid batch. The same payment cannot settle a charge twice.
+
 ## Posted card evidence reminders
 
 The hourly scheduled handler chases each native posted card expense missing a receipt,

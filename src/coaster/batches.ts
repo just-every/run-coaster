@@ -8,6 +8,7 @@ import { claimNumber, claimItems, type Claim } from './claims';
 import { exactKey } from './exceptions';
 import { isCardExpense, isReimbursable } from './card-expenses';
 import { normalDescriptor } from './cards/statement';
+import { planCardRepayments, replanCardRepayments, reserveCardRepayments, settleCardRepayments } from './cards/liability';
 import { advanceNumber, advancesUnchanged, appliedTo } from './advances';
 import { batchNotHeld, requireBatchNotHeld, requireNotHeld, heldAmong } from './bank/holds';
 import bankReturnCodes from './bank/return-codes.json';
@@ -22,7 +23,7 @@ export async function loadBatch(db: D1Database, id: unknown): Promise<Batch> {
   requireThat(batch, 'Batch not found', 404);
   return batch;
 }
-const batchState = (id: string, version: number, status: string): Sql => ({ sql: 'EXISTS(SELECT 1 FROM c_batches WHERE id=? AND version=? AND status=?)', params: [id, version, status] });
+export const batchState = (id: string, version: number, status: string): Sql => ({ sql: 'EXISTS(SELECT 1 FROM c_batches WHERE id=? AND version=? AND status=?)', params: [id, version, status] });
 
 /** Keys every expense of these claims reimburses under; refuses any key already taken. */
 async function reimbursementKeys(db: D1Database, claims: Claim[]) {
@@ -87,31 +88,37 @@ export async function createBatch(db: D1Database, actor: Actor, b: Data, prepare
   requireThat(new Set(claims.map(c => c.currency)).size === 1, 'A batch reimburses in one currency');
   await requireNotHeld(db, claims.map(c => c.employee_email));
   const keys = await reimbursementKeys(db, claims), id = uid(), applied = await appliedTo(db, claims);
-  await commit(db, all(authority(actor, 'finance'), unchanged(claims), advancesUnchanged(applied), reimbursementState(keys)), await openBatch(db, id, claims, keys, applied, actor.email, (action, target, detail) => event(db, actor, action, target, detail), { preparedBy }));
+  const draft = await openBatch(db, id, claims, keys, applied, actor.email, (action, target, detail) => event(db, actor, action, target, detail), { preparedBy });
+  await commit(db, all(authority(actor, 'finance'), unchanged(claims), advancesUnchanged(applied), reimbursementState(keys), draft.state), draft.writes);
   return loadBatch(db, id);
 }
 
 type Line = (action: string, target: { claim?: string; batch?: string }, detail: Data) => D1PreparedStatement;
 const unchanged = (claims: Claim[]): Sql => ({ sql: "(SELECT COUNT(*) FROM c_claims c JOIN json_each(?) chosen ON c.id=json_extract(chosen.value,'$.id') AND c.version=json_extract(chosen.value,'$.version') WHERE c.status='approved')=?", params: [JSON.stringify(claims.map(c=>({id:c.id,version:c.version}))), claims.length] });
 
-/** The writes that open a draft batch of these claims, each history line written by `line`. A claim drawing down a cash
- * advance (CLAIM-004) is paid its total less what the advance covers. */
+/** Draft batches reserve deductions after any cash advances, against the remaining payout. */
 async function openBatch(db: D1Database, id: string, claims: Claim[], keys: Awaited<ReturnType<typeof reimbursementKeys>>, applied: Awaited<ReturnType<typeof appliedTo>>, by: string, line: Line, detail: Data) {
-  const at = now(), pays = (c: Claim) => c.total_minor - (applied.get(c.id)?.appliedMinor ?? 0), total = claims.reduce((n, c) => n + pays(c), 0);
+  const at = now(), afterAdvance = (c: Claim) => c.total_minor - (applied.get(c.id)?.appliedMinor ?? 0);
+  const plan = await planCardRepayments(db, claims.toSorted((a, b) => a.number - b.number).map(c => ({
+    id: c.id, employee_email: c.employee_email, amountMinor: afterAdvance(c),
+  })), claims[0].currency);
+  const pays = (c: Claim) => afterAdvance(c) - (plan.totals.get(c.id) ?? 0);
+  const total = claims.reduce((n, c) => n + pays(c), 0);
   const selection = await selectBatchCoding(db,id,claims);
   const next = await db.prepare('SELECT COALESCE(MAX(number),0)+1 AS n FROM c_batches').first<{ n: number }>(), number = next?.n ?? 1;
-  return [
+  return { state: plan.state, writes: [
     db.prepare("INSERT INTO c_batches(id,number,status,currency,total_minor,created_by,created_at,prepared_by) VALUES(?,?,'draft',?,?,?,?,?)").bind(id, number, claims[0].currency, total, by, at, detail.preparedBy ?? null),
     ...claims.flatMap(c => [
       db.prepare('INSERT INTO c_batch_coding(batch_id,claim_id,revision,correction_sequence) SELECT ?,?,?,COALESCE(MAX(sequence),0) FROM c_account_corrections WHERE claim_id=?').bind(id,c.id,c.revision,c.id),
       db.prepare('INSERT INTO c_batch_claims(batch_id,claim_id,revision,amount_minor) VALUES(?,?,?,?)').bind(id, c.id, c.revision, pays(c)),
       db.prepare("UPDATE c_claims SET status='batched',batch_id=?,version=version+1,updated_at=? WHERE id=?").bind(id, at, c.id),
-      line('claim-batched', { claim: c.id, batch: id }, { claim: claimNumber(c.number), batch: batchNumber(number), ...(applied.has(c.id) ? { advance: advanceNumber(applied.get(c.id)!.number), advanceAppliedMinor: applied.get(c.id)!.appliedMinor, amountMinor: pays(c) } : {}) }),
+      line('claim-batched', { claim: c.id, batch: id }, { claim: claimNumber(c.number), batch: batchNumber(number), ...(applied.has(c.id) ? { advance: advanceNumber(applied.get(c.id)!.number), advanceAppliedMinor: applied.get(c.id)!.appliedMinor, amountMinor: pays(c) } : {}), ...(plan.totals.get(c.id) ? { cardDeductionMinor: plan.totals.get(c.id), amountMinor: pays(c) } : {}) }),
     ]),
+    reserveCardRepayments(db, id, plan),
     ...selection,
     ...keys.map(k => db.prepare('INSERT INTO c_reimbursement_keys(key,batch_id,claim_id,item_id) VALUES(?,?,?,?)').bind(k.key, id, k.claim.id, k.item)),
     line('batch-created', { batch: id }, { claims: claims.length, totalMinor: total, codingSelections: 1, ...detail }),
-  ];
+  ] };
 }
 
 /** The name the reimbursement schedule writes under. */
@@ -139,7 +146,8 @@ export async function runPaySchedule(db: D1Database, at: Date) {
   const id = uid(), run = db.prepare('INSERT INTO c_pay_runs(day,ran_at,batch_id) VALUES(?,?,?)').bind(day, at.toISOString(), claims.length ? id : null);
   if (!claims.length) { await run.run(); return; }
   const applied = await appliedTo(db, claims), keys=await reimbursementKeys(db,claims);
-  await commit(db, all({ sql: '1', params: [] }, unchanged(claims), advancesUnchanged(applied), reimbursementState(keys)), [run, ...await openBatch(db, id, claims, keys, applied, PAY_SCHEDULE, (action, target, detail) => ruleEvent(db, PAY_SCHEDULE, action, target, detail), { payDay: day })]);
+  const draft = await openBatch(db, id, claims, keys, applied, PAY_SCHEDULE, (action, target, detail) => ruleEvent(db, PAY_SCHEDULE, action, target, detail), { payDay: day });
+  await commit(db, all({ sql: '1', params: [] }, unchanged(claims), advancesUnchanged(applied), reimbursementState(keys), draft.state), [run, ...draft.writes]);
 }
 
 export async function removeFromBatch(db: D1Database, actor: Actor, id: string, b: Data) {
@@ -152,10 +160,11 @@ export async function removeFromBatch(db: D1Database, actor: Actor, id: string, 
   requireThat(typeof b.claim === 'string' && b.claim, 'Choose the claim to take out of the batch');
   const row = await db.prepare('SELECT claim_id,amount_minor FROM c_batch_claims WHERE batch_id=? AND claim_id=?').bind(id, b.claim).first<{ claim_id: string; amount_minor: number }>();
   requireThat(row, 'That claim is not in this batch', 404);
-  const at = now();
-  await commit(db, all(authority(actor, 'finance'), batchState(id, batch.version, batch.status), unposted, {sql:'EXISTS(SELECT 1 FROM c_batches WHERE id=? AND first_released_at IS NULL AND released_at IS NULL)',params:[id]}), [
+  const at = now(), repayments = await replanCardRepayments(db, batch, row.claim_id);
+  await commit(db, all(authority(actor, 'finance'), batchState(id, batch.version, batch.status), unposted, repayments.state, {sql:'EXISTS(SELECT 1 FROM c_batches WHERE id=? AND first_released_at IS NULL AND released_at IS NULL)',params:[id]}), [
     db.prepare('DELETE FROM c_reimbursement_keys WHERE batch_id=? AND claim_id=?').bind(id, row.claim_id),
     db.prepare('DELETE FROM c_batch_claims WHERE batch_id=? AND claim_id=?').bind(id, row.claim_id),
+    ...repayments.writes,
     db.prepare("UPDATE c_claims SET status='approved',batch_id=NULL,version=version+1,updated_at=? WHERE id=?").bind(at, row.claim_id),
     db.prepare("UPDATE c_batches SET status='draft',total_minor=(SELECT COALESCE(SUM(amount_minor),0) FROM c_batch_claims WHERE batch_id=?),version=version+1 WHERE id=?").bind(id, id),
     event(db, actor, 'claim-unbatched', { claim: row.claim_id, batch: id }, { previousStatus:batch.status, reviewedBy:batch.reviewed_by, reviewedAt:batch.reviewed_at, renewedReviewRequired:true }),
@@ -222,13 +231,16 @@ export async function markReimbursed(db: D1Database, actor: Actor, id: string, b
   const batch = await loadBatch(db, id);
   requireThat(batch.status === 'approved' && b.version === batch.version, 'Only a reviewed batch can be marked paid; reload', 409);
   requireThat(batch.released_at, 'Release the batch before recording its payment', 409);
-  requireThat(!await db.prepare('SELECT 1 FROM c_payroll_handoffs WHERE batch_id=?').bind(id).first(), 'Read the provider payroll confirmation for this batch; manual payment cannot override a handoff', 409);
+  const noPayroll = { sql: 'NOT EXISTS(SELECT 1 FROM c_payroll_handoffs WHERE batch_id=?)', params: [id] };
+  requireThat(await db.prepare(`SELECT 1 WHERE ${noPayroll.sql}`).bind(...noPayroll.params).first(), 'Read the provider payroll confirmation for this batch; manual payment cannot override a handoff', 409);
   await requireBatchNotHeld(db, id);
   const reference = text(b.reference, 'Payment reference', 200), paidOn = isoDate(b.paidOn, 'Paid on'), at = now();
-  await commit(db, all(authority(actor, 'finance'), batchState(id, batch.version, 'approved'), batchNotHeld(id)), [
+  const repayments = await settleCardRepayments(db, actor, id, reference, paidOn);
+  await commit(db, all(authority(actor, 'finance'), batchState(id, batch.version, 'approved'), batchNotHeld(id), noPayroll), [
     db.prepare("UPDATE c_batches SET status='reimbursed',paid_reference=?,paid_on=?,paid_by=?,version=version+1 WHERE id=?").bind(reference, paidOn, actor.email, id),
     db.prepare("UPDATE c_claims SET status='reimbursed',version=version+1,updated_at=? WHERE batch_id=? AND status='batched'").bind(at, id),
     event(db, actor, 'batch-reimbursed', { batch: id }, { reference, paidOn, note: optionalText(b.note, 'Note', 500) }),
+    ...repayments,
   ]);
   return loadBatch(db, id);
 }
@@ -314,7 +326,9 @@ export const csv = (rows: unknown[][]) => rows.map(r => r.map(cell).join(',')).j
 
 /** Accounting lines (one per category split) and per-employee totals, both from the approved revisions. */
 export async function batchLines(db: D1Database, id: string) {
-  const { results } = await db.prepare(`SELECT bc.claim_id, bc.revision, bc.amount_minor, c.number, c.employee_email, m.name AS employee_name, r.snapshot, r.submitted_by, d.actor_email AS approver, d.on_behalf_of, d.at AS approved_at, d.reason AS approval_reason, a.number AS advance_number, a.paid_on AS advance_paid_on, c.total_minor AS claim_total_minor FROM c_batch_claims bc JOIN c_claims c ON c.id=bc.claim_id LEFT JOIN c_advances a ON a.claim_id=bc.claim_id LEFT JOIN c_members m ON m.email=c.employee_email JOIN c_revisions r ON r.claim_id=bc.claim_id AND r.revision=bc.revision LEFT JOIN c_decisions d ON d.claim_id=bc.claim_id AND d.revision=bc.revision AND ${finalApproval('d')} WHERE bc.batch_id=? ORDER BY c.number`).bind(id).all<Data>();
+  const { results } = await db.prepare(`SELECT bc.claim_id, bc.revision, bc.amount_minor, c.number, c.employee_email, m.name AS employee_name, r.snapshot, r.submitted_by, d.actor_email AS approver, d.on_behalf_of, d.at AS approved_at, d.reason AS approval_reason, a.number AS advance_number, a.paid_on AS advance_paid_on, c.total_minor AS claim_total_minor,
+    COALESCE((SELECT SUM(cr.amount_minor) FROM c_card_repayments cr WHERE cr.batch_id=bc.batch_id AND cr.claim_id=bc.claim_id),0) AS card_deduction_minor
+    FROM c_batch_claims bc JOIN c_claims c ON c.id=bc.claim_id LEFT JOIN c_advances a ON a.claim_id=bc.claim_id LEFT JOIN c_members m ON m.email=c.employee_email JOIN c_revisions r ON r.claim_id=bc.claim_id AND r.revision=bc.revision LEFT JOIN c_decisions d ON d.claim_id=bc.claim_id AND d.revision=bc.revision AND ${finalApproval('d')} WHERE bc.batch_id=? ORDER BY c.number`).bind(id).all<Data>();
   const lines: Data[] = [], people = new Map<string, Data>();
   const selections=(await db.prepare('SELECT * FROM c_coding_batch_selections WHERE batch_id=?').bind(id).all<Data>()).results;
   // Accountable-plan treatment (CLAIM-008): expenses finance marked non-accountable and taxable stipends are taxable pay;
@@ -350,10 +364,15 @@ export async function batchLines(db: D1Database, id: string) {
     }
     // A cash advance the claim draws down (CLAIM-004) posts as one negative line to the owner's advance account, so the
     // lines add up to what the batch pays.
-    const advanceApplied = row.advance_number ? row.claim_total_minor - row.amount_minor : 0;
+    const cardDeduction = row.card_deduction_minor;
+    const advanceApplied = row.advance_number ? row.claim_total_minor - row.amount_minor - cardDeduction : 0;
     if (advanceApplied) lines.push({ claimId:row.claim_id, revision:row.revision, claim: claimNumber(row.number), employee: row.employee_email, date: row.advance_paid_on, merchant: '', description: `Cash advance ${advanceNumber(row.advance_number)} applied`, kind: 'advance', billable: false, customer: '', project: '', category: 'Cash advance applied', account: advanceAccount, tax: '', costCentre: '', amountMinor: -advanceApplied, receipt: '', receiptId: '', employeeName: row.employee_name ?? row.employee_email, exceptions: '', explanation: '', approver: row.approver, approvedAt: row.approved_at, memo, taxable: false, form1099 });
-    const person = people.get(row.employee_email) ?? { email: row.employee_email, name: row.employee_name ?? row.employee_email, claims: [] as string[], amountMinor: 0, taxableMinor: 0, form1099 };
-    person.claims.push(claimNumber(row.number)); person.amountMinor += row.amount_minor; person.taxableMinor += taxableMinor;
+    if (cardDeduction) lines.push({ claimId:row.claim_id, revision:row.revision, claim:claimNumber(row.number), employee:row.employee_email, date:row.approved_at?.slice(0,10), merchant:'', description:'Personal card repayment', kind:'card-repayment', billable:false, customer:'', project:'', category:'Personal card repayment', account:'Employee card receivable', tax:'', costCentre:'', amountMinor:-cardDeduction, receipt:'', receiptId:'', employeeName:row.employee_name ?? row.employee_email, exceptions:'', explanation:'', approver:row.approver, approvedAt:row.approved_at, memo:'', taxable:false, form1099 });
+    const person = people.get(row.employee_email) ?? { email: row.employee_email, name: row.employee_name ?? row.employee_email, claims: [] as string[], amountMinor: 0, taxableMinor: 0, cardDeductionMinor: 0, form1099 };
+    person.claims.push(claimNumber(row.number));
+    person.amountMinor += row.amount_minor;
+    person.taxableMinor += taxableMinor;
+    person.cardDeductionMinor += cardDeduction;
     people.set(row.employee_email, person);
   }
   return { lines, people: [...people.values()] };

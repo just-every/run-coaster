@@ -3,6 +3,7 @@ import { can } from './permissions';
 import { event, queueExpenseAlert } from './events';
 import { claimState, loadClaim } from './claims';
 import { loadBatch } from './batches';
+import { replanCardRepayments } from './cards/liability';
 import { now, optionalText, requireThat, type Actor, type Data } from './types';
 import { insertTasks, resolveStage } from './workflow-routing';
 import { chainRoute, chainState, claimChain, freezeChain } from './approval-chain';
@@ -50,10 +51,12 @@ export async function unapproveClaim(db: D1Database, actor: Actor, id: string, b
   state.push(chainState(chain, claim.id, claim.revision));
   const writes: D1PreparedStatement[] = [];
   if (batch) {
-    state.push({ sql: "EXISTS(SELECT 1 FROM c_batches WHERE id=? AND status='draft')", params: [batch.id] });
+    const repayments = await replanCardRepayments(db, batch, claim.id);
+    state.push({ sql: "EXISTS(SELECT 1 FROM c_batches WHERE id=? AND version=? AND status='draft')", params: [batch.id, batch.version] }, repayments.state);
     writes.push(
       db.prepare('DELETE FROM c_reimbursement_keys WHERE batch_id=? AND claim_id=?').bind(batch.id, claim.id),
       db.prepare('DELETE FROM c_batch_claims WHERE batch_id=? AND claim_id=?').bind(batch.id, claim.id),
+      ...repayments.writes,
       db.prepare('UPDATE c_batches SET total_minor=(SELECT COALESCE(SUM(amount_minor),0) FROM c_batch_claims WHERE batch_id=?),version=version+1 WHERE id=?').bind(batch.id, batch.id),
       event(db, actor, 'claim-unbatched', { claim: claim.id, batch: batch.id }, { unapproved: true }),
     );

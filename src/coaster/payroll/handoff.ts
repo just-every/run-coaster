@@ -2,6 +2,7 @@ import type { Bindings } from '../../auth.server';
 import { batchNumber, loadBatch } from '../batches';
 import { all, authority, commit } from '../session';
 import { event } from '../events';
+import { settleCardRepayments } from '../cards/liability';
 import { now, requireThat, uid, type Actor, type Data } from '../types';
 import { batchNotHeld, requireBatchNotHeld } from '../bank/holds';
 import { connection, connectionState, handoff, nativeOwner, publicHandoff, type Connection, type Handoff } from './model';
@@ -102,11 +103,13 @@ export async function confirmPayroll(env: Bindings, actor: Actor, id: string) {
   }
   requireThat(expected.every(e=>receipt.employee_compensations.some((r:Data)=>r.employee_uuid===e.employee_uuid && cents(r.total_reimbursement)===e.reimbursementMinor)), 'Gusto receipt reimbursements do not reconcile',409);
   const at=now(), reference=`Gusto ${h.payroll_uuid}`;
+  const repayments = await settleCardRepayments(env.DB, actor, id, reference, h.check_date);
   await commit(env.DB,all(auth,connectionState(c),{sql:"EXISTS(SELECT 1 FROM c_payroll_handoffs WHERE id=? AND status='sent') AND EXISTS(SELECT 1 FROM c_batches WHERE id=? AND status='approved')",params:[h.id,id]}),[
     env.DB.prepare("UPDATE c_payroll_handoffs SET status='confirmed',confirmed_at=? WHERE id=?").bind(at,h.id),
     env.DB.prepare("UPDATE c_batches SET status='reimbursed',paid_reference=?,paid_on=?,paid_by=?,version=version+1 WHERE id=?").bind(reference,h.check_date,actor.email,id),
     env.DB.prepare("UPDATE c_claims SET status='reimbursed',version=version+1,updated_at=? WHERE batch_id=? AND status='batched'").bind(at,id),
     event(env.DB,actor,'batch-reimbursed',{batch:id},{provider:'Gusto sandbox',reference,paidOn:h.check_date,handoff:h.id,confirmation:'processed payroll receipt'}),
+    ...repayments,
   ]);
   return {handoff:publicHandoff(await handoff(env,id)),confirmed:true};
 }

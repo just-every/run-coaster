@@ -54,3 +54,26 @@ export async function classifyAndBatch(h, f) {
   assert.deepEqual(detail.lines.map(l=>({merchant:l.merchant,amount:l.amountMinor})).sort((a,b)=>a.merchant.localeCompare(b.merchant)),[10,20,30,40].map((amount,i)=>({merchant:`synthetic-coaster-${1210+i}`,amount:amount*100})));
   return {claim,batch,detail};
 }
+
+export async function companyCardReport(h, f) {
+  const issuer = 'Synthetic personal card';
+  await h.post('statements/cards', { issuer, last4: '2222', employee: f.address });
+  const input = {
+    issuer, format: 'csv', name: 'personal.csv', category: f.category.id,
+    content: 'Date,Merchant,Amount\n2031-06-09,Personal bookshop,40.00\n',
+    mapping: { dateFormat: 'YYYY-MM-DD', sign: 'purchases-positive', postedDate: 'Date', description: 'Merchant', amount: 'Amount', wholeFileLast4: '2222' },
+  };
+  const preview = await h.post('statements/preview', input, f.finance);
+  assert.equal(preview.importable, 1);
+  const file = await h.post('statements/commit', { ...input, fingerprint: preview.fingerprint }, f.finance);
+  return h.get(`claims/${file.claims[0]}`, f.employee);
+}
+
+export async function cashReimbursement(h, f) {
+  let claim = await h.post('claims', { title: 'Office reimbursement' }, f.employee);
+  claim = await h.post(`claims/${claim.id}/items`, {
+    version: claim.version, kind: 'receipt', date: '2031-06-09', merchant: 'Business supplies', amount: '100.00', allocations: [{ category: f.category.id }],
+  }, f.employee);
+  claim = await h.post(`claims/${claim.id}/submit`, { version: claim.version }, f.employee);
+  return h.post(`claims/${claim.id}/decision`, { version: claim.version, revision: claim.revision, decision: 'approved', acknowledge: true }, f.manager);
+}

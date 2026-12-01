@@ -25,14 +25,18 @@ export async function batchPdf(db: D1Database, actor: Actor, id: string, custome
   layout.text(`Payment reference: ${detail.batch.paid_reference || 'Not paid'}${detail.batch.paid_on ? ` | ${detail.batch.paid_on}` : ''}`);
   if (filter.customer) layout.text(`Billable customer: ${filter.customer}`);
   if (filter.project) layout.text(`Project: ${filter.project}`);
+  const cardDeductions = new Map(detail.lines.filter(l => l.kind === 'card-repayment').map(l => [l.claimId, -l.amountMinor]));
   let total = 0, count = 0;
   for (const entry of detail.claims as Data[]) {
     const claim = await claimDetail(db, actor, entry.claim_id);
     const items = selectedItems(exportItems(claim), filter);
     if (filter.active && !items.length) continue;
-    total += reimbursableMinor(items);
+    const amount = filter.active ? reimbursableMinor(items) : entry.amount_minor;
+    total += amount;
     count++;
-    layout.text(`${claimNumber(claim.claim.number)} | ${claim.claim.title} | ${money(reimbursableMinor(items), claim.claim.currency)}`);
+    layout.text(`${claimNumber(claim.claim.number)} | ${claim.claim.title} | ${money(amount, claim.claim.currency)}`);
+    const deduction = cardDeductions.get(entry.claim_id);
+    if (!filter.active && deduction) layout.text(`Personal card deduction: ${money(deduction, claim.claim.currency)}`);
   }
   requireThat(count, 'No matching claims in this batch', 404);
   requireThat(filter.active || total === detail.batch.total_minor, 'The batch total no longer matches its claims; reload before downloading', 409);
@@ -106,6 +110,7 @@ async function appendClaim(db: D1Database, layout: PdfLayout, detail: Awaited<Re
     const expenseApproval=detail.revisions.at(-1)?.snapshot.expenseApprovals?.find((a:Data)=>a.item===item.id);
     if(expenseApproval)layout.text(`Approved at submission by ${expenseApproval.actor}${expenseApproval.onBehalfOf?` on behalf of ${expenseApproval.onBehalfOf}`:''}: ${expenseApproval.reason}`);
     if (isCardExpense(item) && item.card_liability === 'individual') layout.text(`Individual liability ····${item.card_last4 ?? ''} | ${item.card_personal ? 'personal, excluded from reimbursement' : 'business, reimbursable to employee'}`);
+    else if (isCardExpense(item) && item.card_personal) layout.text('Personal company-card charge | repay from reimbursement');
     else if (isCardExpense(item)) layout.text(`Company card ${item.card_issuer ?? ''} ····${item.card_last4 ?? ''} | paid by the company, not reimbursed`);
     if (item.original_minor != null && item.original_currency !== claim.currency) {
       layout.text(`Original amount: ${money(item.original_minor, item.original_currency)}`);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { call, claimNumber, money, plural, type D } from './api';
-import { Choice, Empty, Field, Form, PageHead, Tiles } from './parts';
+import { Choice, Empty, Field, Form, PageHead, Section, Tiles } from './parts';
 import { Icon } from './icons';
 import { ClaimPanel } from './claim-panel';
 import { ClaimsTable } from './claims-table';
@@ -57,6 +57,14 @@ export function Claims({ state, reload, id, query, creating, onCreating, onNewCl
       { label: 'Approved', value: approved.length, note: `${paid.length} reimbursed · ${money(sum(approved), state.business.currency)}` },
       { label: 'Waiting for approval', value: waiting.length, note: money(sum(waiting), state.business.currency), wash: true },
     ]} />
+    {state.personalCardBalances?.length > 0 && <Section title="Personal card spend" label="Personal card balance">
+      {state.personalCardBalances.map((b: D) => <p key={b.currency}>
+        <strong>{money(b.owedMinor, b.currency)} owed</strong>
+        {b.reservedMinor > 0 && <> · {money(b.reservedMinor, b.currency)} scheduled for deduction</>}
+        {b.settledMinor > 0 && <> · {money(b.settledMinor, b.currency)} repaid</>}
+      </p>)}
+      {state.personalCardBalances.some((b: D) => b.owedMinor > b.reservedMinor) && <p className="muted">Coaster deducts the remaining balance from your next reimbursement in the same currency.</p>}
+    </Section>}
     <AskCoaster key={state.actor.email} state={state} reload={reload} />
     {state.actor.roles.employee && <AgentStrip proposals={proposals} reload={reload} currency={state.business.currency} categories={state.categories} idle={<><strong>Agents:</strong> nothing prepared for you right now. An agent with your key turns receipts into draft claims here for you to accept; it never submits, approves or pays. <a href="#/settings">Agent keys</a></>} />}
     <PrepareNativeWork state={state} reload={reload} />

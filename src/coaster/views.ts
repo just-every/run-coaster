@@ -9,6 +9,7 @@ import { canSee, claimItems, loadClaim, visible, type Claim } from './claims';
 import { categories } from './items';
 import { findExceptions, perPersonShares } from './exceptions';
 import { bankReturnCodes, batchLines, canRecoverPayment, loadBatch, paymentRecovery, reimbursementDue } from './batches';
+import { personalCardBalances } from './cards/liability';
 import { requireThat, type Actor, type Data } from './types';
 import { delegations } from './delegation';
 import { delegateGrants } from './delegates';
@@ -77,6 +78,7 @@ export async function workspace(db: D1Database, actor: Actor) {
     approvalRule: can(actor, 'readAll') ? await currentRule(db) : null,
     allowances: await allowancesFor(db, actor),
     advances: settings ? (await advancesFor(db, actor)).advances : [],
+    personalCardBalances: await personalCardBalances(db, actor),
   };
 }
 
