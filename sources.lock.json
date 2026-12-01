@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "a452e4c957a4fd19f2a427c7968cd4c0f672e05d2c9ec2cf00825bab21f6bcbc",
+      "sha256": "882ab47b4538cf2521288d2e2bc6448866b74bd5fe7fd58edbb2fa3db27fa2ff",
       "executable": false
     },
     "LICENSE": {
@@ -1816,7 +1816,7 @@
       "executable": false
     },
     "src/coaster/imports/cards.ts": {
-      "sha256": "4893f43c3a8cc3350654354a7f4ba6453c58b9b69672f2db7ca519799c97e4ec",
+      "sha256": "9809a11cc24ed8af741fd3e8718210fd247f62f346419c33ad29ef6aabe3b674",
       "executable": false
     },
     "src/coaster/imports/carry.ts": {
@@ -1824,7 +1824,7 @@
       "executable": false
     },
     "src/coaster/imports/concur-custody.ts": {
-      "sha256": "731d8dea64223707e4f6b40611d557eec6981b5df8800353d042a16dd4e56bf1",
+      "sha256": "aac105f64b0410fb1ac60769c00b8ea76d808b3c5b8285cce158234a1b0689f9",
       "executable": false
     },
     "src/coaster/imports/concur-policy.ts": {
@@ -1864,11 +1864,15 @@
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "70ac84d48e830a14cad261d72646b508d7738a36243148af735295d22c233eb4",
+      "sha256": "15f1534cf2acb205c2305459a94b3ebfa59b431c42b44257274e5d293d47d513",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
       "sha256": "9871632ce7fc59ba857140d5a5b98b828eb0605800cbfc0b4f3733ccdf1adb29",
+      "executable": false
+    },
+    "src/coaster/imports/nexonia.ts": {
+      "sha256": "275b00841956c3bedee292f3821bb6d9d3ee6d083560fb9e03c1be606d015595",
       "executable": false
     },
     "src/coaster/imports/redaction.ts": {
@@ -4912,7 +4916,7 @@
       "executable": false
     },
     "src/ui/card-history.tsx": {
-      "sha256": "1a38691495c2999adf3d4979accd45e3873365e3b5c80b48836195072837a230",
+      "sha256": "cd89c5f9bd1141a6dd81b6b4d104ea9958140c4cc9b8a4c98473ff8ac7e53ec1",
       "executable": false
     },
     "src/ui/card-reconciliation.tsx": {
@@ -5000,7 +5004,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "85dbab05cb12a2953f1153adb3232acd18b5fab71731d521e39c25cc3625ff9b",
+      "sha256": "5d8de894ae63d9d9834a08ffa4cd1beffa509204eefa9d92e304f678e18113de",
       "executable": false
     },
     "src/ui/parts.tsx": {
@@ -6945,6 +6949,10 @@
     },
     "tests/fixtures/feed/server.mjs": {
       "sha256": "858e456a2a5a555c8884e61808345d0f32e34cc643c2f454935d060665c14b23",
+      "executable": false
+    },
+    "tests/fixtures/nexonia-expenses.csv": {
+      "sha256": "14ea495ed24b7612392c066287c117262a6695e56f13c7219f559924942245f8",
       "executable": false
     },
     "tests/fixtures/payroll.mjs": {
