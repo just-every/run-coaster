@@ -189,3 +189,66 @@ export async function provisionEmployee(db: D1Database, connection: ScimConnecti
   ]);
   return { id, at };
 }
+
+/** Only provisioned accounts that still hold the employee role alone are in SCIM's scope. */
+const scimEmployees = `FROM c_scim_users s
+  JOIN oa_operators o ON o.id=s.operator_id
+  JOIN c_members m ON m.email=lower(o.email)
+  WHERE o.role='member' AND o.status IN ('active','inactive') AND m.is_employee=1
+    AND m.is_manager=0 AND m.is_finance=0 AND m.is_auditor=0 AND m.is_admin=0
+    AND m.is_card_admin=0 AND m.is_bookkeeper=0 AND m.may_release=0 AND m.is_contractor=0`;
+const scimFields = `o.id,m.email,m.name,m.active AS rosterActive,o.status,o.version,o.created_at AS createdAt,
+  m.updated_at AS updatedAt,s.external_id AS externalId`;
+
+export type ScimUser = {
+  id: string; email: string; name: string; rosterActive: number; status: 'active' | 'inactive';
+  version: number; createdAt: number; updatedAt: string; externalId: string | null;
+};
+
+export async function scimUser(db: D1Database, id: string) {
+  const user = await db.prepare(`SELECT ${scimFields} ${scimEmployees} AND o.id=?`).bind(id).first<ScimUser>();
+  requireThat(user, 'User not found', 404);
+  return user;
+}
+
+export async function scimUsers(db: D1Database, filter: { field: 'userName' | 'externalId'; value: string } | null, start: number, count: number) {
+  const where = scimEmployees + (filter ? filter.field === 'userName' ? ' AND m.email=?' : ' AND s.external_id=?' : '');
+  const params = filter ? [filter.value] : [];
+  const [total, page] = await db.batch<ScimUser | { count: number }>([
+    db.prepare(`SELECT COUNT(*) AS count ${where}`).bind(...params),
+    db.prepare(`SELECT ${scimFields} ${where} ORDER BY o.id LIMIT ? OFFSET ?`).bind(...params, count, start - 1),
+  ]);
+  return { total: (total.results[0] as { count: number }).count, users: page.results as ScimUser[] };
+}
+
+export async function changeScimEmployee(db: D1Database, connection: ScimConnection, user: ScimUser, change: {
+  active?: boolean; name?: string; externalId?: string | null; unlink?: boolean;
+}) {
+  const { id, email: address } = user, name = change.name ?? user.name;
+  const active = change.active === undefined ? user.rosterActive : Number(change.active);
+  const status = change.active === undefined ? user.status : change.active ? 'active' : 'inactive';
+  const externalId = change.externalId === undefined ? user.externalId : change.externalId;
+  if (!change.unlink && name === user.name && active === user.rosterActive && status === user.status && externalId === user.externalId) return user;
+
+  const state = {
+    sql: `EXISTS(SELECT 1 ${scimEmployees} AND o.id=? AND o.version=? AND m.email=? AND m.updated_at=?
+      AND m.name=? AND m.active=? AND s.external_id IS ?)
+      AND NOT EXISTS(SELECT 1 FROM c_scim_users WHERE external_id=? AND operator_id<>?)`,
+    params: [id, user.version, address, user.updatedAt, user.name, user.rosterActive, user.externalId, externalId, id],
+  };
+  const at = now();
+  const action = change.unlink ? 'scim-user-unlinked'
+    : status === 'inactive' && (user.status !== status || active !== user.rosterActive) ? 'scim-user-deactivated'
+    : status === 'active' && (user.status !== status || active !== user.rosterActive) ? 'scim-user-reactivated'
+    : 'scim-user-updated';
+  await commit(db, all(scimAuthority(connection), state), [
+    db.prepare('UPDATE c_members SET name=?,active=?,updated_at=? WHERE email=?').bind(name, active, at, address),
+    // The native account version trigger invalidates every session and link in this same transaction.
+    db.prepare('UPDATE oa_operators SET display_name=?,status=? WHERE id=?').bind(name, status, id),
+    change.unlink
+      ? db.prepare('DELETE FROM c_scim_users WHERE operator_id=?').bind(id)
+      : db.prepare('UPDATE c_scim_users SET external_id=? WHERE operator_id=?').bind(externalId, id),
+    ruleEvent(db, connection.owner, action, {}, { email: address, active: active === 1 && status === 'active', channel: 'scim' }),
+  ]);
+  return { ...user, name, status, rosterActive: active, externalId, updatedAt: at };
+}

@@ -11,7 +11,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { crc32 } from 'node:zlib'
-import { readFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { command, fresh } from './browser-runtime.mjs'
+import { records } from './browser-archive.mjs'
 import { agency, harness, receipt } from './harness.mjs'
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -171,6 +174,115 @@ test('DATA-001 the claim-to-batch journey sends data only through the declared m
     for (const record of ['harbourfinch.example', 'Hotel Ibis', 'Brisbane visit', 'Which client', 'ACH-0603', receiptBytes]) assert.ok(!decodeURIComponent(request.body).includes(record), `${request.url} carries no ${record}`)
   }
 }, { identityProvider: 'https://auth.harbourfinch.example' }))
+
+test('ADMIN-003 SCIM provisions only employees, revokes sign-in immediately and restores the same numbered history', { timeout: 120_000 }, async () => {
+  const source = await fresh(), destination = await fresh()
+  const databaseId = 'local-foundation-only', path = '/scim/v2/Users'
+  const statePath = root => join(root, '.wrangler/state/v3')
+  const account = 'casey@harbourfinch.example', owner = 'owner@harbourfinch.example'
+  const oidcCookie = response => response.headers.getSetCookie().find(v => /^(?:__Host-)?operator_session(?:_local_[0-9]+)?=[^;]/.test(v))?.split(';')[0]
+  let h, restored
+  try {
+    h = await harness({ persistencePath: statePath(source), databaseId, identityProvider: 'https://auth.harbourfinch.example' })
+    const sendScim = (method, suffix = '', body, token) => h.send(path + suffix, body, '', {
+      'content-type': 'application/scim+json',
+      ...(token ? { authorization: 'Bearer ' + token } : {}),
+    }, method)
+    const admin = await h.person('admin@harbourfinch.example', { admin: true })
+    assert.equal((await h.get('settings/scim')).enabled, false)
+    await h.get('settings/scim', admin, 403)
+    await h.post('settings/scim', { enabled: true }, admin, 403)
+    assert.equal((await sendScim('GET')).status, 401)
+
+    await h.send('/auth/magic-link', { email: owner })
+    const freshOwner = await h.confirmMail(owner)
+    assert.equal((await h.send('/auth/dependencies/relink', { issuer: h.auth.issuer, interface: 'oidc-provider@1' }, freshOwner)).status, 200)
+    assert.equal((await h.auth.link(h)).status, 200)
+    assert.equal((await h.send('/auth/settings/identity', { idpSignIn: true }, freshOwner)).status, 200)
+    assert.ok(!oidcCookie(await h.auth.signIn(h, account, 'Casey Employee')), 'OIDC cannot enroll someone')
+
+    const first = await h.post('settings/scim', { enabled: true })
+    const configuration = await h.post('settings/scim', { enabled: true })
+    const token = configuration.token
+    assert.ok(typeof token === 'string' && token !== first.token)
+    assert.deepEqual(await h.get('settings/scim'), { enabled: true, baseUrl: h.origin + '/scim/v2' })
+    assert.equal((await sendScim('GET', '', undefined, first.token)).status, 401, 'rotation revokes the previous token')
+    assert.equal((await sendScim('POST', '', { userName: owner }, token)).status, 409, 'the directory cannot take over the owner')
+    assert.equal((await sendScim('POST', '', { userName: 'admin@harbourfinch.example' }, token)).status, 409, 'the directory cannot take over an existing admin')
+
+    const outbound = h.outbound.length
+    const created = await sendScim('POST', '', {
+      schemas: ['urn:ietf:params:scim:schemas:core:2.0:User'],
+      externalId: 'directory-1138', userName: account.toUpperCase(), name: { givenName: 'Casey', familyName: 'Employee' },
+      roles: [{ value: 'admin' }], groups: [{ value: 'finance' }],
+    }, token)
+    assert.equal(created.status, 201, created.value.detail)
+    assert.match(created.headers.get('content-type'), /^application\/scim\+json/)
+    const user = created.value, suffix = '/' + user.id
+    assert.equal(created.headers.get('location'), h.origin + path + suffix)
+    assert.equal(user.userName, account)
+    assert.equal(user.displayName, 'Casey Employee')
+    assert.equal(h.outbound.length, outbound, 'enrollment sends neither mail nor directory data')
+    assert.equal((await sendScim('POST', '', { userName: account }, token)).status, 409)
+    assert.equal((await sendScim('POST', '', { userName: 'duplicate@harbourfinch.example', externalId: user.externalId }, token)).status, 409)
+    const filter = '?filter=' + encodeURIComponent('userName eq "' + account.toUpperCase() + '"')
+    assert.deepEqual((await sendScim('GET', filter, undefined, token)).value.Resources, [user])
+    assert.deepEqual((await sendScim('GET', suffix, undefined, token)).value, user)
+    assert.equal((await sendScim('GET', '?count=0', undefined, token)).value.totalResults, 1)
+    assert.equal((await sendScim('GET', '?count=0', undefined, token)).value.Resources.length, 0)
+
+    const signedIn = await h.auth.signIn(h, account, 'Casey Employee')
+    const cookie = oidcCookie(signedIn)
+    assert.ok(cookie, 'the provisioned employee receives a native OIDC session')
+    const actor = (await h.get('state', cookie)).actor
+    assert.equal(actor.email, account)
+    assert.deepEqual(actor.roles, { owner: false, employee: true, manager: false, finance: false, auditor: false, admin: false, cardAdmin: false, bookkeeper: false })
+
+    const setActive = active => sendScim('PATCH', suffix, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], Operations: [{ op: 'Replace', path: 'active', value: active }],
+    }, token)
+    assert.equal((await setActive(false)).value.active, false)
+    await h.get('state', cookie, 401)
+    assert.ok(!oidcCookie(await h.auth.signIn(h, account, 'Casey Employee')), 'the provider cannot issue a new Coaster session after deactivation')
+    assert.equal((await h.get('state')).members.find(member => member.email === account).active, 0)
+    assert.equal((await setActive(false)).status, 200, 'a retried deactivation is harmless')
+    assert.equal((await setActive(true)).value.active, true)
+    await h.get('state', cookie, 401)
+    assert.ok(oidcCookie(await h.auth.signIn(h, account, 'Casey Employee')), 'reactivation requires a new sign-in')
+    assert.equal((await sendScim('DELETE', suffix, undefined, token)).status, 204)
+    assert.equal((await sendScim('GET', suffix, undefined, token)).status, 404)
+    assert.equal((await sendScim('GET', filter, undefined, token)).value.totalResults, 0)
+
+    const history = async worker => (await worker.get('history?q=scim')).lines
+    const before = await history(h)
+    assert.deepEqual(before.map(line => line.action), [
+      'scim-token-issued', 'scim-token-issued', 'scim-user-provisioned',
+      'scim-user-deactivated', 'scim-user-reactivated', 'scim-user-unlinked',
+    ])
+    assert.ok(before.every((line, i) => line.actor_email === owner && line.at && (!i || line.seq > before[i - 1].seq)))
+    assert.ok(before.slice(2).every(line => line.channel === 'scim' && line.agent === null && line.detail.email === account))
+    assert.equal((await h.send('/api/coaster/history/' + before.at(-1).seq, undefined, h.owner, {}, 'DELETE')).status, 404)
+    await h.close()
+    h = undefined
+
+    await command(source, ['export', '--output', 'exports/scim.rer'])
+    const archive = join(source, 'exports/scim.rer')
+    const [manifest] = await records(archive)
+    assert.ok(!manifest.tables.some(table => ['c_scim_config', 'c_scim_users', 'oa_operators'].includes(table.name)))
+    await mkdir(join(destination, 'exports'), { recursive: true })
+    await copyFile(archive, join(destination, 'exports/scim.rer'))
+    await command(destination, ['import', '--input', 'exports/scim.rer', '--yes'])
+    restored = await harness({ persistencePath: statePath(destination), databaseId, existingDatabase: true })
+    assert.deepEqual(await history(restored), before)
+    assert.equal((await restored.get('state')).members.find(member => member.email === account).active, 0)
+    assert.equal((await restored.get('settings/scim')).enabled, false)
+    assert.equal((await restored.send(path, undefined, '', { authorization: 'Bearer ' + token })).status, 401)
+  } finally {
+    await h?.close()
+    await restored?.close()
+    await Promise.all([source, destination].map(root => rm(root, { recursive: true, force: true })))
+  }
+})
 
 test('FOLLOWUP-001 reminders chase receipts, drafts, holds, questions and decisions on the business days finance sets, never on a holiday or in quiet hours, and stop once done', () => withAgency(async (h, t) => {
   await proveCardEvidenceReminders();

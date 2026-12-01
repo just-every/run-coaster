@@ -59,8 +59,8 @@ async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge,
       if (persistencePath) statements.push(db.prepare('INSERT INTO d1_migrations(name) VALUES(?)').bind(file))
       await db.batch(statements)
     }
-    const send = async (path, body, cookie = '', headers = {}) => {
-      const response = await mf.dispatchFetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: { host: new URL(origin).host, origin, 'content-type': 'application/json', cookie, ...(hosted ? { 'CF-Connecting-IP': '192.0.2.10' } : {}), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'manual' })
+    const send = async (path, body, cookie = '', headers = {}, method = body === undefined ? 'GET' : 'POST') => {
+      const response = await mf.dispatchFetch(origin + path, { method, headers: { host: new URL(origin).host, origin, 'content-type': 'application/json', cookie, ...(hosted ? { 'CF-Connecting-IP': '192.0.2.10' } : {}), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'manual' })
       const text = await response.text()
       let value; try { value = JSON.parse(text) } catch { value = text }
       return { status: response.status, value, text, headers: response.headers, cookie: response.headers.get('set-cookie')?.split(';')[0] }

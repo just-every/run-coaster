@@ -1,9 +1,37 @@
 # Coaster API
 
-All routes are under `/api/coaster/` on the installation's own origin and
+Workspace routes are under `/api/coaster/` on the installation's own origin and
 answer JSON (`{"error": "…"}` with a 4xx status when refused). Money is integer
 minor units in responses; requests take amounts as decimal text such as
 `"64.50"`.
+
+## SCIM employee provisioning
+
+In **Settings → SCIM employee provisioning**, the owner can enable provisioning
+and copy the base URL and one-time bearer token to their directory. The directory
+sends `Authorization: Bearer <token>` to `/scim/v2/Users`. Token rotation and
+disabling the connection revoke the previous token immediately. Configure the
+installation's linked identity provider separately for OpenID Connect sign-in.
+
+- `POST /scim/v2/Users` creates an employee. Use the employee's sign-in email
+  as `userName`. Coaster also accepts `displayName` or `name`, an optional
+  `externalId`, and `active`. A pre-existing local account or roster entry
+  must be managed by the owner. Directory roles and groups grant no access.
+- `GET /scim/v2/Users` lists directory-managed employees. It supports
+  `userName eq "…"` and `externalId eq "…"` filters, `startIndex`, and
+  `count` up to 100. `GET /scim/v2/Users/:id` reads one such employee.
+- `PATCH /scim/v2/Users/:id` accepts SCIM PatchOp `Operations`. Replace
+  `active` with `false` to end access and invalidate current sessions. Set it
+  to `true` to let that employee sign in again. `PATCH` and `PUT` also
+  accept updates to the display name and external ID. The sign-in email is
+  fixed because it identifies the employee's financial records.
+- `DELETE /scim/v2/Users/:id` deactivates the employee and removes the
+  directory mapping. Their roster and claim records stay available to the
+  owner. Use `PATCH` deactivation when the directory may later reactivate them.
+
+Numbered provisioning history and roster state survive installation restore.
+The directory bearer token, directory mappings and live sign-in accounts are
+local to the source installation. Restore leaves provisioning off.
 
 ## People (native session)
 

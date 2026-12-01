@@ -6,7 +6,7 @@ import { random } from '../src/modules/operator-auth/identity/oidc/crypto.mjs'
 export async function authEdge(issuer, origin) {
   const idp = await provider({ issuer, alg: 'ES256', method: 'private_key_jwt', clientId: 'coaster-at-auth', redirectUri: origin + '/auth/oidc/auth/callback', rerInterfaces: ['oidc-provider@1.0.0'] })
   const link = { issuer, version: 1, interface: 'oidc-provider@1', provides: ['oidc-provider@1'], initiate: issuer + '/link', redeem: issuer + '/redeem', deregister: issuer + '/remove' }
-  const codes = new Map()
+  const codes = new Map(), subjects = new Map()
   return {
     issuer, idp,
     async fetch(url, init) {
@@ -36,7 +36,8 @@ export async function authEdge(issuer, origin) {
       const location = start.headers.get('location')
       if (!location) throw new Error(`start: ${start.status} ${start.text}`)
       const iat = Math.floor(Date.now() / 1000)
-      const { code, state } = await idp.authorize(location, { email, name, email_verified: true, email_verified_at: iat, sid: random() })
+      if (!subjects.has(email)) subjects.set(email, random())
+      const { code, state } = await idp.authorize(location, { sub: subjects.get(email), email, name, email_verified: true, email_verified_at: iat, sid: random() })
       return h.send(`/auth/oidc/auth/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`, undefined, start.cookie)
     },
   }

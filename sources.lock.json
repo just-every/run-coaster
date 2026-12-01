@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "b95dfaf53428033fc8c850e84630e392dfc142df936e96bbd8a48761e15e2106",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "48f1a2e1ff04d05f5d32353bcfb5c0a86b33d2f8c2d9ca6f7646b52bb544a22a",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "8ccf4a87d04489fc44833c21e242ebaaa15deace4906240b4d959b235b2cbbc6",
       "executable": false
     },
     "DEMO.md": {
@@ -1532,7 +1532,7 @@
       "executable": false
     },
     "src/coaster/audit.ts": {
-      "sha256": "a8694d6d06c6e4029c556e7fda05a4f8687650d359d2da889a6b2b6ff541c8c7",
+      "sha256": "9c2ba71b4b7369c7f8c25fb24a04bb8ec80a61e8e8535fdbb1ed370584f33f01",
       "executable": false
     },
     "src/coaster/auto-approval.ts": {
@@ -2204,7 +2204,7 @@
       "executable": false
     },
     "src/coaster/scim.ts": {
-      "sha256": "800fe5919ece468ffd75dd3694d7b09245851d44ebfb07ea5e893c342c84a16d",
+      "sha256": "bb2a594904288af239d09bc6b166e20de2b1befafa84ecf3fdc415be7d4ec0fe",
       "executable": false
     },
     "src/coaster/session.ts": {
@@ -2212,7 +2212,7 @@
       "executable": false
     },
     "src/coaster/settings.ts": {
-      "sha256": "ac807720f8599dec747a7c1b061f11a8593d8214dba69135da9032f4d0570e6e",
+      "sha256": "d3c7e76d9e3e40645ec1eeafd0cfd339f8e0dfdce2e8378f77b28e2c4573e9d7",
       "executable": false
     },
     "src/coaster/spend-lines.ts": {
@@ -4892,7 +4892,7 @@
       "executable": false
     },
     "src/ui/audit.tsx": {
-      "sha256": "bf70bc2abac658c8bc16015ac30c39e12f9e8771722ad6efb419ef7f7c38b730",
+      "sha256": "e4509e16316275e860790e0a17295b181717cbf5855c9e021b886907985c1dbe",
       "executable": false
     },
     "src/ui/automatic-coding.tsx": {
@@ -4992,7 +4992,7 @@
       "executable": false
     },
     "src/ui/history.ts": {
-      "sha256": "e3ef2d0834df3e69ce64f9b9e7898db2af40f753dfc66b4999c6edfd5a584638",
+      "sha256": "9f0b83a77b2ebb520989fccb7f986cf8056b380d32f6ba97722737df40855ad4",
       "executable": false
     },
     "src/ui/icons.tsx": {
@@ -5107,8 +5107,12 @@
       "sha256": "e57cc99d86933a18eb7dda02b81ec8d87ea585c31d123587be2af160fe6a7884",
       "executable": false
     },
+    "src/ui/scim.tsx": {
+      "sha256": "5f580c7ad79f059df08db200bcf0fc5f6ba7cdaebfd989507d7b1c3dd4acbbd3",
+      "executable": false
+    },
     "src/ui/settings.tsx": {
-      "sha256": "2512d9ffefe4231e4bc73b1bc031f90734852bd5dd4df74aca5e8b0079b8e794",
+      "sha256": "4f6ce7ac695752ef990b8598147994b0e2680350df95109fdb8d275c7c29b8f4",
       "executable": false
     },
     "src/ui/shell.tsx": {
@@ -5400,7 +5404,7 @@
       "executable": false
     },
     "tests/coaster.test.mjs": {
-      "sha256": "82a925cf0e60e8aeaabb9bdf761a6f19a835d91ae0a7919bc49856a0e8e74872",
+      "sha256": "86c332ab52e97c58c061cd0a54a9bae925e80ab18e7bbcedeac3576013e8156a",
       "executable": false
     },
     "tests/coding-attachment-quality.mjs": {
@@ -7468,11 +7472,11 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "fd7e1bab3e7f195609ecaded57c4776d448896354b3b6d786bacad8aa6fd2d85",
+      "sha256": "0212ef1bf2c0d12aacbb8ee2b779c3b3d8044a91cc7c57cd989ff1be8e94110c",
       "executable": false
     },
     "tests/identity-provider.mjs": {
-      "sha256": "7827a0bbac61c7b71af9aac58be435799b8f1dec211bf44ff6682fc5f5c413c7",
+      "sha256": "688dea7b8ae490966ef78ef1623ae33c01904a3a6083a77324c674d76ca59a39",
       "executable": false
     },
     "tests/idp.mjs": {

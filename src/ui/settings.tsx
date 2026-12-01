@@ -26,6 +26,7 @@ import { AutomaticCoding } from './automatic-coding';
 import { ProgramFeed } from './program-feed';
 import { ReceiptReadingSettings } from './receipt-reading';
 import { ReceiptEmailSettings } from './receipt-email';
+import { ScimSettings } from './scim';
 import type { ViewProps } from './claims';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -160,6 +161,7 @@ export function Settings({ state, reload }: ViewProps) {
         <Field label="In use" name="active" type="checkbox" defaultValue={category ? category.active === 1 : true} />
       </Form></div>
     </Section>}
+    {owner && !state.actor.delegate && <ScimSettings />}
     {admin && b && <Section title="People">
       {state.members.length ? <table className="plain"><thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Approver</th><th><span className="visually-hidden">Actions</span></th></tr></thead><tbody>
         {state.members.map((m: D) => <tr key={m.email}><td>{m.name}{!m.active && ' (inactive)'}</td><td>{m.email}</td><td>{[m.is_employee && 'Employee', m.is_manager && 'Manager', m.is_finance && 'Finance', m.is_auditor && 'Auditor', m.is_admin && 'Admin', m.is_card_admin && 'Card admin', m.is_bookkeeper && 'Bookkeeper', m.department_id && state.departments.find((d: D) => d.id === m.department_id)?.name, m.may_release && 'Releases payments', m.is_contractor && 'Contractor'].filter(Boolean).join(', ')}</td><td><span className="mobile-label">Approver </span>{state.members.find((x: D) => x.email === m.approver_email)?.name ?? '—'}</td><td className="row-actions"><button className="button small" onClick={() => setMember(m)}>Change</button><button className="button small" onClick={async () => { try { await call('settings/members/invite', { email: m.email }); setNotice(`Invitation sent to ${m.email}.`); } catch (e) { setNotice((e as Error).message); } }}>Invite</button>{!m.active && m.email.includes('@') && <button className="button small" onClick={async () => { if (!window.confirm(`Erase ${m.name}'s personal data? Their name, email, sign-in, agent keys, delegations and own comments are removed for good; their claims, receipts and history stay under an anonymous label.`)) return; try { const r = await call('settings/members/erase', { email: m.email }); await saved(`${m.name} is now ${r.label}; the erasure receipt is under Retention.`); } catch (e) { setNotice((e as Error).message); } }}>Erase</button>}</td></tr>)}
