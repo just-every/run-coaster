@@ -1,8 +1,11 @@
 import { all, authority, commit, need, sha256Hex, type Sql } from '../session';
-import { claimItems, claimState, claimTotal, insertClaim, loadClaim } from '../claims';
-import { event } from '../events';
+import { claimItems, claimState, claimTotal, insertClaim, insertItem, loadClaim } from '../claims';
+import { event, ruleEvent } from '../events';
 import { requireBusiness } from '../settings';
-import { categories } from '../items';
+import { categories, pricedItem } from '../items';
+import { checkedCoding } from '../coding/validation';
+import { gsaTrip } from '../per-diem';
+import type { TravelPerkTrip } from '../receipts/travelperk';
 import { findExceptions } from '../exceptions';
 import { flatten, itemFields } from '../coding/automatic/model';
 import { proposeCoding, proposalView } from '../coding/automatic/engine';
@@ -13,6 +16,53 @@ import { isoDate, now, requireThat, text, uid, type Actor, type Data } from '../
 function native(actor: Actor) {
   requireThat(actor.kind === 'person' && !actor.delegate, 'Prepare and review this work in your own native session', 403);
 }
+
+const itineraryKind = 'travelperk';
+const itineraryLabel = 'TravelPerk trip';
+type Itinerary = Omit<TravelPerkTrip, 'reference'>;
+const itineraryKeySql = "SELECT 1 FROM c_proposals WHERE for_email=? AND json_extract(payload,'$.preparation')='travelperk' AND json_extract(payload,'$.bookingKey')=?";
+
+/** Build statements for the guarded mail batch, so one confirmation and its source commit together. */
+export async function prepareTravelPerk(db: D1Database, employee: string, trip: TravelPerkTrip, sourceReceipt: string) {
+  const bookingKey = await sha256Hex(`travelperk:${trip.reference}`);
+  const params = [employee, bookingKey];
+  const exists = () => db.prepare(itineraryKeySql).bind(...params).first();
+  const unique = { sql: `NOT EXISTS(${itineraryKeySql})`, params };
+  const { destination, from, to } = trip;
+  const id = uid(), perDiem = gsaTrip(destination, from, to);
+  const payload = { preparation: itineraryKind, title: `${destination} trip`, destination, from, to, bookingKey, sourceReceipt, perDiem, items: [] };
+  const writes = [
+    db.prepare("INSERT INTO c_proposals(id,kind,agent_label,for_email,payload,status,created_at) VALUES(?,'claim',?,?,?,'proposed',?)")
+      .bind(id, itineraryLabel, employee, JSON.stringify(payload), now()),
+    ruleEvent(db, 'automation: email intake', 'native-work-proposed', {}, { proposal: id, preparation: itineraryKind, channel: 'app' }),
+  ];
+  return { exists, unique, writes };
+}
+
+const words = (value: string) => value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Group references to live card expenses, including statements imported after the email arrived. */
+export async function travelPerkReview(db: D1Database, employee: string, trip: Itinerary) {
+  const city = words(trip.destination.split(',')[0]);
+  const charges = (await db.prepare(`SELECT i.id,i.spent_on AS date,c.descriptor AS merchant,c.memo,c.amount_minor AS amountMinor,c.currency,i.claim_id AS claimId
+    FROM c_card_charges c JOIN c_items i ON i.id=c.item_id AND i.card_charge_id=c.id
+    JOIN c_claims r ON r.id=i.claim_id AND r.employee_email=c.employee_email
+    WHERE c.employee_email=? AND i.spent_on BETWEEN ? AND ? AND i.card_personal=0
+    ORDER BY i.spent_on,i.id`).bind(employee, trip.from, trip.to).all<{ id: string; date: string; merchant: string; memo: string; amountMinor: number; currency: string; claimId: string }>()).results;
+  const cardExpenses = charges.filter(c => ` ${words(`${c.merchant} ${c.memo}`)} `.includes(` ${city} `))
+    .map(({ memo, claimId, ...charge }) => ({ ...charge, citation: `/app#/claims/${claimId}` }));
+  return cardExpenses;
+}
+
+export async function acceptedTravelPerk(db: D1Database, employee: string, claimId: string) {
+  const row = await db.prepare(`SELECT payload FROM c_proposals WHERE for_email=? AND result_id=? AND status='accepted'
+    AND json_extract(payload,'$.preparation')='travelperk'`).bind(employee, claimId).first<{ payload: string }>();
+  if (!row) return null;
+  const { destination, from, to, sourceReceipt }: Itinerary & { sourceReceipt: string } = JSON.parse(row.payload);
+  const trip = { destination, from, to };
+  return { ...trip, sourceReceipt, cardExpenses: await travelPerkReview(db, employee, trip) };
+}
+
 const stampSql = `SELECT json_array(
  (SELECT updated_at FROM c_business WHERE id=1),
  (SELECT COUNT(*) FROM c_capture_receipts),(SELECT COALESCE(MAX(rowid),0) FROM c_capture_lifecycle),
@@ -101,7 +151,7 @@ export async function prepareTrip(db: D1Database, actor: Actor, b: Data) {
     sources.push({ id, version: claim.version }); guards.push(claimState(id, claim.version, ['draft']));
   }
   requireThat(items.length > 0 && items.length <= 50, 'Choose a trip with 1 to 50 expenses');
-  return save(db, actor, 'claim', { preparation: 'trip', title, from, to, sources, items, currency: (await requireBusiness(db)).currency, note: 'Existing native expenses only. Travel bookings, calendar, new GSA days and airport routing remain unavailable.' }, all(authority(actor, 'employee'), ...guards));
+  return save(db, actor, 'claim', { preparation: 'trip', title, from, to, sources, items, currency: (await requireBusiness(db)).currency, note: 'This proposal groups expenses from your existing drafts.' }, all(authority(actor, 'employee'), ...guards));
 }
 
 /** An expense close plan cites the current coding and evidence; disputes require human correction. */
@@ -137,6 +187,22 @@ export async function acceptPreparation(db: D1Database, actor: Actor, p: Data) {
     requireThat(!b.stopped, 'Resolve disputed coding before accepting a new close plan', 409);
     requireThat(claim.version === b.sourceVersion, 'The claim changed; prepare a new close plan', 409);
     guards.push(claimState(claim.id, b.sourceVersion, ['draft','returned'])); result = claim.id;
+  } else if (b.preparation === itineraryKind) {
+    need(actor, 'employee');
+    const settings = await requireBusiness(db), known = await categories(db);
+    const category = known.find(c => c.active === 1 && c.name.toLowerCase() === 'travel');
+    result = uid();
+    writes.push(insertClaim(db, result, actor.email, b.title, settings.currency, p.agent_label));
+    guards.push({ sql: 'EXISTS(SELECT 1 FROM c_business WHERE id=1 AND currency=?)', params: [settings.currency] });
+    if (b.perDiem && settings.currency === 'USD' && category) {
+      const { locationId, endDate, totalMinor } = b.perDiem;
+      const item = await pricedItem({ kind: 'per_diem', date: b.from, category: category.id,
+        perDiem: { method: 'gsa', locationId, endDate, component: 'mie' } }, settings, known);
+      requireThat(item.amount_minor === totalMinor, 'The published allowance changed; review the current rate before adding per diem', 409);
+      const checked = await checkedCoding(db, [item]);
+      guards.push(checked.guard, { sql: "EXISTS(SELECT 1 FROM c_categories WHERE id=? AND active=1 AND lower(name)='travel')", params: [category.id] });
+      writes.push(...insertItem(db, result, uid(), 0, checked.items[0], null), claimTotal(db, result));
+    }
   } else {
     need(actor, 'employee');
     const settings = await requireBusiness(db); result = uid();

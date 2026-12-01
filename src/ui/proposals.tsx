@@ -1,7 +1,19 @@
 import { useState, type ReactNode } from 'react';
-import { call, claimNumber, money, moment, plural, type D } from './api';
+import { apiHref, call, claimNumber, money, moment, plural, type D } from './api';
 import { Field, Form } from './parts';
 import { go } from './app';
+import { PerDiemBreakdown } from './per-diem';
+
+export function TravelPerkReview({ trip }: { trip: D }) {
+  return <>
+    <p>{trip.destination} · <time dateTime={trip.from}>{trip.from}</time> to <time dateTime={trip.to}>{trip.to}</time></p>
+    {trip.sourceReceipt && <p><a href={apiHref(`receipt-inbox/${trip.sourceReceipt}/source`)} download>Download forwarded confirmation</a></p>}
+    <p><strong>Matching card expenses</strong></p>
+    {trip.cardExpenses.length ? <ul>{trip.cardExpenses.map((item: D) => <li key={item.id}>
+      <a href={item.citation}>{item.date} · {item.merchant} · {money(item.amountMinor, item.currency)}</a>
+    </li>)}</ul> : <p>No imported card expenses name this destination during the trip.</p>}
+  </>;
+}
 
 /** The pick's agent strip: the mark, what each agent prepared for this person in one sentence, and the person's two
     choices. Nothing happens until they accept; agents never submit, approve or pay. */
@@ -29,7 +41,14 @@ export function AgentStrip({ proposals, reload, claims = [], idle, currency = 'U
           ? <>prepared “{p.payload.title}”, {plural(count, 'expense')} for {money(total, currency)}, for you to check.</>
           : <>proposed a batch of {plural(count, 'approved claim')} ({batched.map(c => claimNumber(c.number)).join(', ')}) for {money(total, currency)}.</>}
           {' '}<span className="muted">{p.payload.note ? `“${p.payload.note}” · ` : ''}{moment(p.created_at)}</span></p>
-          {preparation && <details><summary>Review proposal and citations</summary>
+          {preparation === 'travelperk' ? <details><summary>Review itinerary</summary>
+            <TravelPerkReview trip={p.payload} />
+            {p.payload.perDiem ? <>
+              <p><strong>GSA meals and incidentals</strong> · {money(p.payload.perDiem.totalMinor, 'USD')} USD</p>
+              <PerDiemBreakdown trip={p.payload.perDiem} />
+              <p>Review furnished meals in the draft. Coaster fills the allowance on USD claims with an active Travel category.</p>
+            </> : <p>No published GSA rate was found for this destination and dates.</p>}
+          </details> : preparation && <details><summary>Review proposal and citations</summary>
             {preparation === 'close' && <p>Proposed pending accrual: {money(p.payload.accrualMinor, p.payload.currency)}. Owner acceptance records review only.</p>}
             <ul>{(p.payload.checklist ?? p.payload.items).map((item: D, i: number) => <li key={i}>
               <a href={item.citation}>{item.label ?? `${item.date} · ${item.merchant} · ${money(item.amountMinor, p.payload.currency ?? currency)}`}</a>

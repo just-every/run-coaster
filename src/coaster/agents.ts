@@ -98,6 +98,10 @@ async function mine(db: D1Database, actor: Actor, id: string) {
   const p = await proposal(db, id);
   requireThat(p.for_email === actor.email, 'This proposal is for someone else', 403);
   if (p.payload.nativeConversation) requireThat(!actor.delegate && !actor.publicCredential, 'Review this conversation in your own native session', 403);
+  if (p.payload.preparation === 'travelperk') {
+    requireThat(!actor.delegate && !actor.publicCredential, 'Review this trip in your own native session', 403);
+    need(actor, 'employee');
+  }
   requireThat(p.status === 'proposed', 'This proposal was already decided', 409);
   return p;
 }

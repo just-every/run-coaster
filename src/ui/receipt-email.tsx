@@ -25,7 +25,7 @@ function useReceiptEmail() {
 export function ReceiptEmailAddress() {
   const { data, error, retry } = useReceiptEmail();
   return <div style={{ overflowWrap: 'anywhere' }}>
-    {data ? <p>{data.address ? <>Forward receipts to <strong>{data.address}</strong> from your member address or a confirmed alias.</> : 'No receipt forwarding address is configured.'} Manage receipt email in Settings.</p> : !error && <p role="status">Loading forwarding address…</p>}
+    {data ? <p>{data.address ? <>Forward receipts and TravelPerk trip confirmations to <strong>{data.address}</strong> from your member address or a confirmed alias.</> : 'No receipt forwarding address is configured.'} Manage receipt email in Settings.</p> : !error && <p role="status">Loading forwarding address…</p>}
     {error && <p role="alert" className="form-error">{error} <button type="button" className="button small" onClick={retry}>Reload forwarding address</button></p>}
   </div>;
 }
