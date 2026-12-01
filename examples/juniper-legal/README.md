@@ -38,8 +38,11 @@ first claim. Enter the values from [settings.json](settings.json) as the owner:
 3. Under **People**, add and invite Priya Chen (`lead@juniper-legal.test`,
    Manager), Rowan Bell (`clerk@juniper-legal.test`, Employee) and Alex Singh
    (`finance@juniper-legal.test`, Finance). Select Priya as Rowan's approver.
-   Use `rer dev --as EMAIL` for each address and open each local sign-in URL
-   in a separate browser context.
+   To switch roles, open `/signin` in the browser where you opened the owner
+   link and choose the person's account. Keep a separate browser profile for
+   each role if you need them open at the same time. Use the local owner link
+   to initialize each profile before choosing an account, and keep that link
+   private.
 
 As the employee, start a claim titled `JL-1042 tribunal filing`. Add a
 purchase for CAD 35.00 using **Hearing and Mediation Disbursements**. Try

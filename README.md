@@ -50,8 +50,8 @@ Help, check, describe, doctor and stop do not select or acquire Node.
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer to sign in as the owner and complete the
 first-run form at `/setup`. Treat the line as a credential.
-Use `rer dev --as PERSONA` or `rer dev --as EMAIL` to open as a persona or an
-invited or active person. The legacy `--login` flag uses the same automatic
+Open `/signin` in the same browser to switch to a local persona or an invited
+or active person. The legacy `--login` flag uses the same automatic owner
 sign-in. Local development sends no external email. Until the owner confirms
 first-run setup, app routes send the signed-in owner to `/setup`.
 

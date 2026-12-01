@@ -22,7 +22,7 @@ The first time you open Coaster you land on **Finish setup**. It shows the owner
 
 - `rer dev --stop` stops Coaster. Your claims, receipts and settings stay on this computer.
 - `rer dev` starts it again on the same address.
-- `rer dev --as EMAIL` prints a local sign-in URL for an invited or active person.
+- To act as an invited or active person, open `/signin` in the browser where you opened the owner link and choose their account.
 
 While Coaster runs on your computer it sends no external email. The legacy `--login` flag uses the normal automatic local sign-in.
 

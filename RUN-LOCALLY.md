@@ -120,9 +120,11 @@ packages from its store.
 After `RER_READY`, a seed with dev identity normally prints `RER_SIGNED_IN EMAIL`
 and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
 as the owner, at `/setup` until first-run is finished. Treat `RER_OPEN` as a
-credential. Use `rer dev --as PERSONA` for a persona or `rer dev --as EMAIL` for
-an invited or active person. The legacy `--login` flag uses the same automatic
-sign-in. Local development sends no external email.
+credential. In the browser where you opened that link, go to `/signin` and
+choose a local persona or an invited or active person. This checkout uses the
+account picker because its embedded dev identity predates the runner's scoped
+persona links. The legacy `--login` flag uses the same automatic owner sign-in.
+Local development sends no external email.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -171,8 +173,8 @@ setup.
 
 Dev starts the real local app with assets and HMR. The dev entry signs the
 browser in and removes the credential from the address bar. A dev-only
-badge distinguishes the local app. Use `rer dev --as signed-out` to check the
-signed-out flow.
+badge distinguishes the local app. To see the signed-out Lobby, open the
+ordinary `RER_READY` address in a fresh browser profile.
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and

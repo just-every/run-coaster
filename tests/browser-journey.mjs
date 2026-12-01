@@ -54,12 +54,15 @@ export async function checkTimeZoneSetup(owner, origin) {
   await save.click()
   await business.getByRole('alert').filter({ hasText: 'Timezone must be an IANA name such as America/Chicago' }).waitFor()
   assert.equal((await api(owner.context, origin, 'state')).business, null)
+  await business.getByLabel('Currency', { exact: true }).fill('CAD')
+  await business.getByLabel('Receipts required above', { exact: true }).fill('25.00')
   await customZone.fill('America/Toronto')
   await save.click()
   await owner.page.getByRole('status').filter({ hasText: 'Business saved.' }).waitFor()
   await owner.page.reload()
   assert.equal(await customZone.inputValue(), 'America/Toronto')
-  assert.equal((await api(owner.context, origin, 'state')).business.timezone, 'America/Toronto')
+  const settings = (await api(owner.context, origin, 'state')).business
+  assert.deepEqual([settings.timezone, settings.currency, settings.receipt_threshold_minor], ['America/Toronto', 'CAD', 2500])
 }
 
 /** The synthetic Harbour & Finch Studio: policy, categories and three dev personas with roles. */

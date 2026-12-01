@@ -312,7 +312,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "42666e0455673994380f8ce24919df6af3377d43cd64b9dd5c46bb96860b8ace",
+      "sha256": "1c03673904013cf6876d6fa46f96a213ddcb3926e6b9f2812ee617c7827c10fd",
       "executable": false
     },
     "API.md": {
@@ -380,7 +380,7 @@
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "c6d48e14360db21ddb1d6926f854c45fa098764bfa872133ff29cd60dae2a35c",
+      "sha256": "754d663cbc178d591b4d01f36c62e1269f55103c9ea579c2cb651e31ece5ff0e",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -416,7 +416,7 @@
       "executable": false
     },
     "examples/juniper-legal/README.md": {
-      "sha256": "b9a988c71c31e8585a6954ec77ff5c8874be217caa76d2f610f9f7892165ab30",
+      "sha256": "f302519efb8cdd4c005b4fc21aef7380e855cc966b8f78e4b342a50b112c7ee0",
       "executable": false
     },
     "examples/juniper-legal/settings.json": {
@@ -980,7 +980,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "6722dd118ffd8112bf1409d2c80037632523cc5a9024ba50bfc04fedd4d7972d",
+      "sha256": "3f1168614cfd2b41b99aa7c604bc0d9cf07955e463c01989e104220f4f5a3fb0",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1000,7 +1000,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "a78a74fc5ca98e41e710eb2f8c9e67b80aaaf3479c14b5be7c56500aa77e1784",
+      "sha256": "16e25317841fa91c7cf5c932cf0cb1e09cc633c75fe130e0611f670e5bf33907",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -5224,7 +5224,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "ae2aa99d4e8fe3b94af0d201da33dfee4ad09e8dcefbabd9c9b1d783e7f22023",
+      "sha256": "a6126ba4feeecf001f622142a2f9f422017510dfd810f10d802f6ade382fe231",
       "executable": false
     },
     "tests/browser-payroll.mjs": {
