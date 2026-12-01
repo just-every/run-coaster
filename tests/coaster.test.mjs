@@ -40,6 +40,48 @@ const central = (day, hour) => {
 const submit = (h, cookie, d) => h.post(`claims/${d.claim.id}/submit`, { version: d.claim.version }, cookie)
 const approve = async (h, cookie, c, extra = {}) => h.post(`claims/${c.id}/decision`, { revision: c.revision, version: c.version, decision: 'approved', ...extra }, cookie)
 
+test('Visible claims and the scheduled batch export keep their submitted project coding', () => withAgency(async (h, t) => {
+  await h.post('settings/business', { name: 'Field Services', currency: 'USD', timezone: 'America/Los_Angeles' })
+  await h.post('settings/payment-controls', { payWeekday: 'Wednesday' })
+  const listed = async (id, actor) => (await h.get('state', actor)).claims.find(c => c.id === id)
+  let catalog = await h.get('coding')
+  catalog = await h.post('coding/dimensions', { version: catalog.version, name: 'Work order', kind: 'project' })
+  const dimension = catalog.saved
+  catalog = await h.post('coding/values', { version: catalog.version, dimension, name: 'WO-172' })
+  const value = catalog.saved
+  await h.post('coding/requirements', { version: catalog.version, category: t.c.office, dimensions: [{ dimension, required: true }] })
+  const expense = { kind: 'receipt', date: '2026-10-19', amount: '10.00', allocations: [{ category: t.c.office }], coding: { [dimension]: value } }
+  const empty = await h.post('claims', { title: 'Empty claim' }, t.sam)
+  assert.deepEqual((await listed(empty.id, t.sam)).projects, [])
+  const detail = await claim(h, t.sam, 'Workshop supplies', [
+    { ...expense, merchant: 'Paper shop', receiptFixture: 'uber' },
+    { ...expense, merchant: 'Hardware shop', receiptFixture: 'officeworks' },
+  ])
+  assert.deepEqual((await listed(detail.claim.id, t.sam)).projects, ['WO-172'])
+  assert.equal(await listed(detail.claim.id, t.priya), undefined)
+  const submitted = await submit(h, t.sam, detail)
+  assert.deepEqual((await listed(submitted.id, t.priya)).projects, ['WO-172'])
+  assert.equal(await listed(submitted.id, t.alex), undefined)
+  catalog = await h.get('coding')
+  await h.post('coding/values', { version: catalog.version, id: value, name: 'WO-172 closed', active: false })
+  assert.deepEqual((await listed(submitted.id, t.priya)).projects, ['WO-172'])
+  await approve(h, t.priya, submitted)
+  const tick = async time => (await h.mf.getWorker()).scheduled({ scheduledTime: new Date(time), cron: '17 * * * *' })
+  await tick('2026-10-20T16:17:00Z')
+  await tick('2026-10-21T15:17:00Z')
+  assert.equal((await h.get('state', t.morgan)).batches.length, 0)
+  await tick('2026-10-21T16:17:00Z')
+  await tick('2026-10-21T17:17:00Z')
+  const batches = (await h.get('state', t.morgan)).batches
+  assert.deepEqual(batches.map(b => [b.status, b.total_minor, b.released_at]), [['draft', 2000, null]])
+  const [batch] = batches
+  await h.post(`batches/${batch.id}/approve`, { version: batch.version, expectedTotal: 2000 }, t.morgan)
+  const template = await h.post('export-templates', { name: 'Work orders', kind: 'accounting', columns: [{ field: 'project', header: 'Work order' }, { field: 'amount', header: 'Amount' }] }, t.morgan)
+  const report = await h.send(`/api/coaster/batches/${batch.id}/accounting.csv?template=${template.id}`, undefined, t.morgan)
+  assert.equal(report.status, 200)
+  assert.deepEqual(report.text.trim().split('\r\n'), ['"Work order","Amount"', '"WO-172","10.00"', '"WO-172","10.00"'])
+}))
+
 test('PAY-004 the owner sets dual release over $5,000 and a Friday schedule; a $7,200 batch waits for a second releaser, own-claim and stale-sign-in releases are refused, and batch, payment and ledger totals agree', () => withAgency(async (h, t) => {
   await h.post('settings/business', { name: 'Harbour & Finch Studio', currency: 'USD', timezone: 'America/Chicago' })
   await h.post('settings/payment-controls', { dualReleaseOver: '5000.00', payWeekday: 'Friday' }, t.jordan, 403)

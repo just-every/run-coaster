@@ -106,15 +106,18 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
-2 GiB. Available memory is what the OS can
+`~/.rer/jobs` when all job slots are in use or available memory is at or
+below 2 GiB. The default is one to three slots, depending on CPUs and total
+memory. On a one-slot machine, finish verification before starting another
+checkout's install or first-run setup. Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
-the available memory against the floor. Change the floor with
-`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `rer dev` and `rer preview`
-never wait behind other checkouts' jobs; they start unless available memory is
-below their own floor, described next.
+the available memory against the floor. Change the slot count in
+`~/.rer/jobs/config.json` or for a command with `RER_JOBS_SLOTS`. Change the floor
+with `RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `rer dev` and
+`rer preview` use their own server admission once the checkout is ready. The
+install and setup stages of a first `rer dev` still use the job queue.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those

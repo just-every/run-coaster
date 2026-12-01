@@ -1,0 +1,95 @@
+--- a/src/branding.json
++++ b/src/branding.json
+@@ -1,4 +1,4 @@
+ {
+-  "name": "Coaster",
+-  "primaryColor": "#1E9E3A"
++  "name": "Fernleaf Field Services",
++  "primaryColor": "#245D47"
+ }
+--- a/src/ui/shell.tsx
++++ b/src/ui/shell.tsx
+@@ -12,5 +12,5 @@
+
+ function Brand() {
+-  return <a className="brand" href="/app#/claims"><img className="brand-mark" src="/brand/mark.svg" alt="" /><span className="brand-name" data-rer-name>Coaster</span></a>;
++  return <a className="brand" href="/app#/claims"><img className="brand-mark" src="/brand/mark.svg" alt="" /><span className="brand-name" data-rer-name>Fernleaf</span></a>;
+ }
+
+@@ -21,5 +21,5 @@
+   return <aside className="rail" aria-label="Workspace">
+     <Brand />
+-    {state && <nav className="nav" aria-label="Coaster">
++    {state && <nav className="nav" aria-label="Fernleaf Field Services">
+       {nav.map(d => <a key={d.view} href={`#/${d.view}`} className={current === d.view ? 'active' : undefined} aria-current={current === d.view ? 'page' : undefined}>
+         <Icon name={d.icon} /><span>{d.label}</span>{d.count ? <span className="nav-count" aria-hidden="true" title={`${d.count} waiting`}>{d.count}</span> : null}
+--- a/src/ui/first-run.tsx
++++ b/src/ui/first-run.tsx
+@@ -6,5 +6,5 @@
+ /** The minimum journey's first steps, each linking to the real step that completes it. */
+ export function FirstRun({ state }: { state: D }) {
+-  if (!state.actor.roles.owner) return <Work><PageHead title="Coaster is not set up yet" line="The owner is still setting up the business. Claims open here once they finish." /></Work>;
++  if (!state.actor.roles.owner) return <Work><PageHead title="Fernleaf expenses are being set up" line="The owner is still setting up the business. Claims open here once they finish." /></Work>;
+   const steps = [
+     { done: !!state.business, text: 'Name the business, its currency, timezone and mileage rate', href: '#/settings' },
+@@ -14,5 +14,5 @@
+   const left = steps.filter(s => !s.done).length;
+   return <Work>
+-    <PageHead title="Set up Coaster" line={`Three steps before the first claim, ${left} still to do. Each opens the setting that completes it.`} />
++    <PageHead title="Set up Fernleaf expenses" line={`Three steps before the first claim, ${left} still to do. Each opens the setting that completes it.`} />
+     <section className="panel section first-run" aria-label="Setup steps">
+       <ol className="checklist">{steps.map(s => <li key={s.text} className={s.done ? 'done' : undefined}><span className="check-mark" aria-hidden="true">{s.done && <Icon name="check" />}</span><a href={s.href}>{s.text}</a>{s.done ? <span className="muted">Done</span> : null}</li>)}</ol>
+--- a/src/ui/claims.tsx
++++ b/src/ui/claims.tsx
+@@ -26,7 +26,7 @@
+   return <Side className="side" label="New claim">
+     <div className="panel-head"><h2>New claim</h2><button type="button" className="panel-close button-reset" onClick={onClose} data-tooltip="Close new claim" aria-label="Close new claim"><Icon name="cross" /></button></div>
+-    <p className="panel-date">Name it for the trip or project, then add each expense with its receipt.</p>
++    <p className="panel-date">Give the claim a short description, then add each purchase with its receipt and job code.</p>
+     <Form label="Start claim" className="record-form-inline" onSubmit={async v => { const claim = await call('claims', { title: v.title }); await reload(); onClose(); go('claims', claim.id); }} secondary={<button type="button" className="button" onClick={onClose}>Cancel</button>}>
+-      <Field label="Claim title" name="title" placeholder="Denver client trip" autoFocus />
++      <Field label="Claim title" name="title" placeholder="Irrigation repair supplies" autoFocus />
+     </Form>
+   </Side>;
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -32,5 +32,5 @@
+   --rer-focus: #0e8a3a;
+   --rer-link: #14171b;
+-  --rer-accent: #14171b;
++  --rer-accent: #245d47;
+   --rer-accent-text: #ffffff;
+   --rer-radius: 16px;
+--- a/public/fonts/fonts.css
++++ b/public/fonts/fonts.css
+@@ -46,10 +46,10 @@
+   --roll-cap: #e19c02;
+   --mark-ink: #2e1d00;
+-  --button: #14171b;
+-  --button-hover: #000000;
++  --button: #245d47;
++  --button-hover: #1a4736;
+
+   /* The app (owner pick J, 18 Oct 2026): the app's kelly-to-lime pair, used only on the one gradient tile and the
+      decision button; a pale lime wash for that tile; hairline cards; green done, amber waiting, red failed. */
+-  --app-kelly: #1e9e3a;
++  --app-kelly: #245d47;
+   --app-lime: #9acd32;
+   --app-gradient: linear-gradient(110deg, #138c3b 0%, #1e9e3a 30%, #9acd32 100%);
+--- a/src/routes/__root.tsx
++++ b/src/routes/__root.tsx
+@@ -4,4 +4,5 @@
+ import { introCss, introGuardScript } from '../base/hydration/intro-guard'
+ import { HydrationUnit } from '../base/hydration/unit'
++import branding from '../branding.json'
+
+ // Hydration units (src/base/hydration/README.md): every page section and any
+@@ -9,6 +10,6 @@
+ // or pendingComponent on this root route.
+ export const Route = createRootRoute({
+-  head: () => ({ meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: 'Coaster' }] }),
+-  notFoundComponent: () => <HydrationUnit><main className="app not-found"><h1>Page not found</h1><p><a href="/app">Open Coaster</a></p></main></HydrationUnit>,
++  head: () => ({ meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: branding.name }] }),
++  notFoundComponent: () => <HydrationUnit><main className="app not-found"><h1>Page not found</h1><p><a href="/app">Open {branding.name}</a></p></main></HydrationUnit>,
+   component: () => <html lang="en"><head>
+     {fontLinks.map(link => <link key={link.href} {...link} />)}

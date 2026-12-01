@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "b01680a65f03f6f7a4e7d8485e9ead1da00a1029d264e6ba91d4b4389869ebbb",
       "executable": false
     },
     "base-copies.json": {
@@ -356,11 +356,11 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "d647c7539650655f6d6f12d8391784143fe5e8ec611b4989905f717a61e48809",
+      "sha256": "f86f5c39b620734865b34676a924451367f22d727e287444782f523fe2aee874",
       "executable": false
     },
     "docs/batches.md": {
-      "sha256": "2090f9635070bc6456f2599a7487713ed0f44efde992f3398c7dbdcbe854959a",
+      "sha256": "cf9a56a7139270b2311eaaf9e7f7568fffd51be40ed23437c7d7594329ddddf1",
       "executable": false
     },
     "docs/claims.md": {
@@ -392,7 +392,7 @@
       "executable": false
     },
     "docs/setup.md": {
-      "sha256": "4b38aeb42e3446b79938bb85660b67e124bf4b409c29b090c187c6bf90916231",
+      "sha256": "6742df7fbc0b11502d9788075675544680d7bc615bec5880e144dba122c49018",
       "executable": false
     },
     "docs/site.json": {
@@ -405,6 +405,18 @@
     },
     "evidence/payroll-gusto-sandbox.jsonl": {
       "sha256": "117c664d5e32e4e206159734fd8293809f0ecf1813d2a2a753b78ec5a3cf0ddc",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/branding.patch": {
+      "sha256": "09493dbfa578bd68b37e12a35617ee082394f4dd8995fbe04897ed8f35fec78d",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/job-codes.csv": {
+      "sha256": "cd04e90fa7239d9c1f3ba33eb20797ea76b3a35af0b37884897c45fb52e921b1",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/README.md": {
+      "sha256": "ae5b68dcfe8e6b914e241d480521be691027374d6bfed750daf0b880d8632785",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -964,7 +976,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "8f4b04e24927d1dbca4a2287c3ab899d79c8269b52a654142b37e6029431563e",
+      "sha256": "733a72a53336fb42bfc7c4e38a09eec914668938ecee7dcd3dbe5b9d7948bcf2",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -984,7 +996,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "5ff085d13310245f9b1304348e92dfea0d60fc348beb575ee468ad82be299bcb",
+      "sha256": "9749e23715ccc538b27f1feca73d1ea72c5641d5394642bebdf6c0a8c3776759",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -2224,7 +2236,7 @@
       "executable": false
     },
     "src/coaster/views.ts": {
-      "sha256": "7323020133db43999cc8d87929d61870418d1c3272790aa09c3abaa0996265ba",
+      "sha256": "9aa17b38fdd6eb0bb29f1a09a043e96227ef98a010f04fe6f36d1adb03d97b42",
       "executable": false
     },
     "src/coaster/workflow-configuration.ts": {
@@ -4924,11 +4936,11 @@
       "executable": false
     },
     "src/ui/claims-table.tsx": {
-      "sha256": "0019d05af2256299939538a7b66c3db063b198b50b21b82c8562e8d10fed6a63",
+      "sha256": "74206cc105ea0941dbfc926b4968e10376474372005e1e1db4291d0746beb6af",
       "executable": false
     },
     "src/ui/claims.tsx": {
-      "sha256": "431a4d6de9b2b8401d9a49843113ba70398e237ba2fc43ee2054f582c598fbb3",
+      "sha256": "8be44e74c37b98d4b6b6839c2fe79779dd4d8e33bfebfa0c4f7963ed6a5c7c43",
       "executable": false
     },
     "src/ui/coding.tsx": {
@@ -5100,11 +5112,11 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "2512d9ffefe4231e4bc73b1bc031f90734852bd5dd4df74aca5e8b0079b8e794",
+      "sha256": "11cada96617f22b37cd1d46d665b430602f80b33f61611dea184146269857573",
       "executable": false
     },
     "src/ui/shell.tsx": {
-      "sha256": "f6e16286ef00edc5aacb638e7395b8d5aa93ca56d8c0b5d9351e35023200ef53",
+      "sha256": "17b728b29d3f63d1be0b7e1129a47caec1a4351f75fd6f5ab5eda9aee4750608",
       "executable": false
     },
     "src/ui/spend.tsx": {
@@ -5392,7 +5404,7 @@
       "executable": false
     },
     "tests/coaster.test.mjs": {
-      "sha256": "82a925cf0e60e8aeaabb9bdf761a6f19a835d91ae0a7919bc49856a0e8e74872",
+      "sha256": "b3be971539e041a8aaf4b6868386cbcb4f7047da698b554d8875986076028d7f",
       "executable": false
     },
     "tests/coding-attachment-quality.mjs": {

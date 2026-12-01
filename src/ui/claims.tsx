@@ -15,8 +15,12 @@ import { go, oldestWaiting, waitingFor } from './app';
 export type ViewProps = { state: D; reload: () => Promise<D>; id?: string; query: string };
 
 const sum = (claims: D[]) => claims.reduce((n, c) => n + c.total_minor, 0);
-/** A claim matches the top bar's search on its number, title or person. */
-export const matches = (c: D, query: string) => `${claimNumber(c.number)} ${c.title} ${c.employee_name}`.toLowerCase().includes(query.trim().toLowerCase());
+/** A claim matches the top bar's search on its number, title, person or projects. */
+export function matches(c: D, query: string) {
+  const term = query.trim().toLowerCase();
+  return `${claimNumber(c.number)} ${c.title} ${c.employee_name}`.toLowerCase().includes(term)
+    || c.projects?.some((project: string) => project.toLowerCase().includes(term));
+}
 
 function NewClaim({ reload, onClose }: { reload: () => Promise<D>; onClose: () => void }) {
   return <Side className="side" label="New claim">

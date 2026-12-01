@@ -46,9 +46,10 @@ rer dev
 Use the original owner's mailbox when setup prompts for it. In the running
 copy, check the adapted name and copy, business settings, a known claim and
 receipt, and a reviewed batch's accounting CSV. Compare the values and totals
-with the source, including any custom columns. Import checks the archive's
-integrity and consistency before restoring. Use the refusal diagnostic if
-the archive is rejected.
+with the source, including any custom columns. A fresh destination applies its
+database migrations, which can take several minutes. Import checks the
+archive's integrity and consistency before restoring. Use the refusal
+diagnostic if the archive is rejected.
 
 ## Upgrade while retaining local data
 
@@ -56,9 +57,10 @@ Start with a verified restore rehearsal and keep the pre-upgrade archive and
 its source revision. Stop dev and preview, integrate the seed update into
 the business branch, and resolve any conflicts in source. Keep existing
 numbered migrations byte-for-byte and add new schema changes as forward
-migrations. Review the update for changed pins, settings, and migrations,
-then run the following in the restored rehearsal checkout with its state
-still in place:
+migrations. If `sources.lock.json` conflicts, resolve the source files
+first, then regenerate the lock using the commands in `AGENTS.md`. Review
+the update for changed pins, settings, and migrations, then run the
+following in the restored rehearsal checkout with its state still in place:
 
 ```sh
 rer install

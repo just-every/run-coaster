@@ -31,14 +31,24 @@ import { annotateLines, recordAttributions, type Line } from './agents/attributi
 /** Everything one person's workspace shows, already narrowed to what they may see. */
 export async function workspace(db: D1Database, actor: Actor) {
   const [claims, members, proposals, keys, batches] = await db.batch([
-    db.prepare("SELECT id,number,employee_email,approver_email,on_behalf_of,title,status,revision,version,total_minor,currency,prepared_by,batch_id,created_at,updated_at,EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c_claims.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,(SELECT submitted_at FROM c_revisions r WHERE r.claim_id=c_claims.id AND r.revision=c_claims.revision) AS submitted_at FROM c_claims ORDER BY number DESC"),
+    db.prepare(`SELECT c.id,c.number,c.employee_email,c.approver_email,c.on_behalf_of,c.title,c.status,c.revision,c.version,
+      c.total_minor,c.currency,c.prepared_by,c.batch_id,c.created_at,c.updated_at,
+      EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,
+      r.submitted_at,
+      CASE WHEN c.status IN ('draft','returned') THEN (
+        SELECT json_group_array(DISTINCT i.project) FROM c_items i WHERE i.claim_id=c.id AND i.project<>''
+      ) ELSE (
+        SELECT json_group_array(DISTINCT json_extract(i.value,'$.project')) FROM json_each(r.snapshot,'$.items') i
+        WHERE json_type(i.value,'$.project')='text' AND json_extract(i.value,'$.project')<>''
+      ) END AS projects
+      FROM c_claims c LEFT JOIN c_revisions r ON r.claim_id=c.id AND r.revision=c.revision ORDER BY c.number DESC`),
     db.prepare('SELECT member_id,email,name,is_employee,is_manager,is_finance,is_auditor,is_admin,is_card_admin,is_bookkeeper,department_id,may_release,is_contractor,approver_email,active FROM c_members ORDER BY name'),
     db.prepare('SELECT id,kind,agent_label,payload,status,created_at,decided_at,result_id FROM c_proposals WHERE for_email=? ORDER BY created_at DESC').bind(actor.email),
     db.prepare('SELECT id,label,created_at,revoked_at FROM c_agent_keys WHERE member_email=? ORDER BY created_at DESC').bind(actor.email),
     db.prepare('SELECT * FROM c_batches ORDER BY number DESC'),
   ]);
   const workflowTasks=(await db.prepare("SELECT t.* FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision").all<import('./workflow-routing').Task>()).results;
-  const hydrated=(claims.results as Claim[]).map(c=>{const tasks=workflowTasks.filter(t=>t.record_id===c.id); return {...c,workflow_tasks:tasks,assigned_emails:tasks.filter(t=>t.status==='waiting').map(t=>t.email),workflow_readers:[...new Set(tasks.flatMap(t=>[t.email,...(t.on_behalf_of?[t.on_behalf_of]:[])]))]};});
+  const hydrated=(claims.results as (Claim & { projects: string; submitted_at?: string })[]).map(c=>{const tasks=workflowTasks.filter(t=>t.record_id===c.id); return {...c,workflow_tasks:tasks,assigned_emails:tasks.filter(t=>t.status==='waiting').map(t=>t.email),workflow_readers:[...new Set(tasks.flatMap(t=>[t.email,...(t.on_behalf_of?[t.on_behalf_of]:[])]))]};});
   const seen = hydrated.filter(c => canSee(actor, c));
   const names = Object.fromEntries((members.results as Data[]).map(m => [m.email, m.name])), questions = await openQuestions(db);
   // A waiting claim shows its business days since submission against the approval service level (FOLLOWUP-002).
@@ -51,7 +61,7 @@ export async function workspace(db: D1Database, actor: Actor) {
     categories: await categories(db),
     coding: await codingCatalog(db),
     policyFields: policy?.rules.filter(r => r.kind === 'required-field').map(r => ({ category: r.category, field: r.field })) ?? [],
-    claims: seen.map(c => ({ ...c, open_questions: questions[c.id] ?? 0, waiting_business_days: waiting(c), over_service_level: settings ? (waiting(c) ?? 0) > settings.service_level_days : false, employee_name: names[c.employee_email] ?? c.employee_email, approver_name: c.approver_email ? names[c.approver_email] ?? c.approver_email : null })),
+    claims: seen.map(c => ({ ...c, projects: (JSON.parse(c.projects) as string[]).sort(), open_questions: questions[c.id] ?? 0, waiting_business_days: waiting(c), over_service_level: settings ? (waiting(c) ?? 0) > settings.service_level_days : false, employee_name: names[c.employee_email] ?? c.employee_email, approver_name: c.approver_email ? names[c.approver_email] ?? c.approver_email : null })),
     names: Object.fromEntries((members.results as Data[]).filter(m => m.active).map(m => [m.email, m.name])),
     financeReviewers: (members.results as Data[]).filter(m => m.active && m.is_finance).map(m => m.email),
     managers: (members.results as Data[]).filter(m => m.active && m.is_manager).map(m => m.email),

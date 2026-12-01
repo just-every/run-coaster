@@ -119,17 +119,18 @@ remote-transfer support.
 Read `CONTRACT.md` for the first-release clauses, `ACCEPTANCE.md` for how they are
 proven, `API.md` for the HTTP and agent API and `IMPORTING.md` for the move-in kit.
 
-For an adapted checkout, see [Backup and restore](docs/backup-and-restore.md)
-for the source revision, private configuration and data archive needed to
-rehearse an upgrade.
+To adapt a checkout, start with [Fernleaf Field Services](examples/fernleaf-field-services/README.md).
+The example uses [Settings](docs/setup.md) for job codes and a reimbursement
+schedule. [Backup and restore](docs/backup-and-restore.md) covers the source
+revision, private configuration and data archive needed to rehearse an upgrade.
 
 ## Foundation notes
 
-This is a technical foundation, not a finished product. It includes Hono,
-TanStack Start, Vite, React, Cloudflare, D1 and real owner/operator
-authentication, with no precreated owner, product domain or background jobs.
-The edition owns its complete product experience and may change its source,
-schema, UI, framework, infrastructure and integration method.
+This checkout is the runnable Coaster edition. It starts without an owner
+account and includes its expense domain, hourly jobs, and native owner and
+operator authentication. It runs on Hono, TanStack Start, Vite, React,
+Cloudflare and D1. A business can adapt the edition's source, schema,
+interface and integrations.
 
 Private HTTP routes and Start functions must authorize native sessions inside
 every server function, including direct transport calls. Route guards alone are
