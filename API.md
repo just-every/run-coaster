@@ -82,6 +82,12 @@ that the agent prepared it and who accepted it. An agent key cannot submit,
 approve, batch, pay, change settings or read other people's claims, and a
 revoked key stops working at once.
 
+## Month-end accrual journal (AGENT-008)
+
+From Batches, prepare a month-end checklist and open its proposal to download the accrual CSV. `POST preparations/close` takes inclusive `{from,to}` dates in one calendar month. The journal uses the last day of that month and the business currency. It groups eligible company-card expenses and submitted employee expenses by the employee's department. Private cash drafts, personal card expenses and expenses already recorded in the native card ledger or successfully posted to Desktop are excluded.
+
+`GET proposals/:id/accrual.csv` downloads the proposed or accepted journal from the owner's own native session. Each department has a debit to Expenses and corresponding credits to Accrued card expenses and Accrued reimbursements as applicable. Finance maps those labels to its ledger accounts for manual posting. A stale journal returns 409 and asks the owner to prepare a fresh checklist. Downloading is read-only and checklist acceptance records review.
+
 ## Versioned expense policy (POLICY-001)
 
 `GET /api/coaster/policy` returns `{versions}` to owner, finance and auditor. `POST` accepts `{effectiveFrom?, rules}` from owner/finance; at most 50 rules, effective today or later in the business time zone. Each rule has `kind` and `hard` (default false). Category rules use an active `category` id. `daily-limit`, `trip-limit`, `monthly-limit`, `per-expense-limit`, `attendee-limit` take a decimal `limit`; `receipt-threshold` takes only `limit`; `blocked-category` and `approval-required` take `category`; `required-field` also takes `field`; `blocked-merchant` takes `merchant`; `weekend` and `holiday` take no other fields; `deadline` takes integer `days` (1–3650, one deadline). Finance rules add to the immutable owner configuration captured with each version. Owner business/category saves create their own immediately effective version. `state.policyFields` supplies active finance-required field names to expense forms; item `fields` accepts their values. Submitted revisions record `policyVersion`; exceptions raised by configurable policy carry `policy` and additional finance rules carry `hard`. Trip/month/date/approval semantics are stated in CONTRACT.md.
