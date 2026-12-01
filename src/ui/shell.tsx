@@ -41,7 +41,7 @@ export function Topbar({ state, query, onSearch, onNewClaim, onActing }: { state
   const choose = (address: string) => { if (menu.current) menu.current.open = false; onActing(address); };
   return <header className="topbar">
     <Brand />
-    <label className="search"><Icon name="search" /><span className="visually-hidden">Search claims</span><input type="search" placeholder="Find a person, claim title or number" value={query} onChange={e => onSearch(e.target.value)} /></label>
+    <label className="search"><Icon name="search" /><span className="visually-hidden">Search claims</span><input type="search" placeholder="Find a person, claim, or project" value={query} onChange={e => onSearch(e.target.value)} /></label>
     <p className="today" aria-label="Today"><span>{day(now.toISOString())}</span><span>{clock(now)}</span></p>
     {onNewClaim && <button className="button primary" onClick={onNewClaim}><Icon name="plus-circle" />New claim</button>}
     <details className="account-menu" ref={menu}><summary data-tooltip="Account menu" aria-label={`${initials(name)}, signed in as ${state.actor.email}`}><Initials name={name} me /></summary>

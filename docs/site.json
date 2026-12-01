@@ -76,7 +76,7 @@
           "slug": "backup-and-restore",
           "title": "Backup and restore",
           "file": "backup-and-restore.md",
-          "summary": "Export the whole installation to one file and restore it into a new one."
+          "summary": "Back up business records, restore an adapted checkout, and rehearse an upgrade."
         },
         {
           "slug": "deploy",

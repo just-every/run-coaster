@@ -14,10 +14,9 @@ rer dev
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
 - Never run install, setup, reset or deploy for this, and never ask for an
   email, port, password or answers file.
-- Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
-  nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat. A seed without dev identity prints `RER_SIGN_IN` (its local outbox)
-  instead.
+- Give the owner the `RER_READY` address and tell them to open the
+  `RER_OPEN` link privately on the same computer. Avoid including the link in
+  logs or review reports.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
@@ -29,8 +28,8 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 
 This guide ships with a composed, runnable foundation edition. To install for a
 real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
-copy (`scripts/rer.mjs`).
+edition's checkout root. `rer` runs each verb with the checkout's pinned
+`@runeditrun/rer` package declared in `package.json`.
 
 ```sh
 rer install
@@ -49,13 +48,9 @@ or acquisition fails, the command reports a repair invocation in this form:
 Help, check, describe, doctor and stop do not select or acquire Node.
 
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
-Open that URL on this computer: the app opens signed in as the owner and
-finishes first-run setup at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out; `dev --login` prints
-the outbox instead: follow its newest ordinary sign-in link. Until first-run
-completion is stored durably, app routes send the signed-in owner to `/setup`;
-signed-out visitors sign in and return there. Once complete, `/setup` opens the
-app or settings. The local outbox sends no external email.
+Open that URL privately on this computer and confirm the owner account on
+`/setup` on the first run. Coaster then opens the business setup checklist.
+For local role changes, see [Test people and roles](RUN-LOCALLY.md#test-people-and-roles).
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -76,10 +71,7 @@ first if it should be restored, and import only into an empty destination.
 Queue waits report their reason and live position while the command waits. Package mode has no queue status command.
 
 Use the setup prompt instead of `--owner-email` when entering the real owner
-mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. With `dev --login`, open the outbox it prints, choose
-the newest ordinary sign-in message and follow its link. No external email is
-sent. Stop `dev` with
+mailbox. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 

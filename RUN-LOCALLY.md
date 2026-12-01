@@ -1,6 +1,6 @@
 # Run it locally
 
-Start it with one line, `npx -y @runeditrun/rer dev just-every/run-coaster`
+Get and start the published seed with `npx -y @runeditrun/rer dev just-every/run-coaster`
 (without Node: `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-coaster`);
 to only set it up, run `npx -y @runeditrun/rer setup just-every/run-coaster`.
 After the script or `npx` install, activate it in the current shell with
@@ -11,7 +11,7 @@ Package-mode seeds pin an exact `@runeditrun/rer` devDependency. The checkout's 
 
 ## Launch with one command
 
-From a runnable edition's root, `rer dev` is the whole launch. It installs
+From an existing Coaster checkout's root, `rer dev` is the whole launch. It installs
 locked dependencies when they are missing or older than the lockfile. On a
 checkout that is not set up it sets up a local owner
 (`owner@<checkout-name>.test`) and fills the setup answers the seed declares a
@@ -68,6 +68,24 @@ Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
 or acquisition fails, the command reports the required runtime and repair
 action. Resolve that runtime requirement, then repeat the same `rer` verb.
 Help, check, describe, doctor and stop do not select or acquire Node.
+A checkout can use the npm registry when automatic runtime downloads are
+unavailable. With Node 22 or later and npm already available, run this from
+the checkout root to use its exact pins. Replace `dev` with the verb you need.
+
+```sh
+npm exec --yes \
+  --package="node@$(node -p 'require("./package.json").engines.node')" \
+  --package="$(node -p 'require("./package.json").packageManager')" \
+  --package="@runeditrun/rer@$(node -p 'require("./package.json").devDependencies["@runeditrun/rer"]')" \
+  -- rer dev
+```
+
+Use an init that reaps exited child processes in a Linux container, such as
+Docker's `--init` option. If setup reports that a temporary command failed
+after claiming the owner in a container without a reaper, rerun `rer dev`
+from the same checkout once your launch runs under a reaper. The saved owner
+and local data can be reused.
+
 A runtime that has just verified also drops its stale `.quarantine-` copies and
 Node's unused `include/` headers, which saves about 250 MB per Node release;
 `rer doctor` lists what it could not remove. `rer doctor` also warns, without failing,
@@ -78,16 +96,9 @@ packages from its store.
 
 After `RER_READY`, a seed with dev identity normally prints `RER_SIGNED_IN EMAIL`
 and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
-as the owner, at `/setup` until first-run is finished. With `rer dev --login`,
-open the printed `RER_OPEN` URL at `/__dev/key`: it exchanges the fragment's dev
-key for a cookie, then opens `/__dev/outbox`. Treat `RER_OPEN` as a credential;
-do not share it. A fresh browser needs that exchange before the outbox can open.
-For seeds without dev identity, open the printed `RER_SIGN_IN` URL directly.
-In the outbox, follow the newest ordinary sign-in link and finish first-run setup
-at `/setup`. Until first-run completion is stored durably, app routes send the
-signed-in owner to `/setup`; signed-out visitors sign in and return there.
-Once complete, `/setup` opens the app or settings. The local outbox sends no
-external email.
+as the owner. On the first launch, tick **I confirm this owner account is ready
+to use.** and select **Finish setup** at `/setup`. The app then opens the
+checklist for configuring the business. Treat `RER_OPEN` as a credential.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -106,15 +117,18 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
-2 GiB. Available memory is what the OS can
+`~/.rer/jobs` when all job slots are in use or available memory is at or
+below 2 GiB. The default is one to three slots, depending on CPUs and total
+memory. On a one-slot machine, finish verification before starting another
+checkout's install or first-run setup. Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
-the available memory against the floor. Change the floor with
-`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `rer dev` and `rer preview`
-never wait behind other checkouts' jobs; they start unless available memory is
-below their own floor, described next.
+the available memory against the floor. Change the slot count in
+`~/.rer/jobs/config.json` or for a command with `RER_JOBS_SLOTS`. Change the floor
+with `RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `rer dev` and
+`rer preview` use their own server admission once the checkout is ready. The
+install and setup stages of a first `rer dev` still use the job queue.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
@@ -134,19 +148,22 @@ migrations, prepares the first owner, requests an ordinary sign-in message and
 stops its temporary app before it exits. Existing owner data and private
 settings are preserved on a repeated setup.
 
+## Test people and roles
+
 Dev starts the real local app with assets and HMR and prints `RER_READY URL`
 after the application health check. With dev identity it then prints
 `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. The `RER_OPEN` URL carries this
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. A dev-only badge switches between the owner, signed out and the
-seed's personas (`admin@dev.localhost` and so on). `rer dev --as PERSONA` starts as
-another persona or `signed-out`; `rer dev --login` turns dev identity off and uses
-the outbox: it prints `RER_SIGN_IN URL` and a `RER_OPEN` URL that opens that
-outbox. Choose the newest ordinary sign-in message and follow its link. No
-external email is sent. A successful sign-in consumes the link once. Seeds
-without dev identity print only `RER_SIGN_IN URL` for the local outbox.
+computer. Add `employee@dev.localhost`, `manager@dev.localhost` and
+`finance@dev.localhost` in **Settings → People** with their matching Coaster
+roles. In the browser where you opened `RER_OPEN`, visit `/signin` and
+choose **Sign in as** for the role you want to test. For a different test
+email, add the person in Settings and select **Invite** so they appear on
+that sign-in page. Local invitations send no external email. To switch back,
+visit `/signin` and choose the owner. The legacy `rer dev --login` flag uses
+the same automatic sign-in as `rer dev`.
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and
@@ -241,8 +258,8 @@ Local durable state is `.wrangler/state`; CLI bookkeeping is `.rer/local`,
 installer state is `.seed/installer`, and the default private settings file is
 `.dev.vars` with mode 0600. Setup writes this checkout's dev key to
 `.rer/local/dev-key.env` (mode 0600); a repeat setup keeps it and reset removes
-it, which also ends every browser's earlier dev cookie. Dev sign-in, personas
-and the development outbox answer only a request holding that key's cookie, so
+it, which also ends every browser's earlier dev cookie. Dev identity routes
+require the checkout's local credential, so
 a tunnel or local proxy to the app cannot reach them; anything else returns 404.
 Any local user or process that can read the checkout can read the key and sign
 in as the owner. `rer deploy` refuses the key, and `rer build` refuses output

@@ -29,6 +29,30 @@ Tick **Always needs a receipt** for a category whose purchases need one at any a
 
 To stop using a category, choose **Change** and untick **In use**. Past claims keep it.
 
+## Add a searchable job or work-order code
+
+Use **Settings → Accounting dimensions** for a controlled list of choices.
+Under **Add a level**, name the field for your team, such as **Job code**,
+and choose **Project** as the dimension type. Use **Choices and project owners**
+to enter values one by one, or **Import coding CSV** to load a catalog. Under
+**Category requirements**, choose the expense category and check
+**Require Job code for this category**. Use **Required on every expense**
+on the level only if every expense needs a code.
+
+When someone adds an expense inside a claim, they select a value from the
+named field. The Claims table shows the distinct project values from its
+expenses under the claim number, and **Search claims** finds them. Reviewers
+see the latest submitted value, even if the catalog choice is later renamed
+or archived. Employees see their current expense choices while correcting
+a returned claim.
+
+The **Project** type feeds the `project` column in a reviewed batch's
+accounting CSV or XLSX. Under **Batches → Exports**, finance can save an
+accounting template with `project: Job code` on its own line to relabel the
+column. The category's **Required fields** setting collects free-text
+answers for policy review. See [Batches](/docs/batches) for the review and
+download steps.
+
 ## People
 
 Add each person with their **Name**, **Email** and **Roles**:
@@ -40,7 +64,21 @@ Add each person with their **Name**, **Email** and **Roles**:
 - **Card admin** assigns statement cards and reads card spend.
 - **Auditor** and **Bookkeeper** read submitted claims; the bookkeeper exports the files for the books.
 
-Every employee needs an **Approving manager**, and can belong to a **Department** with a head. Then choose **Invite**: Coaster emails them a sign-in link. A person you untick **Active** for loses access at once, and so does any agent key they made; name a **Successor** to take over the claims waiting on them, their reports and their unsubmitted card charges.
+Every employee needs an **Approving manager**, and can belong to a **Department**
+with a head. Choose **Invite** to send a sign-in link when hosted mail is
+configured. In a local checkout, invitations appear in the `/signin` account
+list in the browser that opened `RER_OPEN`.
+Untick **Active** to revoke the person's access and their agent keys. Name a
+**Successor** to take over the claims waiting on them, their reports and their
+unsubmitted card charges.
+
+## Set a reimbursement day
+
+The owner can choose a weekday under **Settings → Payment controls →
+Reimbursement day** and select **Save payment controls**. The schedule starts
+off. It uses the **Business** time zone and creates a draft for finance to
+review. Leave the day empty to keep batching manual. See
+[Batches](/docs/batches) for timing, review and release.
 
 ## Then
 

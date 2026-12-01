@@ -1,5 +1,5 @@
 {
   "cap": 200,
-  "count": 57,
-  "counting": "Node test cases selected by Verify: 56 Coaster flow cases across the app and HTTP shards, plus 1 public site case. Verify also runs 13 browser/CLI matrix entries."
+  "count": 90,
+  "counting": "Node test cases selected by Verify: 89 Coaster flow cases across the app and HTTP shards, plus 1 public site case. Verify also runs 15 browser/CLI matrix entries."
 }
