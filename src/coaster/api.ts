@@ -20,6 +20,7 @@ import { automaticRules, saveAutomaticRule } from './coding/automatic/rules';
 import { automaticPreview, receiptCoding, suggestionsFor, decideSuggestion } from './coding/automatic/requests';
 import { codingRates } from './coding/automatic/rates';
 import { publicApi } from './public-api/routes';
+import { sendToPurse } from './purse';
 import { changeAttachment } from './receipts/attachments';
 import { Hono, type Context } from 'hono';
 import { deploymentHealth } from '../base/deployment-health';
@@ -178,6 +179,7 @@ api.post('/api/coaster/claims/:id/account-corrections', as(async (a, c) => corre
 api.post('/api/coaster/claims/:id/title', as(async (a, c) => renameClaim(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/items', as(async (a, c) => saveItem(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/items/classify', as(async (a, c) => classifyCharge(db(c), a, param(c, 'id'), await body(c))));
+api.post('/api/coaster/claims/:id/items/:item/purse', as(async (a, c) => sendToPurse(runtimeBindings(c.env), a, param(c, 'id'), param(c, 'item'), await body(c))));
 api.post('/api/coaster/claims/:id/items/remove', as(async (a, c) => removeItem(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/receipts', as(async (a, c) => uploadReceipt(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/receipt-signals/review', as(async (a, c) => reviewReceiptSignal(db(c), a, param(c, 'id'), await body(c))));

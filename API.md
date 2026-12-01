@@ -153,6 +153,39 @@ Native finance reads `GET settings/cash-draft-window` (`{days:null|1..90,version
 
 Only hourly delivery attaches automatically, under `automation: card match` on behalf of the employee, on channel `schedule`. It never approves, samples, submits or notifies. Its global history line names only charge, claim and rule version; entered details and lifecycle remain private. The claim's receipt alias carries a frozen `card_match_basis`, copied to submitted revisions; there are zero copied original bytes. Detach excludes the original/card-transaction key pair permanently, including after statement undo/re-import, and appends withdrawal. Audit-pack manifests include each submitted expense's frozen `cardMatchBasis` (null for an expense without an automatic match) and ordinary receipt provenance, including `source`; they omit receipts absent from every submitted revision, private lifecycle lines, typed merchants and questions. The exact rule and amount/date semantics are in CONTRACT.md and the claims guide.
 
+## Supplier invoice handoff (SIBLING-001)
+
+The employee can choose **Send to Purse** on their own draft purchase with an
+original attachment. Statement-backed charges stay on the card workflow.
+`POST claims/:claimId/items/:itemId/purse` takes `{version}` from the claim
+detail and requires the employee's own native session. Claim detail includes
+`purseHandoffs` with the expense ID, amount, merchant, status and the confirmed
+Purse record ID and link when available.
+
+Configure the company's intake on the Coaster Worker with `PURSE_INBOX_URL`
+(the full HTTPS receiving endpoint), `PURSE_INBOX_ADDRESS` (the Purse AP
+address) and `PURSE_SENDER_ADDRESS` (the forwarding address). Set
+`PURSE_INBOX_SIGNING_KEY` privately as a base64 PKCS#8 P-256 key. For local
+development these settings can go in the private `.dev.vars` file, and the
+receiver may use a loopback HTTP address. Use a dedicated signing key and
+configure the corresponding SPKI public key at the receiving endpoint.
+
+The receiver must accept signed SendGrid Inbound Parse multipart requests for
+that AP address. It must deduplicate by the stable `Idempotency-Key` and return
+a successful JSON response **after** storing or finding the inbox record. The
+response contains `{status, deliveryId, id, sha256}`, with status `accepted`
+or `duplicate`, the request's delivery ID, the durable inbox record ID and the
+SHA-256 of the stored attachment. An inbox that does not return this
+acknowledgment needs an adapter that confirms storage in Purse before
+acknowledging Coaster. The local workflow test uses a separate receiver fixture
+that verifies signatures and implements this acknowledgment.
+
+An unconfirmed delivery keeps the amount in the claim and blocks submission
+until it is reconciled through **Retry Purse delivery**. Retrying preserves the
+destination, message ID and original bytes. Confirmed delivery removes the
+expense from the claim and shows a link to Purse's Orders tab, where its
+supplier invoice inbox is available.
+
 ## Public REST credentials and OAuth (API-001, partial)
 
 The separate public boundary is `/api/coaster/public-api`. This implementation

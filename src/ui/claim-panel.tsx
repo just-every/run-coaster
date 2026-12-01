@@ -65,6 +65,9 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
   if (!detail) return <Side className="side detail" label="Claim"><p className="muted">Opening claim…</p></Side>;
   const { claim, items, exceptions } = detail, me = state.actor.email, currency = claim.currency;
   const mine = claim.employee_email === me, editable = mine && ['draft', 'returned'].includes(claim.status);
+  const handoffs: D[] = detail.purseHandoffs ?? [];
+  const sentToPurse = handoffs.filter(handoff => handoff.status === 'sent');
+  const unfinishedPurse = handoffs.some(handoff => handoff.status !== 'sent');
   const deciding = claim.status === 'submitted' && (claim.assigned_emails?.length ? claim.assigned_emails.includes(me) : claim.approver_email === me) && !mine;
   const names: Record<string, string> = state.names;
   const lastReturn = [...detail.decisions].reverse().find((d: D) => d.decision === 'returned' && d.revision === claim.revision);
@@ -115,6 +118,8 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
       <h3>Expenses</h3>
       {items.length ? <ul className="lines">{items.map((item: D) => {
         const flags = exceptions.filter((x: D) => x.item === item.id);
+        const handoff = handoffs.find(row => row.item_id === item.id);
+        const canSend = mine && state.actor.roles.employee && claim.status === 'draft' && !state.actor.delegate && item.kind === 'receipt' && item.receipt_id && !item.card_charge_id;
         return <li className="line" key={item.id}>
           <Receipt item={item} />
           <div className="line-main"><strong>{merchantLine(item, currency)}</strong><span className="muted">{day(item.spent_on)}{item.description ? ` · ${item.description}` : ''}</span>{split(item, currency)}{matchBasis(item) && <p className="muted">{matchBasis(item)}</p>}{item.receipt_resolution&&<p className="muted">Receipt answer confirmed: {JSON.parse(item.receipt_resolution).receiptTotal} {JSON.parse(item.receipt_resolution).receiptCurrency}. Posted card amount unchanged.</p>}
@@ -124,6 +129,11 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
               await call(`claims/${claim.id}/receipts`, { version: claim.version, item: item.id, name: file.name, base64: await fileBase64(file) });
               await done();
             }}><Field label="Missing card receipt" name="receiptFile" type="file" accept={['jpeg', 'png', 'webp', 'heic'].map(type => ['image', type].join('/')).concat([['application', 'pdf'].join('/')]).join(',')} /></Form>}
+            {handoff && <span className="split-line" role="status">Purse delivery is unconfirmed. Retry to check the original delivery.</span>}
+            {canSend && <Form label={handoff ? 'Retry Purse delivery' : 'Send to Purse'} className="record-form-inline" onSubmit={async () => {
+              await call(`claims/${claim.id}/items/${item.id}/purse`, { version: claim.version });
+              await done();
+            }}>{null}</Form>}
             {conversion(item, currency) && <span className="split-line">{money(item.amount_minor, currency)} · {conversion(item, currency)}</span>}
             {item.per_diem && <PerDiemBreakdown trip={item.per_diem} />}
             {(item.customer || item.project) && <span className="split-line">{billing(item)}</span>}
@@ -135,19 +145,25 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
           {(flags.length > 0 || editable) && <span className="line-extra">
             {flags.map((f: D) => <Warning key={f.code}>{exceptionWords[f.code] ?? f.code}</Warning>)}
             {flags.length > 0 && item.explanation && <span className="explanation">Explanation: {item.explanation}</span>}
-            {editable && <span className="line-actions">{item.card_liability === 'individual' && !state.actor.delegate && <button className="button small" aria-label={`${item.card_personal ? 'Mark business' : 'Mark personal'} ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/classify`, {version:claim.version,item:item.id,personal:!item.card_personal}); await done(); } catch (e) { setError((e as Error).message); } }}>{item.card_personal ? 'Mark business' : 'Mark personal'}</button>}{item.kind !== 'stipend' && <button className="button small" onClick={() => setEditing(item.id)} aria-label={`Change ${item.merchant}`}>Change</button>}{!item.card_charge_id && <button className="button small" aria-label={`Remove ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/remove`, { version: claim.version, item: item.id }); await done(); } catch (e) { setError((e as Error).message); } }}>Remove</button>}</span>}
+            {editable && !handoff && <span className="line-actions">{item.card_liability === 'individual' && !state.actor.delegate && <button className="button small" aria-label={`${item.card_personal ? 'Mark business' : 'Mark personal'} ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/classify`, {version:claim.version,item:item.id,personal:!item.card_personal}); await done(); } catch (e) { setError((e as Error).message); } }}>{item.card_personal ? 'Mark business' : 'Mark personal'}</button>}{item.kind !== 'stipend' && <button className="button small" onClick={() => setEditing(item.id)} aria-label={`Change ${item.merchant}`}>Change</button>}{!item.card_charge_id && <button className="button small" aria-label={`Remove ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/remove`, { version: claim.version, item: item.id }); await done(); } catch (e) { setError((e as Error).message); } }}>Remove</button>}</span>}
           </span>}
         </li>;
       })}</ul> : <Empty title="No expenses yet">{editable ? 'Add each expense with its receipt; mileage is priced at the rate for its date.' : null}</Empty>}
+      {sentToPurse.length > 0 && <div aria-label="Supplier invoices sent to Purse">
+        <h3>Sent to Purse</h3>
+        <ul className="ruled-list">{sentToPurse.map(handoff => <li key={handoff.item_id}>
+          {handoff.merchant} · {money(handoff.amount_minor, currency)} · Excluded from reimbursement · <a href={handoff.purse_link} target="_blank" rel="noreferrer">Open Purse invoice inbox</a>
+        </li>)}</ul>
+      </div>}
       <div className="total"><span>Claim total ({currency})</span><span>{money(claim.total_minor, currency)}</span></div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {editable && (editing
         ? <ItemForm key={editing} claim={claim} state={state} item={editing === 'new' ? undefined : items.find((i: D) => i.id === editing)} onDone={done} onCancel={() => setEditing(null)} />
         : <div className="claim-actions">
             <button className="button wide" onClick={() => setEditing('new')}><Icon name="plus" />Add expense</button>
-            <Form label={claim.status === 'returned' ? 'Resubmit for approval' : 'Submit for approval'} className="record-form-inline submit-form" onSubmit={async () => { await call(`claims/${claim.id}/submit`, { version: claim.version }); await done(); }}>
+            {unfinishedPurse ? <p className="muted">Retry the unfinished Purse delivery before submitting.</p> : (items.length > 0 || !sentToPurse.length) && <Form label={claim.status === 'returned' ? 'Resubmit for approval' : 'Submit for approval'} className="record-form-inline submit-form" onSubmit={async () => { await call(`claims/${claim.id}/submit`, { version: claim.version }); await done(); }}>
               {exceptions.length > 0 && <p className="muted field-wide">{plural(exceptions.length, 'policy exception')} will go to your approver with your explanations.</p>}
-            </Form>
+            </Form>}
           </div>)}
     </section>
     <AccountingCorrections detail={detail} done={done} />

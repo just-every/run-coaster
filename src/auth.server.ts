@@ -56,6 +56,11 @@ export interface Bindings {
  QBO_CLIENT_ID?: string
  QBO_CLIENT_SECRET?: string
  QBO_ENVIRONMENT?: 'sandbox' | 'production'
+ /** Trusted installation settings for one company's signed Purse inbox. */
+ PURSE_INBOX_URL?: string
+ PURSE_INBOX_ADDRESS?: string
+ PURSE_SENDER_ADDRESS?: string
+ PURSE_INBOX_SIGNING_KEY?: string
 }
 
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env
