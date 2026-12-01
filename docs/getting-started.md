@@ -10,4 +10,6 @@ The line installs `rer`, the Run Edit Run command, gets Coaster into a `run-coas
 
 If the installer prints a line that puts `rer` on your PATH, run that line too. To start Coaster again later, run the same line from the same folder, or `cd run-coaster && rer dev`. `rer dev --stop` stops it.
 
-Next: [Run Coaster on your computer](/docs/install) covers finishing setup and the local outbox, and [Set up your business](/docs/setup) walks through the first three steps.
+[Run Coaster on your computer](/docs/install) covers finishing setup and trying
+the local roles. [Set up your business](/docs/setup) walks through the first
+three steps.

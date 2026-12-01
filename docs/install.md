@@ -22,9 +22,12 @@ The first time you open Coaster you land on **Finish setup**. It shows the owner
 
 - `rer dev --stop` stops Coaster. Your claims, receipts and settings stay on this computer.
 - `rer dev` starts it again on the same address.
-- `rer dev --login` prints the local outbox instead of a sign-in link; open the newest sign-in message there.
+- `rer dev --as employee`, `--as manager`, or `--as finance` gives you a private
+  sign-in link for that local persona. Add their matching `@dev.localhost`
+  address and role in **Settings → People** first.
 
-While Coaster runs on your computer it sends no real email: invitations and sign-in links go to the local outbox that `rer dev --login` prints.
+For a different test address, add the person, select **Invite**, and run
+`rer dev --as EMAIL`. Local invitations send no external email.
 
 ## Next
 

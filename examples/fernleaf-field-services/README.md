@@ -35,8 +35,8 @@ has its own content and identity.
 2. Add the **Field supplies** category with account code `5100` and tax code
    `NONE`. Create departments for **North route**, **Southwest route** and
    **Irrigation**, then assign each crew's employee their crew lead as
-   **Approving manager**. For a local trial, one manager, one employee and one
-   finance reviewer are enough. Use synthetic mailboxes and local sign-in.
+   **Approving manager**. For a local trial, use one manager, one employee and
+   one finance reviewer with the [local test roles](../../RUN-LOCALLY.md#test-people-and-roles).
 3. Under **Accounting dimensions → Import a catalog**, upload
    [job-codes.csv](job-codes.csv). The codes represent a North route commercial
    site (`NE-041`), a Southwest route residential site (`SW-073`), and an

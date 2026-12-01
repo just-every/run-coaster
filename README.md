@@ -10,7 +10,8 @@ Source code: [just-every/run-coaster](https://github.com/just-every/run-coaster)
 
 ## Run it locally
 
-Install the `rer` command, then start Coaster (the same two lines as the run site's [Run page](https://run-coaster.com/run)):
+To get the published seed, install the `rer` command and run the same
+commands as the [Run page](https://run-coaster.com/run).
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh
@@ -19,12 +20,10 @@ rer dev just-every/run-coaster
 
 The installer brings its own Node when you have no Node 22 or later and changes no shell settings: if its last line puts `rer` on your PATH, run that line before the second. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-coaster` does both in one line. To set Coaster up without starting it, use `setup` in place of `dev`.
 
-To start it again later, run `cd run-coaster && rer dev`.
-This edition is runnable after composition. From the composed edition's
-checkout root, `rer dev` alone launches it for review: it installs pinned
-dependencies, sets up a local owner on a free port, starts the real app and
-prints `RER_READY` and a sign-in link. To install for a real owner, run the
-verbs yourself:
+If you already cloned or adapted Coaster, run `rer dev` from that checkout's
+root. It installs pinned dependencies, sets up a local owner on a free port,
+starts the app and prints `RER_READY` and a private sign-in link. To install
+for a real owner, run the following from the checkout root.
 
 ```sh
 rer install
@@ -51,13 +50,9 @@ or acquisition fails, the command reports a repair invocation in this form:
 Help, check, describe, doctor and stop do not select or acquire Node.
 
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
-Open that URL on this computer: the app opens signed in as the owner and
-finishes first-run setup at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out; `dev --login` prints
-the outbox instead: follow its newest ordinary sign-in link. Until first-run
-completion is stored durably, app routes send the signed-in owner to `/setup`;
-signed-out visitors sign in and return there. Once complete, `/setup` opens the
-app or settings. The local outbox sends no external email.
+Open that URL privately on the same computer. On the first run, confirm the
+owner account on `/setup` to open the business setup checklist. For local role
+changes, see [Test people and roles](RUN-LOCALLY.md#test-people-and-roles).
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -79,10 +74,7 @@ Queue waits report immediately with a reason and numeric one-based position,
 then refresh about every 15 seconds while waiting. Package mode has no queue status command; a waiting command reports its live position.
 
 Use the setup prompt instead of `--owner-email` when entering the real owner
-mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. With `dev --login`, open the outbox it prints, choose
-the newest ordinary sign-in message and follow its link. No external email is
-sent. `dev` serves
+mailbox. `dev` serves
 live editing with HMR and stays in the foreground on its first invocation; a
 compatible repeated invocation reuses the server and exits. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with

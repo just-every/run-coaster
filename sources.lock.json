@@ -308,7 +308,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "ecf282aa0c956f05366f46100eddc02a6add10d4595687486d2c62d17444df22",
+      "sha256": "83ef1d691eb628db6cb14b34771a5cf8b2ee8b88f95da3efa32ac3cc37510dd8",
       "executable": false
     },
     "API.md": {
@@ -356,11 +356,11 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "f86f5c39b620734865b34676a924451367f22d727e287444782f523fe2aee874",
+      "sha256": "798629d3792d733228615644f8c46f0118c10f881d082f5d2dca72ccf25cb4d7",
       "executable": false
     },
     "docs/batches.md": {
-      "sha256": "cf9a56a7139270b2311eaaf9e7f7568fffd51be40ed23437c7d7594329ddddf1",
+      "sha256": "9816e53b9ecb9bfbd7d0e9bc5b1e81895fa769a374d2cae7463c7548f8a6be80",
       "executable": false
     },
     "docs/claims.md": {
@@ -372,11 +372,11 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "7a2946ee1d41136823fab502a30352e21783bb5072a3dbc6e1e4c38227a75885",
+      "sha256": "db1473bcdb2364efbfddaaae938065ffef58076febeb59a3d763a766b48bff81",
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "0103889591b68430b51e0aaa188f166a7cca816e3845a37fe8f1937a4beca455",
+      "sha256": "58f57a4d5a17e648f5504567146cdc507ecafe2fb0f55e50e42aec8752056cf2",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -392,7 +392,7 @@
       "executable": false
     },
     "docs/setup.md": {
-      "sha256": "fec8fe9b6273ff576c4982f1e3d7c8b239a0dbc80f898234770aea9de5e6b0fc",
+      "sha256": "91c997173c891375f4180d226717f4c265e95e37980851ba01902d0efd96debd",
       "executable": false
     },
     "docs/site.json": {
@@ -416,7 +416,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "ae5b68dcfe8e6b914e241d480521be691027374d6bfed750daf0b880d8632785",
+      "sha256": "4a1f06dcefd94ec867d265becaf91bd2fbce4e056ce364a1fa7f764b1ced574b",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -976,7 +976,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "733a72a53336fb42bfc7c4e38a09eec914668938ecee7dcd3dbe5b9d7948bcf2",
+      "sha256": "4e0eae90a17ec4bd8bdb58d6fcc5cc606dc38fc628b4aa37a236810c1e549377",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -996,7 +996,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "9749e23715ccc538b27f1feca73d1ea72c5641d5394642bebdf6c0a8c3776759",
+      "sha256": "d7241770659ae59c185243f98734edb4ce52b4e0d736110d455acaa866bd85df",
       "executable": false
     },
     "scripts/agent-docs.mjs": {

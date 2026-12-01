@@ -10,9 +10,9 @@ A draft batch can still change: **Take out** removes a claim and returns it to t
 
 The owner can schedule batch creation under **Settings → Payment controls**.
 On the chosen weekday, the first hourly run at or after 9:00 in the business
-time zone selects up to 200 approved, unbatched claims, oldest first. It
-skips claims that cannot be reimbursed, such as duplicates and claims under a
-bank-change hold. A run with no eligible claims creates no batch. Claims
+time zone checks up to 200 approved, unbatched claims in the business currency
+with a reimbursement due, oldest first. It skips duplicates and claims under
+a bank-change hold. A run with no eligible claims creates no batch. Claims
 approved after the run can go in a manual batch or wait for the next run.
 Review and release still require people.
 

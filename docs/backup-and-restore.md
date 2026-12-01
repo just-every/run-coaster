@@ -26,8 +26,10 @@ Coaster roles are restored by email. Use the original owner email on the
 destination and have people sign in again. The archive excludes authentication
 accounts and sessions, the local outbox, private settings, agent and API keys,
 and provider connections. Restore disables scheduled program feeds until
-their credentials and settings are reviewed. Keep integration configuration
-available for reconnection and reissue keys where needed.
+their credentials and settings are reviewed. A sent QuickBooks Desktop request
+with no response becomes uncertain; reconcile it in Desktop before reposting.
+Keep integration configuration available for reconnection and reissue keys
+where needed.
 
 ## Rehearse a restore
 
