@@ -33,6 +33,28 @@ async function download(h,cookie,id,status = 200,headers = {}) {
   return { bytes: Buffer.from(await response.arrayBuffer()),mediaType: response.headers.get('content-type') }
 }
 
+test('MOBILE-002 queued uploads are account-bound and concurrent retries keep just one original', async () => {
+  const h = await harness()
+  try {
+    const team = await agency(h)
+    const { files: [photo] } = await captureFiles()
+    const { receiptQueueAccount } = await h.get('state', team.sam)
+    const headers = { 'idempotency-key': crypto.randomUUID(), 'x-coaster-receipt-account': receiptQueueAccount }
+    const name = 'offline-original', send = () => upload(h, team.sam, name, photo.bytes, { source: 'camera', headers })
+    await upload(h, team.alex, name, photo.bytes, { source: 'camera', headers, status: 403 })
+    assert.deepEqual((await h.get('receipt-inbox', team.alex)).receipts, [])
+    const [first, second] = await Promise.all([send(), send()])
+    assert.equal(first.id, second.id)
+    assert.equal((await send()).id, first.id)
+    await upload(h, team.sam, 'different-name', photo.bytes, { source: 'camera', headers, status: 422 })
+    const { receipts } = await h.get('receipt-inbox', team.sam)
+    assert.deepEqual(receipts.map(row => row.id), [first.id])
+    assert.deepEqual((await download(h, team.sam, first.id)).bytes, photo.bytes)
+    const bucket = await h.mf.getR2Bucket('COASTER_RECEIPTS')
+    assert.equal((await bucket.list()).objects.length, 1, 'a concurrent retry leaves no extra stored object')
+  } finally { await h.close() }
+})
+
 test('CAPTURE-001 thirty mixed uploads retain exact originals and provenance in a private inbox, including an 8 MB three-page PDF and HEIC; one refusal leaves valid files intact', async () => {
   await preserveReceiptCustody1()
   await preserveReceiptCustody2()

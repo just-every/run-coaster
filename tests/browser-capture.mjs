@@ -1,6 +1,7 @@
 // The one phone smoke: take a receipt through intake, private provenance and
 // reasoned discard. Bulk formats, matching and custody run in the HTTP journey.
 import assert from 'node:assert/strict'
+import { expect } from '@playwright/test'
 import { assertAccessible } from './browser-accessibility.mjs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
@@ -36,6 +37,70 @@ export async function captureJourney(browser,root,origin,width,evidence,shots){
     assert.deepEqual(await (await context.request.get(origin+kept.downloadUrl)).body(),bytes)
     await discarded.scrollIntoViewIfNeeded();path=join(evidence,'capture-discarded-390.png');await page.screenshot({path,fullPage:true});shots.push({screen:'phone private history',viewport:width,path})
   }finally{await context.close()}
+}
+
+export async function offlineCaptureJourney(browser, root, origin) {
+  const { page, context } = await session(browser, root, origin, 'employee', 390)
+  try {
+    await page.goto(origin + '/app#/claims')
+    const inbox = page.getByRole('region', { name: 'Receipt inbox', exact: true })
+    const camera = inbox.getByLabel('Photograph a receipt', { exact: true })
+    const status = inbox.getByRole('status')
+    const before = (await api(context, origin, 'receipt-inbox')).receipts
+    const photos = await Promise.all(['bistro', 'hotel', 'officeworks'].map(async fixture => ({
+      name: `offline-${fixture}.png`, mimeType: 'image/png',
+      buffer: await readFile(`tests/fixtures/receipts/${fixture}.png`),
+    })))
+    const attempts = new Map()
+    let dropped
+    await page.route(origin + '/api/coaster/receipt-inbox', async route => {
+      if (route.request().method() !== 'POST') return route.continue()
+      const key = route.request().headers()['idempotency-key']
+      attempts.set(key, (attempts.get(key) ?? 0) + 1)
+      if (dropped) return route.continue()
+      const committed = await route.fetch()
+      assert.equal(committed.status(), 200, 'the first original was saved before its response was lost')
+      dropped = (await committed.json()).receipt
+      await route.abort('failed')
+    })
+    await context.setOffline(true)
+    await expect(status).toContainText('You’re offline')
+    for (const [index, photo] of photos.entries()) {
+      await camera.setInputFiles(photo)
+      await expect(status).toContainText(`${index + 1} receipt${index ? 's' : ''} queued on this device`)
+    }
+    assert.equal(attempts.size, 0)
+
+    // Leave and remount the view without a connection to prove storage outlives it.
+    await page.evaluate(() => { location.hash = '/settings' })
+    await expect(inbox).toHaveCount(0)
+    await page.evaluate(() => { location.hash = '/claims' })
+    await expect(status).toContainText('3 receipts queued on this device')
+    await context.setOffline(false)
+    for (const { name } of photos) await expect(inbox.getByRole('link', { name, exact: true })).toHaveCount(1)
+    await expect(status).not.toContainText('queued on this device')
+    assert.ok(dropped)
+    assert.deepEqual([...attempts.values()].sort(), [1, 1, 2])
+    const received = (await api(context, origin, 'receipt-inbox')).receipts.filter(row => !before.some(old => old.id === row.id))
+    assert.equal(received.length, photos.length)
+    for (const { name, buffer } of photos) {
+      const originals = received.filter(row => row.name === name)
+      assert.equal(originals.length, 1, name)
+      const [receipt] = originals
+      assert.equal(receipt.source, 'camera')
+      assert.equal(receipt.sha256, hash(buffer))
+      assert.deepEqual(receipt.history.map(event => event.state), ['received', 'needs-attention'])
+      const response = await context.request.get(origin + receipt.downloadUrl)
+      assert.equal(response.status(), 200)
+      assert.deepEqual(await response.body(), buffer)
+      if (name === dropped.name) assert.equal(receipt.id, dropped.id)
+    }
+    const other = await session(browser, root, origin, 'manager', 390)
+    try {
+      for (const receipt of received) assert.equal((await other.context.request.get(origin + receipt.downloadUrl)).status(), 404)
+    } finally { await other.context.close() }
+    console.log('Phone receipt queue: three exact private originals, one retried after a dropped response')
+  } finally { await context.close() }
 }
 
 export async function assertRestoredInbox(context,origin,before){

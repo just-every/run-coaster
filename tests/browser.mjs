@@ -11,13 +11,15 @@ import { join, resolve } from 'node:path'
 import { command, fresh, freePort, report, start, startCli } from './browser-runtime.mjs'
 import { PEOPLE, api, eraseEmployee, journey, ownerScreens, session, setUp } from './browser-journey.mjs'
 import { perDiemJourney } from './browser-per-diem.mjs'
-import { captureJourney, assertRestoredInbox } from './browser-capture.mjs'
+import { captureJourney, offlineCaptureJourney, assertRestoredInbox } from './browser-capture.mjs'
 import { prepareArchiveData } from './archive-data.mjs'
 import { concurJourney, expensifyJourney } from './journeys/screens-installation-concur.mjs'
 import { cutoverJourney, cutoverCarryJourney } from './journeys/screens-installation-cutover.mjs'
 import { captureJourney as installationReceiptScreens, expandedReasonJourney } from './journeys/screens-installation-receipts.mjs'
 import { captureFiles } from './fixtures/capture-files.mjs'
 import { assertRestoredReceiptBytes, records, rejectInconsistentArchives, rows } from './browser-archive.mjs'
+
+const launch = () => chromium.launch({ headless: true, ...((process.env.CHROMIUM_PATH || process.env.COASTER_CHROMIUM) ? { executablePath: process.env.CHROMIUM_PATH || process.env.COASTER_CHROMIUM } : {}), args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] })
 
 // Every phase remains reachable through this public browser test entry point.
 const phases = {
@@ -29,6 +31,22 @@ const phases = {
   capture: async () => {
     const evidence=resolve(process.env.COASTER_EVIDENCE??'.cache/receipt-custody-proof')
     await (await import('./journeys/browser-receipt-custody.mjs')).runReceiptCustodyJourney({evidence})
+  },
+  'offline-capture': async () => {
+    const root = await fresh(), port = await freePort()
+    let server, browser
+    try {
+      await command(root, ['setup', '--owner-email', 'owner@harbourfinch.example', '--port', String(port)])
+      server = await start(root, port)
+      browser = await launch()
+      const owner = await session(browser, root, server.origin, 'owner', 390)
+      try { await setUp(owner, server.origin) } finally { await owner.context.close() }
+      await offlineCaptureJourney(browser, root, server.origin)
+    } finally {
+      await browser?.close()
+      await server?.close()
+      await rm(root, { recursive: true, force: true })
+    }
   },
   cash: async () => (await import('./journeys/browser-cash-attachment.mjs')).runCashAttachmentJourney({evidence:resolve(process.env.COASTER_EVIDENCE??'.cache/cash-attachment-proof')}),
   preparations: async () => {
@@ -67,7 +85,6 @@ await mkdir(evidence, { recursive: true })
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 let root, second, server, browser
 const shots = [], journeys = []
-const launch = () => chromium.launch({ headless: true, ...((process.env.CHROMIUM_PATH || process.env.COASTER_CHROMIUM) ? { executablePath: process.env.CHROMIUM_PATH || process.env.COASTER_CHROMIUM } : {}), args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] })
 /** Everything the owner can see, with each claim's full history, for before/after restore comparison. */
 async function everything(context, origin) {
   const state = await api(context, origin, 'state')
@@ -128,6 +145,7 @@ try {
   await expandedReasonJourney(browser,root,server.origin,owner)
   // The retained phone smoke also reads private provenance and discards its original.
   await captureJourney(browser, root, server.origin, 390, evidence, shots)
+  await offlineCaptureJourney(browser, root, server.origin)
   const captureEmployee = await session(browser, root, server.origin, 'employee', 1440)
   await prepareArchiveData(owner,captureEmployee,server.origin,server.providers)
   const capturedInbox = (await api(captureEmployee.context, server.origin, 'receipt-inbox')).receipts
