@@ -63,6 +63,10 @@ test('ADMIN-001 the permission matrix: each role as a single-role person succeed
   await h.post('settings/members', { email: 'owner@harbourfinch.example', name: 'Rose', employee: true, approver: PRIYA })
   const APPROVER = `approver-only${domain}`
   const team = await h.person(`team${domain}`, { employee: true }, APPROVER)
+  const eventsBeforeInvite = await snapshot(h)
+  const conflicting = await h.post('settings/members/invite', { email: `team${domain}` }, h.owner, 409)
+  assert.match(conflicting.error, /already joined, ask them to sign in/)
+  assert.deepEqual(await snapshot(h), eventsBeforeInvite, 'a repeat invitation for an active account adds no history')
   await h.post('statements/cards', { issuer: 'Synthetic Card', last4: '7001', employee: SAM })
   const hasRoute = new Set()
   let n = 0
@@ -199,4 +203,27 @@ test('ADMIN-001 the permission matrix: each role as a single-role person succeed
   assert.equal((await send('settings/members', { email: MORGAN, name: 'morgan', employee: true, finance: true, release: true, approver: PRIYA }, cookie.Admin)).status, 403)
  }, { qboEdge: qbo.fetch, bindings: qbo.bindings })
 })()
+})
+test('Staff invitations distinguish local sign-in from unavailable mail', async () => {
+  for (const provider of ['development', 'none']) {
+    const h = await harness({ bindings: { MAIL_PROVIDER: provider } })
+    try {
+      const email = `staff${domain}`
+      await h.post('settings/business', { name: 'Synthetic business', currency: 'AUD', timezone: 'Australia/Melbourne' })
+      await h.post('settings/members', { email, name: 'Staff member', employee: true })
+      const result = await h.send('/api/coaster/settings/members/invite', { email }, h.owner)
+      if (provider === 'development') {
+        assert.equal(result.status, 200)
+        assert.deepEqual(result.value, { status: 'accepted', delivery: 'local' })
+      } else {
+        assert.equal(result.status, 503)
+        assert.match(result.value.error, /check the installation mail settings/i)
+      }
+      assert.equal(h.outbound.length, 0)
+      const count = await h.db.prepare("SELECT COUNT(*) AS count FROM c_events WHERE action='member-invited'").first('count')
+      assert.equal(count, provider === 'development' ? 1 : 0)
+    } finally {
+      await h.close()
+    }
+  }
 })

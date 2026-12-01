@@ -1,0 +1,260 @@
+diff --git a/public/app/base.css b/public/app/base.css
+index 8d363ea..806b6cc 100644
+--- a/public/app/base.css
++++ b/public/app/base.css
+@@ -30,6 +30,8 @@ body:has(.app) { margin: 0; padding: 0; background: var(--app-grid); background-
+ .button:hover { background: var(--row); border-color: var(--line-strong); }
+ .button.primary, .button.dark { background: var(--button); border-color: var(--button); color: #fff; font-weight: 600; }
+ .button.primary:hover, .button.dark:hover { background: var(--button-hover); }
++.app .button.primary { background: var(--rer-accent); border-color: var(--rer-accent); color: var(--rer-accent-text); }
++.app .button.primary:hover { background: #602237; }
+ .button.go { width: 100%; min-height: 46px; border: 0; border-radius: 12px; background: var(--app-gradient); color: #fff; font-size: 16px; font-weight: 650; text-shadow: 0 1px 1px rgba(0, 60, 20, .25); }
+ .button.go:hover { filter: brightness(.97); background: var(--app-gradient); }
+ .button.wide { width: 100%; }
+diff --git a/public/rer-theme.css b/public/rer-theme.css
+index 0b43cc6..83c0c81 100644
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -29,9 +29,9 @@
+   --rer-text: #14171b;
+   --rer-muted: #5b6270;
+   --rer-border: #8a909c;
+-  --rer-focus: #0e8a3a;
++  --rer-focus: #762b45;
+   --rer-link: #14171b;
+-  --rer-accent: #14171b;
++  --rer-accent: #762b45;
+   --rer-accent-text: #ffffff;
+   --rer-radius: 16px;
+   --rer-logo: url('/brand/mark.svg');
+diff --git a/src/branding.json b/src/branding.json
+index 6cdc129..2a8604c 100644
+--- a/src/branding.json
++++ b/src/branding.json
+@@ -1,4 +1,4 @@
+ {
+-  "name": "Coaster",
+-  "primaryColor": "#1E9E3A"
++  "name": "Harbour & Vine",
++  "primaryColor": "#762B45"
+ }
+diff --git a/src/coaster/views.ts b/src/coaster/views.ts
+index be5e656..cc8fd1b 100644
+--- a/src/coaster/views.ts
++++ b/src/coaster/views.ts
+@@ -31,14 +31,14 @@ import { annotateLines, recordAttributions, type Line } from './agents/attributi
+ /** Everything one person's workspace shows, already narrowed to what they may see. */
+ export async function workspace(db: D1Database, actor: Actor) {
+   const [claims, members, proposals, keys, batches] = await db.batch([
+-    db.prepare("SELECT id,number,employee_email,approver_email,on_behalf_of,title,status,revision,version,total_minor,currency,prepared_by,batch_id,created_at,updated_at,EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c_claims.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,(SELECT submitted_at FROM c_revisions r WHERE r.claim_id=c_claims.id AND r.revision=c_claims.revision) AS submitted_at FROM c_claims ORDER BY number DESC"),
++    db.prepare("SELECT (SELECT json_group_array(cost_centre) FROM (SELECT DISTINCT a.cost_centre FROM c_allocations a JOIN c_items i ON i.id=a.item_id WHERE i.claim_id=c_claims.id AND a.cost_centre<>'' ORDER BY a.cost_centre)) AS venue_names,id,number,employee_email,approver_email,on_behalf_of,title,status,revision,version,total_minor,currency,prepared_by,batch_id,created_at,updated_at,EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c_claims.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,(SELECT submitted_at FROM c_revisions r WHERE r.claim_id=c_claims.id AND r.revision=c_claims.revision) AS submitted_at FROM c_claims ORDER BY number DESC"),
+     db.prepare('SELECT member_id,email,name,is_employee,is_manager,is_finance,is_auditor,is_admin,is_card_admin,is_bookkeeper,department_id,may_release,is_contractor,approver_email,active FROM c_members ORDER BY name'),
+     db.prepare('SELECT id,kind,agent_label,payload,status,created_at,decided_at,result_id FROM c_proposals WHERE for_email=? ORDER BY created_at DESC').bind(actor.email),
+     db.prepare('SELECT id,label,created_at,revoked_at FROM c_agent_keys WHERE member_email=? ORDER BY created_at DESC').bind(actor.email),
+     db.prepare('SELECT * FROM c_batches ORDER BY number DESC'),
+   ]);
+   const workflowTasks=(await db.prepare("SELECT t.* FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision").all<import('./workflow-routing').Task>()).results;
+-  const hydrated=(claims.results as Claim[]).map(c=>{const tasks=workflowTasks.filter(t=>t.record_id===c.id); return {...c,workflow_tasks:tasks,assigned_emails:tasks.filter(t=>t.status==='waiting').map(t=>t.email),workflow_readers:[...new Set(tasks.flatMap(t=>[t.email,...(t.on_behalf_of?[t.on_behalf_of]:[])]))]};});
++  const hydrated=(claims.results as (Claim & { venue_names: string })[]).map(c=>{const tasks=workflowTasks.filter(t=>t.record_id===c.id); return {...c,workflow_tasks:tasks,assigned_emails:tasks.filter(t=>t.status==='waiting').map(t=>t.email),workflow_readers:[...new Set(tasks.flatMap(t=>[t.email,...(t.on_behalf_of?[t.on_behalf_of]:[])]))]};});
+   const seen = hydrated.filter(c => canSee(actor, c));
+   const names = Object.fromEntries((members.results as Data[]).map(m => [m.email, m.name])), questions = await openQuestions(db);
+   // A waiting claim shows its business days since submission against the approval service level (FOLLOWUP-002).
+@@ -51,7 +51,7 @@ export async function workspace(db: D1Database, actor: Actor) {
+     categories: await categories(db),
+     coding: await codingCatalog(db),
+     policyFields: policy?.rules.filter(r => r.kind === 'required-field').map(r => ({ category: r.category, field: r.field })) ?? [],
+-    claims: seen.map(c => ({ ...c, open_questions: questions[c.id] ?? 0, waiting_business_days: waiting(c), over_service_level: settings ? (waiting(c) ?? 0) > settings.service_level_days : false, employee_name: names[c.employee_email] ?? c.employee_email, approver_name: c.approver_email ? names[c.approver_email] ?? c.approver_email : null })),
++    claims: seen.map(({ venue_names, ...c }) => ({ ...c, venues: JSON.parse(venue_names) as string[], open_questions: questions[c.id] ?? 0, waiting_business_days: waiting(c), over_service_level: settings ? (waiting(c) ?? 0) > settings.service_level_days : false, employee_name: names[c.employee_email] ?? c.employee_email, approver_name: c.approver_email ? names[c.approver_email] ?? c.approver_email : null })),
+     names: Object.fromEntries((members.results as Data[]).filter(m => m.active).map(m => [m.email, m.name])),
+     financeReviewers: (members.results as Data[]).filter(m => m.active && m.is_finance).map(m => m.email),
+     managers: (members.results as Data[]).filter(m => m.active && m.is_manager).map(m => m.email),
+diff --git a/src/identity.ts b/src/identity.ts
+index 3377649..8353fec 100644
+--- a/src/identity.ts
++++ b/src/identity.ts
+@@ -7,8 +7,8 @@ import site from '../deploy-site.json'
+ export const identity: EditionIdentity = {
+   product: branding.name,
+   deployment: branding.name,
+-  purpose: '{deployment} runs expense claims and reimbursement: receipts, approvals, reimbursement batches and the accounting export.',
+-  tagline: 'Expenses and reimbursement you run yourself.',
++  purpose: '{deployment} staff can claim purchases made for our Carlton and Fitzroy venues.',
++  tagline: 'Staff expenses for Carlton and Fitzroy.',
+   signInPath: '/signin',
+   // The run site `rer deploy --site` publishes (deploy-site.json).
+   runSite: `https://${site.domain}`,
+diff --git a/src/routes/__root.tsx b/src/routes/__root.tsx
+index 9edddd9..31a74b2 100644
+--- a/src/routes/__root.tsx
++++ b/src/routes/__root.tsx
+@@ -1,4 +1,5 @@
+ import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
++import branding from '../branding.json'
+ import { fontLinks } from '../base/font-head'
+ import { pageStyle } from '../base/page-style'
+ import { introCss, introGuardScript } from '../base/hydration/intro-guard'
+@@ -8,8 +9,8 @@ import { HydrationUnit } from '../base/hydration/unit'
+ // root chrome sits in a HydrationUnit. Never set shellComponent, wrapInSuspense
+ // or pendingComponent on this root route.
+ export const Route = createRootRoute({
+-  head: () => ({ meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: 'Coaster' }] }),
+-  notFoundComponent: () => <HydrationUnit><main className="app not-found"><h1>Page not found</h1><p><a href="/app">Open Coaster</a></p></main></HydrationUnit>,
++  head: () => ({ meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: branding.name }] }),
++  notFoundComponent: () => <HydrationUnit><main className="app not-found"><h1>Page not found</h1><p><a href="/app">Open {branding.name}</a></p></main></HydrationUnit>,
+   component: () => <html lang="en"><head>
+     {fontLinks.map(link => <link key={link.href} {...link} />)}
+     <link rel="stylesheet" href="/rer-theme.css" />
+diff --git a/src/ui/claims-table.tsx b/src/ui/claims-table.tsx
+index f59558e..119b67f 100644
+--- a/src/ui/claims-table.tsx
++++ b/src/ui/claims-table.tsx
+@@ -30,7 +30,7 @@ export function ClaimsTable({ claims, selected, view, label, foot, initialSort =
+       </th>)}</tr></thead>
+       <tbody>{rows.map(c => <tr key={c.id} className={c.id === selected ? `selected row-${statusTone[c.status] ?? 'quiet'}` : undefined}>
+         <td data-cell="person"><span className="person"><Initials name={c.employee_name} /><span>{c.employee_name}</span></span></td>
+-        <td data-cell="title"><a className="title-link" title={c.title} href={`#/${view}/${c.id}`} aria-current={c.id === selected ? 'true' : undefined}>{c.title}</a><span className="sub">{claimNumber(c.number)}{c.open_questions ? ` · ${c.open_questions === 1 ? '1 open question' : `${c.open_questions} open questions`}` : ''}{c.prepared_by ? ` · prepared by ${c.prepared_by}` : ''}</span></td>
++        <td data-cell="title"><a className="title-link" title={c.title} href={`#/${view}/${c.id}`} aria-current={c.id === selected ? 'true' : undefined}>{c.title}</a><span className="sub">{claimNumber(c.number)}{c.venues?.length ? ` · ${c.venues.join(', ')}` : ''}{c.open_questions ? ` · ${c.open_questions === 1 ? '1 open question' : `${c.open_questions} open questions`}` : ''}{c.prepared_by ? ` · prepared by ${c.prepared_by}` : ''}</span></td>
+         <td data-cell="amount" className="figure amount">{money(c.total_minor, c.currency)}</td>
+         <td data-cell="approver" className="soft">{c.approver_name ?? <span aria-label="Set at submission" title="Set at submission">—</span>}</td>
+         <td data-cell="status"><Badge status={c.status} /></td>
+diff --git a/src/ui/claims.tsx b/src/ui/claims.tsx
+index 2598083..ed1cd5a 100644
+--- a/src/ui/claims.tsx
++++ b/src/ui/claims.tsx
+@@ -15,15 +15,15 @@ import { go, oldestWaiting, waitingFor } from './app';
+ export type ViewProps = { state: D; reload: () => Promise<D>; id?: string; query: string };
+
+ const sum = (claims: D[]) => claims.reduce((n, c) => n + c.total_minor, 0);
+-/** A claim matches the top bar's search on its number, title or person. */
+-export const matches = (c: D, query: string) => `${claimNumber(c.number)} ${c.title} ${c.employee_name}`.toLowerCase().includes(query.trim().toLowerCase());
++/** A claim matches the top bar's search on its number, title, person or expense venue. */
++export const matches = (c: D, query: string) => `${claimNumber(c.number)} ${c.title} ${c.employee_name} ${c.venues?.join(' ') ?? ''}`.toLowerCase().includes(query.trim().toLowerCase());
+
+ function NewClaim({ reload, onClose }: { reload: () => Promise<D>; onClose: () => void }) {
+   return <Side className="side" label="New claim">
+     <div className="panel-head"><h2>New claim</h2><button type="button" className="panel-close button-reset" onClick={onClose} data-tooltip="Close new claim" aria-label="Close new claim"><Icon name="cross" /></button></div>
+-    <p className="panel-date">Name it for the trip or project, then add each expense with its receipt.</p>
++    <p className="panel-date">Name the shift or event, then add the venue and receipt for each purchase.</p>
+     <Form label="Start claim" className="record-form-inline" onSubmit={async v => { const claim = await call('claims', { title: v.title }); await reload(); onClose(); go('claims', claim.id); }} secondary={<button type="button" className="button" onClick={onClose}>Cancel</button>}>
+-      <Field label="Claim title" name="title" placeholder="Denver client trip" autoFocus />
++      <Field label="Claim title" name="title" placeholder="Friday tasting supplies" autoFocus />
+     </Form>
+   </Side>;
+ }
+diff --git a/src/ui/first-run.tsx b/src/ui/first-run.tsx
+index 3c023f6..0d1d35e 100644
+--- a/src/ui/first-run.tsx
++++ b/src/ui/first-run.tsx
+@@ -1,3 +1,4 @@
++import branding from '../branding.json';
+ import type { D } from './api';
+ import { Icon } from './icons';
+ import { PageHead } from './parts';
+@@ -5,7 +6,7 @@ import { Work } from './shell';
+
+ /** The minimum journey's first steps, each linking to the real step that completes it. */
+ export function FirstRun({ state }: { state: D }) {
+-  if (!state.actor.roles.owner) return <Work><PageHead title="Coaster is not set up yet" line="The owner is still setting up the business. Claims open here once they finish." /></Work>;
++  if (!state.actor.roles.owner) return <Work><PageHead title={`${branding.name} setup is in progress`} line="The owner is still setting up the business. Claims open here once they finish." /></Work>;
+   const steps = [
+     { done: !!state.business, text: 'Name the business, its currency, timezone and mileage rate', href: '#/settings' },
+     { done: state.categories.length > 0, text: 'Add the expense categories with their account and tax codes', href: '#/settings' },
+@@ -13,7 +14,7 @@ export function FirstRun({ state }: { state: D }) {
+   ];
+   const left = steps.filter(s => !s.done).length;
+   return <Work>
+-    <PageHead title="Set up Coaster" line={`Three steps before the first claim, ${left} still to do. Each opens the setting that completes it.`} />
++    <PageHead title={`Set up ${branding.name}`} line={`Three steps before the first claim, ${left} still to do. Each opens the setting that completes it.`} />
+     <section className="panel section first-run" aria-label="Setup steps">
+       <ol className="checklist">{steps.map(s => <li key={s.text} className={s.done ? 'done' : undefined}><span className="check-mark" aria-hidden="true">{s.done && <Icon name="check" />}</span><a href={s.href}>{s.text}</a>{s.done ? <span className="muted">Done</span> : null}</li>)}</ol>
+     </section>
+diff --git a/src/ui/item-form.tsx b/src/ui/item-form.tsx
+index a0eff66..9be717b 100644
+--- a/src/ui/item-form.tsx
++++ b/src/ui/item-form.tsx
+@@ -64,12 +64,12 @@ export function ItemForm({ claim, state, item, onDone, onCancel }: { claim: D; s
+           {split.map((p, i) => <div className="split-row" key={i}>
+             <label className="field"><span className="field-label">Item {i + 1}</span><input value={p.description} placeholder={i === 0 ? 'Room, 3 nights' : 'Room tax'} onChange={e => setSplit(split.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} /></label>
+             <Choice label={`Category ${i + 1}`} value={p.category} required onChange={(e: any) => setSplit(split.map((x, j) => j === i ? { ...x, category: e.target.value } : x))}><option value="">Choose…</option>{categoryOptions.map((o: D) => <option key={o.value} value={o.value}>{o.label}</option>)}</Choice>
+-            <label className="field"><span className="field-label">Cost center {i + 1}</span><input value={p.costCentre} onChange={e => setSplit(split.map((x, j) => j === i ? { ...x, costCentre: e.target.value } : x))} /></label>
++            <label className="field"><span className="field-label">Venue {i + 1}</span><input placeholder="Carlton or Fitzroy" value={p.costCentre} onChange={e => setSplit(split.map((x, j) => j === i ? { ...x, costCentre: e.target.value } : x))} /></label>
+             <label className="field"><span className="field-label">Amount {i + 1}</span><input inputMode="decimal" required value={p.amount} onChange={e => setSplit(split.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))} /></label>
+           </div>)}
+           <div className="actions"><button type="button" className="button" onClick={() => setSplit([...split, { category: '', costCentre: '', amount: '', description: '' }])}>Add part</button><button type="button" className="button" onClick={() => setSplit(null)}>One category</button></div>
+         </fieldset>
+-      : <><Field label="Category" name="category" options={categoryOptions} value={category} onChange={(e: any) => setCategory(e.target.value)} /><Field label="Cost center" name="costCentre" required={false} defaultValue={first?.cost_centre} /><button type="button" className="button link-button field-wide" onClick={() => setSplit([{ category: first?.category_id ?? '', costCentre: first?.cost_centre ?? '', amount: '', description: '' }, { category: '', costCentre: '', amount: '', description: '' }])}>Split or itemize across categories</button></>}
++      : <><Field label="Category" name="category" options={categoryOptions} value={category} onChange={(e: any) => setCategory(e.target.value)} /><Field label="Venue" name="costCentre" placeholder="Carlton or Fitzroy" required={false} defaultValue={first?.cost_centre} /><button type="button" className="button link-button field-wide" onClick={() => setSplit([{ category: first?.category_id ?? '', costCentre: first?.cost_centre ?? '', amount: '', description: '' }, { category: '', costCentre: '', amount: '', description: '' }])}>Split or itemize across categories</button></>}
+     {kind === 'receipt' && <label className="field field-wide"><span className="field-label">{item?.receipt_id ? 'Replace receipt (the earlier one stays in the history)' : 'Receipt photo or PDF'}</span><input type="file" name="receiptFile" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" /></label>}
+     {kind === 'receipt' && <Field label="Attendees" name="attendees" type="textarea" required={false} defaultValue={attendeeLines(item?.attendees)} hint="For meals: one person per line, yourself included; colleagues as Name <email>, guests by name" />}
+     {kind === 'receipt' && caps.length > 0 && <Field label="Claim against allowance" name="allowance" required={false} options={caps} defaultValue={item?.allowance_id ?? ''} hint="Reimbursed up to what is left; the rest is flagged and not reimbursed" />}
+diff --git a/src/ui/quick-expense.tsx b/src/ui/quick-expense.tsx
+index b94f142..a1a3206 100644
+--- a/src/ui/quick-expense.tsx
++++ b/src/ui/quick-expense.tsx
+@@ -11,7 +11,7 @@ export function QuickExpense({ state, reload, initial, title = 'Add an expense'
+     <p className="muted">It goes into your report for its month, or for the trip you link it to{schedule ? `, and submits ${schedule === 'twice-monthly' ? 'twice a month' : schedule === 'daily' ? 'each business day' : schedule === 'weekly' ? 'each week' : 'each month'} once it is complete` : ''}.</p>
+     <Form label="Add to report" onSubmit={async (v, form) => {
+       const file = v.receiptFile as File | undefined;
+-      const claim = await call('expenses', { kind: 'receipt', date: v.date, merchant: v.merchant, amount: v.amount, allocations: [{ category: v.category }], request: v.request || null, currency: v.currency || state.business.currency, manualRate: v.manualRate || undefined, salesTax: v.salesTax || undefined, receiptFile: file?.size ? { name: file.name, base64: await fileBase64(file), source: 'upload' } : undefined });
++      const claim = await call('expenses', { kind: 'receipt', date: v.date, merchant: v.merchant, amount: v.amount, allocations: [{ category: v.category, costCentre: v.costCentre }], request: v.request || null, currency: v.currency || state.business.currency, manualRate: v.manualRate || undefined, salesTax: v.salesTax || undefined, receiptFile: file?.size ? { name: file.name, base64: await fileBase64(file), source: 'upload' } : undefined });
+       form.reset(); await reload(); go('claims', claim.id);
+     }}>
+       <Field label="Expense date" name="date" type="date" defaultValue={initial?.date ?? today()} />
+@@ -21,6 +21,7 @@ export function QuickExpense({ state, reload, initial, title = 'Add an expense'
+       {initial && initial.currency && initial.currency !== state.business.currency && <Field label="Conversion rate" name="manualRate" required={false} inputMode="decimal" hint={`${state.business.currency} for one ${initial.currency}; needed when automatic conversion is off`} />}
+       {initial && state.business.sales_tax_account && <Field label="Expense sales tax" name="salesTax" required={false} inputMode="decimal" defaultValue={initial.salesTax} />}
+       <Field label="Expense category" name="category" options={categories} />
++      <Field label="Venue" name="costCentre" required={false} placeholder="Carlton or Fitzroy" />
+       {trips.length > 0 && <Field label="Trip" name="request" required={false} options={trips} hint="Its report collects the trip's expenses" />}
+       <label className="field field-wide"><span className="field-label">Its receipt (photo or PDF)</span><input type="file" name="receiptFile" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" /></label>
+     </Form>
+diff --git a/src/ui/settings.tsx b/src/ui/settings.tsx
+index b342e75..7febd0e 100644
+--- a/src/ui/settings.tsx
++++ b/src/ui/settings.tsx
+@@ -30,7 +30,7 @@ import type { ViewProps } from './claims';
+
+ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+-const US_ZONES = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']].map(([value, label]) => ({ value, label: `${label} (${value})` }));
++const US_ZONES = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii'], ['Australia/Melbourne', 'Melbourne']].map(([value, label]) => ({ value, label: `${label} (${value})` }));
+
+ /** Business policy, mileage rates, categories and people for the owner; everyone manages their own agent keys here. */
+ export function Settings({ state, reload }: ViewProps) {
+diff --git a/src/ui/shell.tsx b/src/ui/shell.tsx
+index 120d90a..fbd6c51 100644
+--- a/src/ui/shell.tsx
++++ b/src/ui/shell.tsx
+@@ -1,4 +1,5 @@
+ import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
++import branding from '../branding.json';
+ import { batchNumber, clock, day, initials, type D } from './api';
+ import { Icon } from './icons';
+ import { Initials } from './parts';
+@@ -11,7 +12,7 @@ const roleWords = (actor: D) => {
+ };
+
+ function Brand() {
+-  return <a className="brand" href="/app#/claims"><img className="brand-mark" src="/brand/mark.svg" alt="" /><span className="brand-name" data-rer-name>Coaster</span></a>;
++  return <a className="brand" href="/app#/claims"><img className="brand-mark" src="/brand/mark.svg" alt="" /><span className="brand-name" data-rer-name>{branding.name}</span></a>;
+ }
+
+ /** The white rail: the mark and wordmark, the destinations with their green marker, who is signed in at its foot.
+@@ -20,7 +21,7 @@ export function Rail({ state, nav = [], current }: { state?: D; nav?: Destinatio
+   const paid = state?.batches.find((b: D) => b.status === 'reimbursed');
+   return <aside className="rail" aria-label="Workspace">
+     <Brand />
+-    {state && <nav className="nav" aria-label="Coaster">
++    {state && <nav className="nav" aria-label={branding.name}>
+       {nav.map(d => <a key={d.view} href={`#/${d.view}`} className={current === d.view ? 'active' : undefined} aria-current={current === d.view ? 'page' : undefined}>
+         <Icon name={d.icon} /><span>{d.label}</span>{d.count ? <span className="nav-count" aria-hidden="true" title={`${d.count} waiting`}>{d.count}</span> : null}
+       </a>)}
+@@ -41,7 +42,7 @@ export function Topbar({ state, query, onSearch, onNewClaim, onActing }: { state
+   const choose = (address: string) => { if (menu.current) menu.current.open = false; onActing(address); };
+   return <header className="topbar">
+     <Brand />
+-    <label className="search"><Icon name="search" /><span className="visually-hidden">Search claims</span><input type="search" placeholder="Find a person, claim title or number" value={query} onChange={e => onSearch(e.target.value)} /></label>
++    <label className="search"><Icon name="search" /><span className="visually-hidden">Search claims</span><input type="search" placeholder="Find a venue, person, claim title or number" value={query} onChange={e => onSearch(e.target.value)} /></label>
+     <p className="today" aria-label="Today"><span>{day(now.toISOString())}</span><span>{clock(now)}</span></p>
+     {onNewClaim && <button className="button primary" onClick={onNewClaim}><Icon name="plus-circle" />New claim</button>}
+     <details className="account-menu" ref={menu}><summary data-tooltip="Account menu" aria-label={`${initials(name)}, signed in as ${state.actor.email}`}><Initials name={name} me /></summary>

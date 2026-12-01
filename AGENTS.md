@@ -126,6 +126,13 @@ is the full wall and belongs to CI or a remote run.
 Pinned reference: https://github.com/runeditrun/base/blob/79f61faef682f9d6cdb64e843cfbd3cf02887982/TANSTACK-START-MIGRATION.md
 Native-session/runtime evidence: https://github.com/runeditrun/base/tree/79f61faef682f9d6cdb64e843cfbd3cf02887982/default-seed
 
+## Adapted checkouts
+
+Use `examples/harbour-and-vine/` as a worked example. Record the exact source
+revision with each private archive. Follow `UPGRADING.md` and
+`docs/backup-and-restore.md` to rehearse updates in a separate checkout, and
+use the local sign-in picker described in `docs/setup.md` to check the invited person's role.
+
 ## Contract views
 
 CONTRACT.md is the source for acceptance requirements and Status rows. Preserve

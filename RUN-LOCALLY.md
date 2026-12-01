@@ -148,6 +148,11 @@ outbox. Choose the newest ordinary sign-in message and follow its link. No
 external email is sent. A successful sign-in consumes the link once. Seeds
 without dev identity print only `RER_SIGN_IN URL` for the local outbox.
 
+For a person you added under **Settings → People**, use the
+[local sign-in picker](docs/setup.md#people) in a separate profile. A newer
+CLI can wait for a persona handoff this checkout's dev entry does not
+recognize. The picker uses the sign-in flow shipped with the checkout.
+
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and
 leaves it running (see the launch section above). Use `rer dev --stop` or

@@ -44,8 +44,8 @@ export function Settings({ state, reload }: ViewProps) {
   const invite = async (email: string) => {
     try {
       const result = await call('settings/members/invite', { email });
-      setNotice(result.delivery === 'outbox'
-        ? `Invitation for ${email} is in the local development outbox (/__dev/outbox).`
+      setNotice(result.delivery === 'local'
+        ? `Invitation saved for ${email}. To test locally, open /signin in your separate development browser profile and choose this person.`
         : `Invitation sent to ${email}.`);
     } catch (error) {
       setNotice((error as Error).message);

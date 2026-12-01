@@ -8,17 +8,18 @@ to rehearse an actual staff invitation, approval and bookkeeping export.
 | --- | --- |
 | Application | Harbour & Vine, burgundy `#762B45`, venue-specific claim guidance |
 | Business | Harbour & Vine, `AUD`, `Australia/Melbourne` |
-| Venue field | Carlton or Fitzroy, stored on each allocation as Coaster's cost center |
+| Venue field | Enter Carlton or Fitzroy, stored on each allocation as Coaster's cost center |
 | Receipt policy | Require a receipt at every amount by leaving **Receipts required above** empty. A missing receipt requires an explanation and manager acknowledgment. |
 | Category | Venue supplies, example ledger code `6100` and tax code `GST` |
 | Owner | Alice Tran, `owner@harbour-vine.example` |
-| Manager | Leah Woods, `leah@harbour-vine.example`, Manager only |
+| Manager | Leah Woods, `leah@harbour-vine.example`, select Manager |
 | Staff member | Mia Rossi, `mia@harbour-vine.example`, Employee only, reports to Leah |
 
-Use the example in a separate checkout with its own local data. The source
-adaptation lives in `adaptation.patch`. Apply it from the root of a fresh
-branch off `v0.1.1` or `v0.1.2`. Use the absolute path to the file if you
-are applying it from another worktree.
+Use a separate checkout with its own local data. The source adaptation lives
+in `adaptation.patch`. For the upgrade rehearsal, start with
+`git worktree add -b example/harbour-vine ../harbour-vine v0.1.1` from the
+seed checkout, then enter `../harbour-vine`. For a fresh install you can start
+from `v0.1.2`. Use the patch's absolute path in either case.
 
 ```sh
 git apply --check /path/to/examples/harbour-and-vine/adaptation.patch
@@ -28,7 +29,7 @@ node scripts/edition-authoring/cli.mjs check
 git add sources.lock.json
 git commit -m "Adapt Coaster for Harbour & Vine [skip ci]"
 rer install
-rer setup --owner-email owner@harbour-vine.example
+rer setup --owner-email owner@harbour-vine.example --owner-name "Alice Tran"
 rer dev
 ```
 
@@ -56,3 +57,18 @@ no new migrations or changes to the stock business defaults.
 Follow [Backup and restore](../../docs/backup-and-restore.md) and
 [Upgrading](../../UPGRADING.md) to verify the installation after staff have
 used it. Preserve the exact adapted commit alongside the pre-upgrade archive.
+
+## Release rehearsal
+
+In the v0.1.1 → v0.1.2 rehearsal, the application edits merged cleanly.
+The release updated the changelog, release metadata and package version.
+Both sides updated different entries in `sources.lock.json`. Git merged
+the file, then the lock command regenerated it and the lock check passed.
+This release pair uses the same database schema.
+
+The pre-upgrade archive restored into an empty v0.1.1 checkout with identical
+portable data, including the receipt inbox object. The same employee email
+recovered access to Mia’s claim after re-invitation. The upgraded copy
+preserved the claim, approval, reviewed batch and exact receipt bytes.
+Mia could file a new Fitzroy expense and still lacked access to another
+person's claim and to the accounting export.

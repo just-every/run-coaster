@@ -9,9 +9,11 @@ the archive independently of Git.
 1. Read the new release notes and compare the old and new tags. Review
    migrations, pins and portability changes as well as files your business
    edited. Fetch from the seed repository with Git. In the commands below,
-   `seed` is your remote for Coaster, and the two tags are examples.
+   `seed` is your remote for Coaster, and the two tags are examples. If you
+   already have that remote, start with the fetch.
 
    ```sh
+   git remote add seed https://github.com/just-every/run-coaster.git
    git fetch seed --tags
    git diff --stat v0.1.1..v0.1.2
    git diff --name-only v0.1.1..v0.1.2
@@ -20,7 +22,8 @@ the archive independently of Git.
 
 2. Follow [Backup and restore](docs/backup-and-restore.md) and demonstrate that
    the pre-upgrade archive restores in the new worktree while it still has the
-   old adapted source. Use a separate port and stop the rehearsal server
+   old adapted source. Start at `rer install` in the restore commands because
+   this worktree is already ready for setup. Use a separate port and stop the rehearsal server
    before changing its source. Keep the original installation and archive
    available until you have checked the upgrade.
 
@@ -43,7 +46,7 @@ the archive independently of Git.
    `node scripts/edition-authoring/cli.mjs check`. For a setup manifest change,
    update its digest in `rer-project.json` before regenerating the source lock.
    Use the repository's generated-view commands for any contract changes.
-   Inspect the staged diff and commit the merge.
+   Stage the regenerated files, inspect the staged diff and commit the merge.
 
 4. In the rehearsal worktree, run `rer install`, then `rer setup` with its
    saved owner and port. Run the relevant tests and `rer check --profile

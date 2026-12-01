@@ -18,7 +18,9 @@ git rev-parse HEAD
 git status --short
 ```
 
-Stop preview too if it is running. Keep the archive and the exact source
+Stop preview too if it is running. If stop reports a lifecycle error, retry
+with `rer dev --stop --json` and check that the app has stopped before export.
+Keep the archive and the exact source
 commit together in your private backups. Save application name and colour
 changes from `src/branding.json` and any other source changes in Git before
 recording the commit. Keep the source available in your business repository.
@@ -38,10 +40,11 @@ of its D1 and R2 resources with the hosting operator before making changes.
 ## Rehearse in an empty checkout
 
 From the same business repository, create a separate worktree at the recorded
-source revision. Give it an archive path outside both checkouts and an unused
-loopback port. Run these from the new directory:
+source revision. Use the backup's absolute path and an unused loopback port:
 
 ```sh
+git worktree add --detach ../coaster-recovery RECORDED_COMMIT
+cd ../coaster-recovery
 rer install
 rer setup --owner-email owner@example.com --port 8791
 rer import --input /absolute/private/path/before-upgrade.rer --yes
@@ -54,8 +57,10 @@ Use your actual owner email. Complete **Finish setup** in the browser. Check a
 claim and its receipt, approval history and a reviewed batch. Invite one
 restored staff member from **Settings → People** and verify their scope in a
 separate browser context. Make the comparison before inviting staff or changing
-settings, since those actions add history. The comparison streams and validates
-both archives and compares the portable rows and binary contents. It exits 1
+settings, since those actions add history. When recovering an older source
+revision without the comparison script, run the script from a current
+checkout and give it absolute paths to both archives. The comparison streams
+and validates both archives and compares the portable rows and binary contents. It exits 1
 if the contents differ and 2 if an archive cannot be verified.
 
 Import checks the archive before applying it and requires an empty business

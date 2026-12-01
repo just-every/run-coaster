@@ -308,7 +308,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "ecf282aa0c956f05366f46100eddc02a6add10d4595687486d2c62d17444df22",
+      "sha256": "c1f20c070a51b0afd0edd8769387514867e2d4705881a607edd927e2b62a9784",
       "executable": false
     },
     "API.md": {
@@ -356,7 +356,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "5ac982ddd86850e6e24259a2844239b37757f7574500e12770ea8b8a78241efd",
+      "sha256": "71c50abd7bcc01756d59f8a5ea3fb8f20ba89ce69da7ee504f0ec65eff8f0fe2",
       "executable": false
     },
     "docs/batches.md": {
@@ -392,7 +392,7 @@
       "executable": false
     },
     "docs/setup.md": {
-      "sha256": "15ccfb20119599f45a6dddb07aa60d52ee360789f86fbf439b6e17437a768627",
+      "sha256": "87ae84d81dade6f5ba327e6edf181a0a39695bd1cadc955649cd55a3c67edb30",
       "executable": false
     },
     "docs/site.json": {
@@ -407,8 +407,12 @@
       "sha256": "117c664d5e32e4e206159734fd8293809f0ecf1813d2a2a753b78ec5a3cf0ddc",
       "executable": false
     },
+    "examples/harbour-and-vine/adaptation.patch": {
+      "sha256": "55b2bbabf163fd473f814975c515be475a258b70047fd567990750f0515f62e6",
+      "executable": false
+    },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "af749bd32e21f5bb9d16af68270288af11dc59a9e92d718949b0818763480294",
+      "sha256": "df720211e1ccaf412c32ba26484ca3cd803b03472dd7b267c222b8d2a59e43a0",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -988,7 +992,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "0c15a67e6cdafb7d2e9c726d3508b7c047cace621fdd66cbf3259c8c21859da0",
+      "sha256": "3b1edb2c5565ba180a12f70b317594523a8c7aa9936e5a59f4218008e0636523",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -1520,7 +1524,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "ad628889ee63264ebd9ac90c0d73d0a7860cdd6d6a240f14b7b089f4a1721170",
+      "sha256": "fc779d1a0c1fca9f3d6f58ceeacb3ed7869033b6258e49d22fc2852e39d934d8",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -5108,7 +5112,7 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "9932ad5785f9c725f590be0413c7d579392c94367e0618badaa02680c5799f94",
+      "sha256": "83e6fb6ccaee611b2f0e438ce4d9cdc26b0645dac8721165e62781493127eb2e",
       "executable": false
     },
     "src/ui/shell.tsx": {
@@ -5252,7 +5256,7 @@
       "executable": false
     },
     "tests/coaster-admin.test.mjs": {
-      "sha256": "843b913bc98ac4dea6b80cbe2d6dbee22540b64295e8a926c2968509052dc777",
+      "sha256": "f0fa8411d95f8ae3c382aef58fbb0716d38abc21afb014d69a5f01d6565556bd",
       "executable": false
     },
     "tests/coaster-agent-attribution.test.mjs": {
@@ -7764,7 +7768,7 @@
       "executable": false
     },
     "UPGRADING.md": {
-      "sha256": "bdb456fead3452b31e17794a314f44f2aa22ecc927226141bc5d30950b284585",
+      "sha256": "e9257f0ac593e9d54b2d2ea319244e12cdd4eee690259709bea467130c7a2e3d",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

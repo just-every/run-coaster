@@ -240,7 +240,7 @@ api.post('/api/coaster/settings/members/invite', as(async (a, c) => {
   }
   // Record only invitations accepted by the mail transport (AUDIT-001).
   await event(db(c), a, 'member-invited', {}, { email: member.email }).run();
-  return { status: 'accepted', ...(env.AUTH_LOCAL === 'true' && env.MAIL_PROVIDER === 'development' ? { delivery: 'outbox' } : {}) };
+  return { status: 'accepted', ...(env.AUTH_LOCAL === 'true' && env.MAIL_PROVIDER === 'development' ? { delivery: 'local' } : {}) };
 }));
 
 api.get('/api/coaster/batches/:id', as(async (a, c) => batchDetail(db(c), a, param(c, 'id'))));

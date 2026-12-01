@@ -1,4 +1,4 @@
-Before the first claim, the owner names the business, adds the expense categories and adds the people. Everything here lives in **Settings**, and only the owner can change it.
+Before the first claim, the owner names the business, adds the expense categories and adds the people. The owner and assigned admins can manage those records in **Settings**.
 
 ## The business
 
@@ -40,11 +40,12 @@ Add each person with their **Name**, **Email** and **Roles**:
 - **Card admin** assigns statement cards and reads card spend.
 - **Auditor** and **Bookkeeper** read submitted claims; the bookkeeper exports the files for the books.
 
-Add a **Manager** first. If this person only approves, untick the default
-**Employee** role. For a staff member who just submits expenses, leave
+Add a **Manager** first. The Manager role includes permission to submit their
+own claims, so assign an approving manager if they will submit expenses too.
+For a staff member who just submits expenses, leave
 **Employee** selected on its own and select their **Approving manager**.
 Choose **Add person**, then use **Invite** on that person's row. Saving the
-person sets their Coaster role. Accepting the invitation creates their
+person sets their Coaster role. Accepting the invitation activates their
 sign-in account or, after a restore, connects their new account to the saved
 role and records by email.
 
@@ -52,15 +53,14 @@ On a hosted installation, ask the person to open the newest invitation from
 their inbox. Someone who has already accepted the invitation can sign in again
 at `/signin` using the same email address.
 
-On a local installation, the invitation goes to the development outbox. Open
-the private `RER_OPEN` address from your running checkout in a separate browser
-profile or private window so it can access the outbox. After the address
-finishes signing you in, open `/__dev/outbox` on that same origin. Copy the
-invitation addressed to the staff member, then follow it and confirm that
-person's sign-in. Keep the original owner tab open in your other profile.
-Check the name in the app menu. An employee-only account can create and see
-its own claims. **Approvals**, **Batches** and business administration are
-unavailable to that account.
+For a local test, choose **Invite** first. Open the private `RER_OPEN` link
+from plain `rer dev` in a separate browser profile or private window. Once the
+workspace opens, go to `/signin` on the same origin and choose **Sign in as**
+the invited person. This accepts their local invitation with its saved role.
+Keep the owner tab in the original profile. Check the name in the app menu.
+An employee-only account can create and see its own claims. **Approvals**,
+**Batches** and business administration are unavailable to that account.
+Hosted staff follow the email invitation.
 
 To remove someone's access, choose **Change** and untick **Active**. Name a
 **Successor** if they have open approvals, reports or unsubmitted card charges.
