@@ -5408,7 +5408,7 @@
       "executable": false
     },
     "tests/coaster.test.mjs": {
-      "sha256": "82a925cf0e60e8aeaabb9bdf761a6f19a835d91ae0a7919bc49856a0e8e74872",
+      "sha256": "299a155d22e94d6bfe1d5aecc4f1e33b691270fb3e26a5164d9cf7446f6fedbd",
       "executable": false
     },
     "tests/coding-attachment-quality.mjs": {
