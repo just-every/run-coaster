@@ -127,6 +127,7 @@ export async function hotelCapScreens(browser, root, origin) {
   await form.getByLabel('Explanation for your approver', { exact: true }).fill('Client meeting at this hotel');
   await form.getByRole('button', { name: 'Add expense', exact: true }).click();
   await employee.page.getByText('Denver · AUD 179.00 a night', { exact: true }).waitFor();
+  await employee.page.getByText('Over the nightly hotel cap', { exact: true }).waitFor();
   const [sent] = await Promise.all([
    employee.page.waitForResponse(r => r.url().endsWith(`/claims/${claim.id}/submit`)),
    employee.page.getByRole('button', { name: 'Submit for approval', exact: true }).click(),

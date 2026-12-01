@@ -4876,7 +4876,7 @@
       "executable": false
     },
     "src/ui/api.ts": {
-      "sha256": "d7c29b14dabfdfd239dd8614c0038d30f499feacb1634c7197ad51aa91aa50e5",
+      "sha256": "417ce998e6dcc9afb8251232f602c2425dd6e0cf8e7e3c21d0382c70a64cb825",
       "executable": false
     },
     "src/ui/app.tsx": {
@@ -5220,7 +5220,7 @@
       "executable": false
     },
     "tests/browser-policy-review.mjs": {
-      "sha256": "6734fc532cab7f146fb08c121e7be269b012d102cd8630122ed9c05e453f2c47",
+      "sha256": "4d8e6775045bc901d4046712747709e1e312a571ecf8171ff8710ccbc44cc1e5",
       "executable": false
     },
     "tests/browser-receipt-signals.mjs": {
