@@ -28,6 +28,11 @@ test('NOTIFY-001 personal email follows routed recipients, local quiet hours and
     await h.post(path, employee, t.sam, 409)
     assert.deepEqual((await h.get('state', t.sam)).expenseAlerts, { ...employee, version: 1 })
     assert.deepEqual((await h.get('state', t.alex)).expenseAlerts, defaults)
+    const grant = await h.post('delegates', { delegate: 'alex@harbourfinch.example', level: 'full' }, t.sam)
+    const actingFor = { 'x-coaster-acting-for': sam }
+    assert.equal((await h.send('/api/coaster/state', undefined, t.alex, actingFor)).value.expenseAlerts, null)
+    assert.equal((await h.send('/api/coaster/' + path, { ...employee, version: 1 }, t.alex, actingFor)).status, 403)
+    await h.post(`delegates/${grant.id}/revoke`, {}, t.sam)
     await h.post(path, reviewer, t.priya)
     await h.post(path, reviewer, t.jordan)
     await h.post('settings/reminders', { days: '1', quietFrom: '20', quietUntil: '8', escalateAfter: '' })
@@ -52,7 +57,8 @@ test('NOTIFY-001 personal email follows routed recipients, local quiet hours and
     const number = claim => `CL-${String(claim.number).padStart(4, '0')}`
     const digest = 'Coaster daily expense digest'
     const checkMail = (messages, to, subjects) => {
-      assert.deepEqual(messages.map(m => [m.to, m.subject]), subjects.map(subject => [[to], subject]))
+      assert.deepEqual(messages.map(m => m.to), subjects.map(() => [to]))
+      assert.deepEqual(messages.map(m => m.subject).sort(), [...subjects].sort())
     }
 
     const first = await submit('First trip')

@@ -73,7 +73,7 @@ export function Settings({ state, reload }: ViewProps) {
     </Section>}
     </div>
     {alerts && <Section title="Expense email alerts">
-      <p className="muted">Immediate emails go out on the next hourly check outside your quiet hours. Daily digests collect alerts through 9:00 a.m. in your time zone and go out after quiet hours end.</p>
+      <p className="muted">Immediate emails go out on the next hourly check outside your quiet hours. Daily digests include alerts queued by 9:00 a.m. in your time zone and wait if you are in quiet hours.</p>
       <Form key={alerts.version} label="Save email alerts" onSubmit={async v => {
         await call('settings/expense-alerts', { ...v, version: alerts.version });
         await saved('Email alert preferences saved.');

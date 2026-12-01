@@ -36,7 +36,8 @@ export async function saveExpenseAlertPreferences(db: D1Database, actor: Actor, 
     timezone = new Intl.DateTimeFormat('en', { timeZone: requestedZone }).resolvedOptions().timeZone;
   } catch { requireThat(false, 'Use a time zone such as America/Chicago'); }
   const hour = (value: unknown, label: string) => {
-    requireThat(/^(?:[01]?[0-9]|2[0-3])$/.test(String(value)), `${label} must be an hour from 0 to 23`);
+    requireThat((typeof value === 'number' || typeof value === 'string') && /^(?:[01]?[0-9]|2[0-3])$/.test(String(value)),
+      `${label} must be an hour from 0 to 23`);
     return Number(value);
   };
   const quietFrom = hour(body.quietFrom, 'Quiet from'), quietUntil = hour(body.quietUntil, 'Quiet until');
