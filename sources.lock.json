@@ -296,11 +296,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "35bf77d0efe8a6abae0b6bc84636ba0d140d63e1d467ca81b08e06977bebf5b2",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "aa9cf1c239a2e28aa052182e22ea02461cd12f61009aa0c96a37d340838d12cd",
+      "sha256": "b60d12c9c6e7c0c33246e5529610021065f1633fb211ddf56a787cd8b007f077",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "d55ed5c856daf785f8cc3293e34d68c81bc525e685c85a49e2e2ecc11cbadf53",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "550faddc15b80781d29bb576f94471f3648601995c18328e4ec38d4185a057c1",
       "executable": false
     },
     "DEMO.md": {
@@ -348,7 +348,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "7eae02571572dad5882f8d8c9add5a05aba98a72c586a89344d3ad29a58d5b75",
+      "sha256": "80d03ffc7a48a42a812647ab281422346cded025f69577354b160f9b1950145f",
       "executable": false
     },
     "docs/approvals.md": {
@@ -420,7 +420,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "0ec40560f0d7b680ba5ea9bdde8606d98d9b45eb103b70f6a4b3cc593820b0ca",
+      "sha256": "e1d6c529bccc273a1025b2fb9507bc58a029a14707f762512b34abc61df82f24",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -797,6 +797,10 @@
     },
     "migrations/core/0093_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0094_claim_approval_events.sql": {
+      "sha256": "4ab6246256c2a0d1b17be1782976771d21c33386f74c29efab91da6521bfcc40",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1460,11 +1464,11 @@
       "executable": false
     },
     "src/coaster/agent-door/documentation.ts": {
-      "sha256": "b98ebbb4f58b276116d91b1802b958d41f539019c5c9a67954d0e59b4578ff68",
+      "sha256": "373a42c626a2627a24c7cbcf60f09fce6879a0853fb96b90b8a928f871b6dbd4",
       "executable": false
     },
     "src/coaster/agent-door/index.ts": {
-      "sha256": "af4ec4ed5f9d7aa111e7b01df56e4e95e4c9c51b2401aef69b1f2754763570b9",
+      "sha256": "8edb830402b44859bf2dc13ae34df949a7550330554edfd295e85c7da9b29afb",
       "executable": false
     },
     "src/coaster/agent-door/limits.ts": {
@@ -1480,11 +1484,11 @@
       "executable": false
     },
     "src/coaster/agent-door/resources.ts": {
-      "sha256": "7b0305cda8fca98baa5e0609cdd1739f96bb091571333eb787ec062ce4d65207",
+      "sha256": "bd6653a690a56228bf85b9237068b32057945f550293412b1c03d22b4ed8ef89",
       "executable": false
     },
     "src/coaster/agent-door/tools.ts": {
-      "sha256": "a5b3827a292b022bcf62c69d995fa4099c6a6d07e0453fed459718cd60ec4f14",
+      "sha256": "bf9881f54f21fd2a2b9065b3c49ceaff7b449925221f6437ecc5b90f92ccfd85",
       "executable": false
     },
     "src/coaster/agents.ts": {
@@ -1632,7 +1636,7 @@
       "executable": false
     },
     "src/coaster/claims.ts": {
-      "sha256": "c69572547b0dff60d02661253eb35e71be988af18c73b2064392baa58d4d5c73",
+      "sha256": "1b44584f5aaf45bd6a2af46fc00e6db6e5e58f2bb4bd28c6e33556fc871e5f3b",
       "executable": false
     },
     "src/coaster/coding/automatic/engine.ts": {
@@ -1736,7 +1740,7 @@
       "executable": false
     },
     "src/coaster/events.ts": {
-      "sha256": "ab11ca95a1aeab98f80a172f8c3b7fe30428a96a7bbeb7b48aca5b58a2a324f5",
+      "sha256": "d1e6c92b9bd92e271faeec93b44808631ca158f8e6187f151f9bcc68e959ac36",
       "executable": false
     },
     "src/coaster/exceptions.ts": {
@@ -5119,12 +5123,16 @@
       "sha256": "4447b2370c779effad08eb7924fb2a44a04270470fddd279cb3646b1284dcd29",
       "executable": false
     },
+    "tests/coaster-agent-events.test.mjs": {
+      "sha256": "bdacedf792ade5a4ce8186f54a08d031d0b458ee4d9b8a89b37a89ee718eadb0",
+      "executable": false
+    },
     "tests/coaster-agent-replay.test.mjs": {
       "sha256": "e61e0fe73047fa72ee70ec8b1ca71f2a63189c9fc5a1433c02a13c89a6e268f6",
       "executable": false
     },
     "tests/coaster-agent-resources.test.mjs": {
-      "sha256": "46c6a3ae0410aef1062460fd7c8fd273a3f8aca1fcb978eb6a0083e91622b512",
+      "sha256": "7847c85d15f730cee12556b96cd7fbb7e6644adb68443dd591394a147b7c930d",
       "executable": false
     },
     "tests/coaster-agent-role-parity.test.mjs": {

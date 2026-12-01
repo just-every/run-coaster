@@ -9,7 +9,9 @@
     "policy",
     "pause",
     "audit",
-    "idempotency"
+    "idempotency",
+    "events",
+    "subscriptions"
   ],
   "tools": [
     {
@@ -67,6 +69,14 @@
         "BASE-AGENT-002",
         "BASE-AGENT-006"
       ]
+    },
+    {
+      "name": "coaster.events.list",
+      "title": "List events",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["BASE-AGENT-010"]
     }
   ],
   "notTools": [
@@ -103,7 +113,7 @@
       "reason": "device"
     }
   ],
-  "resources": ["coaster://proposals/{id}"],
+  "resources": ["coaster://claims/{id}", "coaster://proposals/{id}"],
   "prompts": ["coaster.batches.prepare", "coaster.claims.prepare"],
   "witness": {
     "tool": "coaster.workspace.get",
@@ -402,6 +412,12 @@
           "money"
         ]
       }
+    },
+    {
+      "id": "retained-events",
+      "tool": "coaster.events.list",
+      "args": { "limit": 1 },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     }
   ]
 }

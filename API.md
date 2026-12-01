@@ -56,14 +56,16 @@ with `actingFor`.
 
 `POST /mcp` serves MCP 2026-07-28 and 2025-11-25. Read discovery and metadata
 before calling `coaster.workspace.get`, `coaster.proposals.get`,
-`coaster.claims.propose` or `coaster.batches.propose`. Scopes are
-`proposals:read` and `proposals:write`; arguments and outputs are described by
+`coaster.claims.propose`, `coaster.batches.propose` or `coaster.events.list`.
+Scopes are `proposals:read`, `proposals:write` and `events:read`. Arguments and outputs are described by
 `tools/list`. Mutations carry an `idempotency_key`. Stable refusal codes appear
 in `_meta["com.runeditrun/error"]`. Signed Business policy is adopted through
 `POST /api/rer/agent-policy`; person controls are at `/agents`.
-See [Agent instructions](docs/agents.md) for native authority and undeclared
-capability boundaries. The narrow legacy preparation API below keeps its own
-personal-key contract.
+Use `subscriptions/listen` for live updates to `coaster://claims/{id}` and
+`coaster.events.list` with `after` to replay retained approval events. See
+[Agent instructions](docs/agents.md#follow-a-claims-approvals) for setup and
+claim access. The narrow legacy preparation API below keeps its own personal-key
+contract.
 
 ## Agents (agent key)
 

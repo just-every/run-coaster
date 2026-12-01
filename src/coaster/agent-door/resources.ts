@@ -1,5 +1,7 @@
 import { type ResourceDefinition } from '../../modules/agent-door/index.ts';
 import { agentProposal } from '../agents';
+import { canSee, loadClaim } from '../claims';
+import { Fault } from '../types';
 import { nativeAgent } from './people';
 
 export const proposalTemplate = 'coaster://proposals/{id}';
@@ -17,6 +19,25 @@ export function coasterResources(): ResourceDefinition[] {
       if (!match) return null;
       const actor = await nativeAgent(ctx);
       return { json: await agentProposal(ctx.db, actor, decodeURIComponent(match[1]!)), untrusted: true };
+    },
+  }, {
+    uriTemplate: 'coaster://claims/{id}', name: 'Claim approval status',
+    description: 'Follow approval updates for a claim and read its current revision and status.',
+    mimeType: 'application/json', scope: 'events:read', classes: ['standard'],
+    classify: () => [{ class: 'standard', facts: { measure: 1 } }],
+    async read(uri, ctx) {
+      const match = /^coaster:\/\/claims\/([A-Za-z0-9_-]{1,64})$/.exec(uri);
+      if (!match) return null;
+      const actor = await nativeAgent(ctx);
+      try {
+        const claim = await loadClaim(ctx.db, match[1]);
+        const personalKey = ctx.clientId?.startsWith('coaster-key:');
+        if (!canSee(actor, claim) || (personalKey && claim.employee_email !== actor.email)) return null;
+        return { json: { id: claim.id, revision: claim.revision, status: claim.status } };
+      } catch (error) {
+        if (error instanceof Fault && error.status === 404) return null;
+        throw error;
+      }
     },
   }];
 }

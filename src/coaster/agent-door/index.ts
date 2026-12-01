@@ -8,7 +8,7 @@ import { coasterPrompts } from './prompts';
 import { agent } from '../session';
 import { agentCapacity } from './limits';
 
-export const capabilities = ['tools', 'resources', 'prompts', 'policy', 'pause', 'audit', 'idempotency'] as const;
+export const capabilities = ['tools', 'resources', 'prompts', 'policy', 'pause', 'audit', 'idempotency', 'events', 'subscriptions'] as const;
 function trust(env: Bindings): Trust | null {
   const { RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId, RER_OWNER_CLAIM_PUBLIC_KEYS: keys } = env;
   if (![issuer, installationId, keys].some(Boolean)) return null;
@@ -27,7 +27,7 @@ export async function coasterAgentDoor(original: Bindings) {
       try {
         const a = await agent(request, env);
         const p = await env.DB.prepare("SELECT id FROM oa_operators WHERE lower(email)=? AND status='active'").bind(a.email).first<{id: string}>();
-        return p ? { sponsor: { id: p.id }, agent: { id: a.keyId!, name: a.agentLabel! }, clientId: `coaster-key:${a.keyId}`, scopes: ['proposals:read', 'proposals:write'] } : null;
+        return p ? { sponsor: { id: p.id }, agent: { id: a.keyId!, name: a.agentLabel! }, clientId: `coaster-key:${a.keyId}`, scopes: ['proposals:read', 'proposals:write', 'events:read'] } : null;
       } catch { return null; }
     },
     async currentScopes(p: Principal) {

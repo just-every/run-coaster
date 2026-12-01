@@ -20,8 +20,8 @@ test('Proposal resources preserve own projections, held policy and native human 
     const client = proposalClient(request, h.origin, key.token), finance = proposalClient(request, h.origin, financeKey.token)
     const templates = await client('resources/templates/list')
     assert.deepEqual(await client('resources/templates/list'), templates, 'template discovery is deterministic')
-    assert.deepEqual(templates.result.resourceTemplates.map(r => r.uriTemplate), ['coaster://proposals/{id}'])
-    console.log('PROBE BASE-AGENT-003 1: MCP template discovery twice -> one deterministic proposal template')
+    assert.deepEqual(templates.result.resourceTemplates.map(r => r.uriTemplate), ['coaster://claims/{id}', 'coaster://proposals/{id}'])
+    console.log('PROBE BASE-AGENT-003 1: MCP template discovery twice -> deterministic claim and proposal templates')
     const count = async () => (await h.db.prepare('SELECT COUNT(*) AS n FROM c_proposals').first()).n
     const before = await count()
     const args = claimArguments(t.c.office)

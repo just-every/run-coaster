@@ -11,8 +11,28 @@ A key acts only for you and only while you can sign in. It cannot submit, approv
 Coaster serves one shared agent door at `/mcp`, discovery and canonical metadata,
 `/api/rer/agent-policy`, and native person policy, approval, review and audit pages
 at `/agents`. The specialist is **Expense controller**. The declared capability
-families are tools, resources, prompts, policy, pause, audit and idempotency.
-Events and subscriptions are undeclared and return typed refusals.
+families are tools, resources, prompts, policy, pause, audit, idempotency, events
+and subscriptions.
+
+### Follow a claim's approvals
+
+Use the claim's `coaster://claims/{id}` resource URI. An agent with `events:read`
+can read the current status and revision or send a `subscriptions/listen` MCP
+request with that URI in `params.notifications.resourceSubscriptions`. The
+stream acknowledges accessible URIs and sends `notifications/resources/updated`
+when a submission waits for review or an approver records a decision.
+
+Call `coaster.events.list` to read the event details. Start with `{}` and save
+the returned `cursor`. Pass it back as `after` to continue, including after a
+stream reconnect. The optional `limit` bounds a page. Use event `id` to
+deduplicate replays. Each claim event includes its URI, type, actor, time, and
+the approval revision and disposition. A non-final approval is a workflow step.
+An automatic approval emits a decision directly.
+
+Personal keys can follow their sponsor's own claims. Business tokens need
+`events:read` and their sponsor's current native access to the claim. Current
+access also controls replay of earlier events. Revoking a key ends its live
+stream and refuses later reads.
 
 <!-- coaster-agent-catalogue:start -->
 
@@ -39,6 +59,7 @@ The body limit counts the complete UTF-8 request body; an oversized body returns
 | --- | --- | --- | --- | --- |
 | Prepare a batch proposal | `coaster.batches.propose` | `proposals:write` | `standard` | `COA-010`, `BASE-AGENT-002`, `BASE-AGENT-006` |
 | Prepare a claim proposal | `coaster.claims.propose` | `proposals:write` | `standard`, `sensitive`, `external` | `COA-010`, `BASE-AGENT-002`, `BASE-AGENT-006`, `CLAIM-003` |
+| List events | `coaster.events.list` | `events:read` | `standard` | `BASE-AGENT-010` |
 | Read own proposal | `coaster.proposals.get` | `proposals:read` | `standard`, `sensitive` | `COA-010`, `BASE-AGENT-002`, `BASE-AGENT-006` |
 | Preparation context | `coaster.workspace.get` | `proposals:read` | `standard` | `COA-010`, `BASE-AGENT-002`, `BASE-AGENT-006` |
 
@@ -52,6 +73,7 @@ Each case below is an entry in the production-door conformance journey in `agent
 | `coaster.claims.propose` | `standard` | `claim`, `foreign-claim`, `manual-foreign-claim` |
 | `coaster.claims.propose` | `sensitive` | `claim`, `foreign-claim`, `manual-foreign-claim` |
 | `coaster.claims.propose` | `external` | `foreign-claim` |
+| `coaster.events.list` | `standard` | `retained-events` |
 | `coaster.proposals.get` | `standard` | `proposal` |
 | `coaster.proposals.get` | `sensitive` | `proposal` |
 | `coaster.workspace.get` | `standard` | `context` |
@@ -64,6 +86,7 @@ Each case below is an entry in the production-door conformance journey in `agent
 | `manual-foreign-claim` | `coaster.claims.propose` | `standard`, `sensitive` | Explicit manual FX rate; no provider request and no external class. |
 | `proposal` | `coaster.proposals.get` | `standard`, `sensitive` | Read the sponsoring person’s own proposal; private untrusted expense content. |
 | `batch` | `coaster.batches.propose` | `standard` | Finance preparation from already-approved native claims; no batch release. |
+| `retained-events` | `coaster.events.list` | `standard` | Replay events visible to the sponsoring person. |
 
 Verification modules: `tests/agent-door/owner.mjs`, `tests/agent-door/fixtures.mjs`, `tests/agent-door/native.mjs`, `tests/agent-door/network.mjs`, `tests/agent-door/employee.mjs`, `tests/agent-door/negative-sponsor.mjs`.
 
@@ -71,6 +94,7 @@ Verification modules: `tests/agent-door/owner.mjs`, `tests/agent-door/fixtures.m
 
 | Name | Template | Scope | Classes |
 | --- | --- | --- | --- |
+| Claim approval status | `coaster://claims/{id}` | `events:read` | `standard` |
 | Own agent proposal | `coaster://proposals/{id}` | `proposals:read` | `standard`, `sensitive` |
 
 ### Specialist prompt jobs
@@ -91,7 +115,7 @@ batch review and payment controls. Proposal payloads are private, untrusted
 expense content and are conservatively classified sensitive. The context returns
 only the existing personal-agent projection. Hidden and missing proposals have
 the same refusal. Claim and batch preparation return a resource link to the exact
-created proposal. The sole template, `coaster://proposals/{id}`, reads through
+created proposal. The `coaster://proposals/{id}` template reads through
 `proposals:read` and the same native proposal service. It returns the existing
 own-proposal fields, with standard and sensitive classification and the
 `com.runeditrun/untrusted` marker on expense content. Company approval can

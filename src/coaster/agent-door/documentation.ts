@@ -6,7 +6,7 @@ import { agentCapacity } from './limits';
 /** Only public conformance declarations enter the documentation projection. */
 export interface AgentSurface {
   specialist: string;
-  tools: Array<{ name: string; scope: string; readOnly: boolean; classes: string[]; clauses: string[] }>;
+  tools: Array<{ name: string; title?: string; scope: string; readOnly: boolean; classes: string[]; clauses: string[] }>;
   resources: string[];
   prompts: string[];
   witness: { tool: string; args: Record<string, unknown> };
@@ -60,13 +60,17 @@ export function agentFixtureFiles(surface: AgentSurface): string[] {
 
 /** Compare declarations before projecting the actual native registry, never a second tool catalogue. */
 export function agentCatalogue(surface: AgentSurface) {
-  const tools = coasterTools().sort((a, b) => a.name.localeCompare(b.name));
+  const nativeTools = coasterTools();
+  // Base registers this capability's tool itself. Its public declaration is also checked over MCP.
+  const events = surface.tools.find(tool => tool.name === 'coaster.events.list') ?? fail('Missing Base events tool');
+  const eventTitle = events.title ?? fail('Missing title for the Base events tool');
+  const tools = [...nativeTools, { ...events, title: eventTitle }].sort((a, b) => a.name.localeCompare(b.name));
   const resources = coasterResources().sort((a, b) => a.uriTemplate.localeCompare(b.uriTemplate));
-  const prompts = coasterPrompts(tools);
+  const prompts = coasterPrompts(nativeTools);
   sameMembers(surface.tools.map(tool => tool.name), tools.map(tool => tool.name), 'tool names');
   sameMembers(surface.resources, resources.map(resource => resource.uriTemplate), 'resource templates');
   sameMembers(surface.prompts, prompts.map(prompt => prompt.name), 'prompt names');
-  for (const tool of tools) {
+  for (const tool of nativeTools) {
     const declaration = surface.tools.find(candidate => candidate.name === tool.name)!;
     if (declaration.scope !== tool.scope || declaration.readOnly !== tool.readOnly) fail(`${tool.name} scope or readOnly disagrees with the native registry`);
     sameMembers(declaration.classes, tool.classes, `${tool.name} declared classes`);
@@ -79,7 +83,7 @@ export function agentCatalogue(surface: AgentSurface) {
     if (typeof journey.id !== 'string' || !journey.id || previous.has(journey.id)) fail('journey ids must be nonempty and unique');
     const tool = tools.find(candidate => candidate.name === journey.tool) ?? fail(`${journey.id} references an unknown tool`);
     const classes = journey.expect.map(item => item.class);
-    if (!classes.length || new Set(classes).size !== classes.length || classes.some(cls => !tool.classes.includes(cls as typeof tool.classes[number]))) {
+    if (!classes.length || new Set(classes).size !== classes.length || classes.some(cls => !(tool.classes as readonly string[]).includes(cls))) {
       fail(`${journey.id} computed classes disagree with ${tool.name}`);
     }
     references(journey.args, previous, journey.id);
@@ -88,8 +92,8 @@ export function agentCatalogue(surface: AgentSurface) {
   }
   return {
     specialist: surface.specialist,
-    tools: tools.map(({ name, title, description, scope, readOnly, classes, clauses }) => ({
-      name, title, description, scope, readOnly, classes, clauses,
+    tools: tools.map(({ name, title, scope, readOnly, classes, clauses }) => ({
+      name, title, scope, readOnly, classes, clauses,
       witnesses: classes.map(cls => {
         const journeys = surface.journey.filter(journey => journey.tool === name && journey.expect.some(item => item.class === cls)).map(journey => journey.id);
         if (!journeys.length) fail(`${name} class ${cls} has no proving journey`);
@@ -107,7 +111,8 @@ const cell = (value: string) => value.replaceAll('|', '\\|').replaceAll('\n', ' 
 const code = (value: string) => `\`${cell(value).replaceAll('`', '&#96;')}\``;
 const codes = (values: readonly string[]) => values.map(code).join(', ');
 
-function condition(args: Record<string, unknown>, classes: string[]): string {
+function condition(tool: string, args: Record<string, unknown>, classes: string[]): string {
+  if (tool === 'coaster.events.list') return 'Replay events visible to the sponsoring person.';
   const items = Array.isArray(args.items) ? args.items as Array<Record<string, unknown>> : [];
   if (items.some(item => item.manualRate !== undefined && item.manualRate !== '')) {
     return 'Explicit manual FX rate; no provider request and no external class.';
@@ -143,7 +148,7 @@ export function agentCatalogueMarkdown(surface: AgentSurface): string {
     ...catalogue.tools.flatMap(tool => tool.witnesses.map(witness => `| ${code(tool.name)} | ${code(witness.class)} | ${codes(witness.journeys)} |`)), '',
     '| Journey case | Tool | Expected computed classes | Native condition |',
     '| --- | --- | --- | --- |',
-    ...catalogue.journeys.map(journey => `| ${code(journey.id)} | ${code(journey.tool)} | ${codes(journey.expect.map(item => item.class))} | ${condition(journey.args, journey.expect.map(item => item.class))} |`), '',
+    ...catalogue.journeys.map(journey => `| ${code(journey.id)} | ${code(journey.tool)} | ${codes(journey.expect.map(item => item.class))} | ${condition(journey.tool, journey.args, journey.expect.map(item => item.class))} |`), '',
     'Verification modules: ' + codes(catalogue.fixtureFiles) + '.', '',
     '### Resource templates', '',
     '| Name | Template | Scope | Classes |',
