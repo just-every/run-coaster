@@ -7660,7 +7660,7 @@
       "executable": false
     },
     "tests/journeys/screens-card-chases.mjs": {
-      "sha256": "185dcb23bc98c24c02e2b300994f63ac12bf5eab46ed8217608cd6778125476e",
+      "sha256": "ae8a38b99dd583ff0f926ded2e2c17052c4203ce05382a30e42191e9de03e040",
       "executable": false
     },
     "tests/journeys/screens-cash-attachment.mjs": {
