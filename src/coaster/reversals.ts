@@ -1,6 +1,6 @@
 import { all, authority, commit, type Sql } from './session';
 import { can } from './permissions';
-import { event } from './events';
+import { event, queueExpenseAlert } from './events';
 import { claimState, loadClaim } from './claims';
 import { loadBatch } from './batches';
 import { now, optionalText, requireThat, type Actor, type Data } from './types';
@@ -74,9 +74,13 @@ export async function unapproveClaim(db: D1Database, actor: Actor, id: string, b
       ...(resolved ? insertTasks(db,'claim',claim.id,claim.revision+1,0,0,resolved.tasks) : []),
       ...(chain ? [freezeChain(db, claim.id, claim.revision + 1, chain.chain_id, chain.steps)] : []),
       db.prepare("UPDATE c_claims SET status='submitted',revision=?,approver_email=?,on_behalf_of=?,batch_id=NULL,version=version+1,updated_at=? WHERE id=?").bind(claim.revision + 1, approver, onBehalfOf, at, claim.id),
+      queueExpenseAlert(db, 'submitted', claim.id, resolved?.tasks.map(task => task.email) ?? (approver ? [approver] : []), at),
     );
   } else {
-    writes.push(db.prepare("UPDATE c_claims SET status='returned',batch_id=NULL,version=version+1,updated_at=? WHERE id=?").bind(at, claim.id));
+    writes.push(
+      db.prepare("UPDATE c_claims SET status='returned',batch_id=NULL,version=version+1,updated_at=? WHERE id=?").bind(at, claim.id),
+      queueExpenseAlert(db, 'returned', claim.id, [claim.employee_email], at),
+    );
   }
   writes.push(event(db, actor, 'claim-unapproved', { claim: claim.id, batch: batch?.id }, { revision: claim.revision, reason, to: b.to, approvedBy: approval.actor_email, onBehalfOf: approval.on_behalf_of }));
   await commit(db, all(authority(actor, role), ...state), writes);

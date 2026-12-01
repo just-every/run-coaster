@@ -1,5 +1,5 @@
 import { all, authority, commit, guard, need } from './session';
-import { event } from './events';
+import { event, queueExpenseAlert } from './events';
 import { email, isoDate, now, requireThat, uid, type Actor, type Data } from './types';
 
 /** Today's date in the business's time zone, as YYYY-MM-DD. */
@@ -61,7 +61,7 @@ export async function queueMoves(db: D1Database, actor: Actor, address: string, 
  if (!manager || !await activeManager(db, manager)) return [];
  const successor=await db.prepare('SELECT is_manager,is_finance FROM c_members WHERE email=? AND active=1').bind(manager).first<{is_manager:number;is_finance:number}>();
  const tasks=(await db.prepare("SELECT t.*,c.version,c.employee_email FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision WHERE t.email=? AND t.status='waiting' AND c.status='submitted' UNION ALL SELECT t.*,r.version,r.employee_email FROM c_workflow_tasks t JOIN c_requests r ON t.kind='request' AND r.id=t.record_id AND t.revision=1 WHERE t.email=? AND t.status='waiting' AND r.status='submitted'").bind(address,address).all<Data>()).results;
- const writes:D1PreparedStatement[]=[];
+ const writes:D1PreparedStatement[]=[],at=now();
  for(const task of tasks) {
   if(task.employee_email===manager || !(task.role==='finance'?successor?.is_finance:successor?.is_manager))continue;
   const duplicate=await db.prepare("SELECT 1 FROM c_workflow_tasks WHERE kind=? AND record_id=? AND revision=? AND status='waiting' AND email=? AND slot<>?").bind(task.kind,task.record_id,task.revision,manager,task.slot).first();
@@ -70,14 +70,16 @@ export async function queueMoves(db: D1Database, actor: Actor, address: string, 
   writes.push(
    guard(db,{sql:`EXISTS(SELECT 1 FROM ${table} WHERE id=? AND version=? AND status='submitted') AND EXISTS(SELECT 1 FROM c_members WHERE email=? AND active=1 AND is_${task.role}=1)`,params:[task.record_id,task.version,manager]}),
    db.prepare('UPDATE c_workflow_tasks SET email=?,on_behalf_of=NULL WHERE kind=? AND record_id=? AND revision=? AND slot=?').bind(manager,task.kind,task.record_id,task.revision,task.slot),
-   db.prepare(`UPDATE ${table} SET approver_email=CASE WHEN approver_email=? THEN ? ELSE approver_email END,on_behalf_of=CASE WHEN approver_email=? THEN NULL ELSE on_behalf_of END,version=version+1,updated_at=? WHERE id=?`).bind(address,manager,address,now(),task.record_id),
+   db.prepare(`UPDATE ${table} SET approver_email=CASE WHEN approver_email=? THEN ? ELSE approver_email END,on_behalf_of=CASE WHEN approver_email=? THEN NULL ELSE on_behalf_of END,version=version+1,updated_at=? WHERE id=?`).bind(address,manager,address,at,task.record_id),
    event(db,actor,'workflow-review-reassigned',task.kind==='claim'?{claim:task.record_id}:{},{kind:task.kind,record:task.record_id,from:address,to:manager,slot:task.slot,role:task.role,reason:'Approver deactivated'}),
+   ...(task.kind==='claim'?[queueExpenseAlert(db,'submitted',task.record_id,[manager],at)]:[]),
   );
  }
  const waiting=await db.prepare("SELECT id FROM c_claims WHERE approver_email=? AND status='submitted' AND employee_email<>? AND NOT EXISTS(SELECT 1 FROM c_workflow_tasks t WHERE t.kind='claim' AND t.record_id=c_claims.id AND t.revision=c_claims.revision)").bind(address,manager).all<{id:string}>();
  writes.push(...waiting.results.flatMap(c=>[
-  db.prepare("UPDATE c_claims SET approver_email=?,on_behalf_of=NULL,version=version+1,updated_at=? WHERE id=? AND status='submitted'").bind(manager,now(),c.id),
+  db.prepare("UPDATE c_claims SET approver_email=?,on_behalf_of=NULL,version=version+1,updated_at=? WHERE id=? AND status='submitted'").bind(manager,at,c.id),
   event(db,actor,'claim-reassigned',{claim:c.id},{from:address,to:manager,reason:'Approver deactivated'}),
+  queueExpenseAlert(db,'submitted',c.id,[manager],at),
  ]));
  const requests=await db.prepare("SELECT id FROM c_requests WHERE approver_email=? AND status='submitted' AND employee_email<>? AND workflow IS NULL").bind(address,manager).all<{id:string}>();
  writes.push(...requests.results.flatMap(r=>[

@@ -4,7 +4,8 @@ import { claimNumber } from './claims';
 import { ruleEvent, type ExpenseAlertKind } from './events';
 import { expectedAt, feedDate } from './feeds/calendar.mjs';
 import { localHour, quietHour, type runReminders, type OpenReminder } from './reminders';
-import { notDeactivated } from './session';
+import { MATRIX } from './permissions';
+import { holds, notDeactivated } from './session';
 import { uid } from './types';
 
 type PendingAlert = {
@@ -15,15 +16,32 @@ type PendingAlert = {
   timezone: string | null; quiet_from: number | null; quiet_until: number | null; version: number;
 };
 
-// A queued submission still belongs to its routed reviewer after a decision,
-// provided the reviewer can still open the claim and holds the relevant role.
+const ownerRole = "EXISTS(SELECT 1 FROM oa_operators o WHERE lower(o.email)=m.email AND o.role='owner' AND o.status='active')";
+const readsAll = MATRIX.readAll.map(role => role === 'owner' ? ownerRole : holds(role, 'm')).join(' OR ');
+const reviewerTasks = "t.kind='claim' AND t.record_id=c.id AND t.revision=c.revision";
+// A reminder can include a claim title. Its recipient must still be able to
+// see the claim, including a reviewer who was asked a question before a retraction.
+const seesClaim = `(c.employee_email=m.email OR (c.status<>'draft' AND (
+  (${holds('manager', 'm')} AND m.email IN (c.approver_email,c.on_behalf_of)) OR ${readsAll}
+  OR EXISTS(SELECT 1 FROM c_workflow_tasks t WHERE ${reviewerTasks} AND m.email IN (t.email,t.on_behalf_of))
+)))`;
+// A queued submission still belongs to its routed reviewer after a decision on
+// the same revision, provided they hold the relevant role.
 const currentRecipient = `m.active=1 AND ${notDeactivated('m.email')} AND CASE a.kind
-  WHEN 'reminder' THEN 1
-  WHEN 'submitted' THEN c.status<>'draft' AND (
-    EXISTS(SELECT 1 FROM c_workflow_tasks t WHERE t.kind='claim' AND t.record_id=c.id AND t.revision=c.revision
+  WHEN 'reminder' THEN ${seesClaim}
+    AND EXISTS(SELECT 1 FROM c_reminder_items r WHERE r.key=a.reminder_key AND r.claim_id=c.id AND r.person=m.email)
+    AND NOT EXISTS(SELECT 1 FROM c_reminders s WHERE s.key=a.reminder_key AND
+      (s.step=a.reminder_step OR (a.reminder_key NOT LIKE 'card-evidence:%' AND s.step>a.reminder_step)))
+    AND NOT EXISTS(SELECT 1 FROM c_expense_alerts newer WHERE newer.reminder_key=a.reminder_key
+      AND a.reminder_key NOT LIKE 'card-evidence:%' AND newer.reminder_step>a.reminder_step)
+    AND (a.reminder_key NOT LIKE 'question:%' OR EXISTS(
+      SELECT 1 FROM c_comments q WHERE q.id=substr(a.reminder_key,10) AND q.claim_id=c.id AND q.asks_email=m.email
+      AND NOT EXISTS(SELECT 1 FROM c_comments r WHERE r.parent_id=q.id AND m.email IN (r.author_email,r.on_behalf_of))))
+  WHEN 'submitted' THEN a.claim_revision=c.revision AND c.status<>'draft' AND (
+    EXISTS(SELECT 1 FROM c_workflow_tasks t WHERE ${reviewerTasks}
       AND t.email=m.email AND ((t.role='manager' AND m.is_manager=1) OR (t.role='finance' AND m.is_finance=1)))
     OR (m.is_manager=1 AND c.approver_email=m.email AND NOT EXISTS(
-      SELECT 1 FROM c_workflow_tasks t WHERE t.kind='claim' AND t.record_id=c.id AND t.revision=c.revision)))
+      SELECT 1 FROM c_workflow_tasks t WHERE ${reviewerTasks})))
   ELSE c.employee_email=m.email END`;
 
 /** Deliver at the first hourly pass outside personal quiet hours. A digest
@@ -69,6 +87,10 @@ export async function deliverExpenseAlerts(env: Bindings, at: Date, reminders: A
 async function deliver(env: Bindings, at: string, day: string | null, alerts: PendingAlert[], open: Map<string, OpenReminder>) {
   const db = env.DB, [first] = alerts, id = uid();
   const ids = JSON.stringify(alerts.map(alert => alert.id));
+  const versions = JSON.stringify(Object.fromEntries(alerts.flatMap(alert => {
+    const reminder = alert.reminder_key && open.get(alert.reminder_key);
+    return reminder ? [[alert.id, reminder.version]] : [];
+  })));
   // Reserve every row in the same transaction. A competing run either wins
   // that reservation or sees it and leaves the provider alone. A crash after
   // reservation leaves an uncertain attempt, which must not be sent again.
@@ -78,9 +100,10 @@ async function deliver(env: Bindings, at: string, day: string | null, alerts: Pe
       WHERE (SELECT COUNT(*) FROM c_expense_alerts a JOIN c_members m ON m.member_id=a.member_id
         JOIN c_claims c ON c.id=a.claim_id LEFT JOIN c_expense_alert_preferences p ON p.member_id=m.member_id
         WHERE a.id IN (SELECT value FROM json_each(?)) AND a.delivery_id IS NULL AND COALESCE(p.version,0)=?
+          AND (a.kind<>'reminder' OR EXISTS(SELECT 1 FROM json_each(?) v WHERE v.key=a.id AND v.value=c.version))
           AND ${currentRecipient})=?
         AND NOT EXISTS(SELECT 1 FROM c_expense_alert_deliveries WHERE member_id=? AND digest_day>=?)
-      ON CONFLICT DO NOTHING RETURNING id`).bind(id, first.member_id, day, at, ids, first.version, alerts.length, first.member_id, day),
+      ON CONFLICT DO NOTHING RETURNING id`).bind(id, first.member_id, day, at, ids, first.version, versions, alerts.length, first.member_id, day),
     db.prepare(`UPDATE c_expense_alerts SET delivery_id=? WHERE id IN (SELECT value FROM json_each(?))
       AND EXISTS(SELECT 1 FROM c_expense_alert_deliveries WHERE id=?)`).bind(id, ids, id),
   ]);

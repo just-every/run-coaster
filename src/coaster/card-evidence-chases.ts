@@ -8,7 +8,7 @@ import type { Data } from './types';
 export async function cardEvidenceChases(db: D1Database, settings: Business) {
   const policy = await policyConfiguration(db, settings, await categories(db));
   const rows = (await db.prepare(`SELECT ch.id,ch.posted_on,i.id AS item,i.receipt_id,i.description,i.fields,
-    c.id AS claim,c.number,c.title,c.employee_email,
+    c.id AS claim,c.version,c.number,c.title,c.employee_email,
     COALESCE((SELECT json_group_array(a.category_id) FROM c_allocations a WHERE a.item_id=i.id),'[]') AS allocations
     FROM c_card_charges ch JOIN c_items i ON i.card_charge_id=ch.id
     JOIN c_claims c ON c.id=i.claim_id JOIN c_members m ON m.email=c.employee_email
@@ -21,7 +21,7 @@ export async function cardEvidenceChases(db: D1Database, settings: Business) {
     const fields = [...new Set(required)].filter(name => !Object.hasOwn(values, name) || !values[name].trim());
     const missing = [...(!r.receipt_id ? ['receipt'] : []), ...(!r.description.trim() ? ['memo'] : []), ...fields];
     return missing.length ? [{ key: `card-evidence:${r.id}`, person: r.employee_email as string,
-      claim: r.claim as string, number: r.number as number, title: r.title as string,
+      claim: r.claim as string, version: r.version as number, number: r.number as number, title: r.title as string,
       action: 'Complete card expense evidence', postedOn: r.posted_on as string }] : [];
   });
 }

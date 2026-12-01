@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { agency, harness } from './harness.mjs'
+import { validateExpenseAlertArchive } from '../scripts/installer/expense-alert-archive.mjs'
 
-test('NOTIFY-001 personal email follows routed recipients, local quiet hours and a daily digest across hourly replay', async () => {
+function testWeek() {
   // D1 checks session expiry on its real clock. Use a future Monday and
-  // Tuesday with standard US time and no federal holidays.
+  // the following days with standard US time and no federal holidays.
   const year = new Date().getUTCFullYear() + 1
   const mondayDate = 8 + (8 - new Date(Date.UTC(year, 0, 8)).getUTCDay()) % 7
   const january = day => `${year}-01-${String(day).padStart(2, '0')}`
-  const monday = january(mondayDate), tuesday = january(mondayDate + 1)
+  return { purchase: january(2), monday: january(mondayDate), tuesday: january(mondayDate + 1), wednesday: january(mondayDate + 2) }
+}
+
+test('NOTIFY-001 personal email follows routed recipients, local quiet hours and a daily digest across hourly replay', async () => {
+  const { purchase, monday, tuesday } = testWeek()
   const h = await harness({ clock: Date.parse(monday + 'T12:00:00Z') })
   try {
     const t = await agency(h)
@@ -40,7 +45,7 @@ test('NOTIFY-001 personal email follows routed recipients, local quiet hours and
     const submit = async (title, cookie = t.sam) => {
       const draft = await h.post('claims', { title }, cookie)
       const edited = await h.post(`claims/${draft.id}/items`, {
-        version: draft.version, kind: 'mileage', date: january(2), merchant: title,
+        version: draft.version, kind: 'mileage', date: purchase, merchant: title,
         distance: '10', allocations: [{ category: t.c.car }],
       }, cookie)
       return h.post(`claims/${draft.id}/submit`, { version: edited.version }, cookie)
@@ -93,6 +98,68 @@ test('NOTIFY-001 personal email follows routed recipients, local quiet hours and
     const accepted = (await h.db.prepare('SELECT status,provider_message_id FROM c_expense_alert_deliveries').all()).results
     assert.equal(accepted.length, attempts.length)
     assert.ok(accepted.every(d => d.status === 'accepted' && d.provider_message_id))
+    const read = async table => (await h.db.prepare(`SELECT * FROM ${table}`).all()).results
+    const [claims, revisions] = await Promise.all([read('c_claims'), read('c_revisions')])
+    await validateExpenseAlertArchive(read, claims, revisions)
+    const swapped = async table => {
+      const rows = await read(table)
+      if (table === 'c_expense_alerts') rows.find(a => a.kind === 'returned').member_id = rows.find(a => a.kind === 'submitted').member_id
+      return rows
+    }
+    await assert.rejects(validateExpenseAlertArchive(swapped, claims, revisions), { code: 'coaster_expense_alerts' })
+  } finally {
+    await h.close()
+  }
+})
+
+test('NOTIFY-001 revised and reassigned submissions reach the current reviewer, and a quiet backlog sends only the latest open reminder', async () => {
+  const { purchase, monday, tuesday, wednesday } = testWeek()
+  const h = await harness({ clock: Date.parse(monday + 'T12:00:00Z') })
+  try {
+    const t = await agency(h)
+    const sam = 'sam@harbourfinch.example', priya = 'priya@harbourfinch.example', jordan = 'jordan@harbourfinch.example'
+    await h.post('settings/business', { name: 'Harbour & Finch Studio', currency: 'AUD', timezone: 'America/Chicago' })
+    await h.post('settings/reminders', { days: '1,2', quietFrom: '20', quietUntil: '10', escalateAfter: '' })
+    const defaults = (await h.get('state', t.sam)).expenseAlerts
+    for (const reviewer of [t.priya, t.jordan]) {
+      await h.post('settings/expense-alerts', { ...defaults, submissions: 'immediate', quietFrom: 0, quietUntil: 0 }, reviewer)
+    }
+    const draft = async title => {
+      const claim = await h.post('claims', { title }, t.sam)
+      return h.post(`claims/${claim.id}/items`, {
+        version: claim.version, kind: 'mileage', date: purchase, merchant: title,
+        distance: '10', allocations: [{ category: t.c.car }],
+      }, t.sam)
+    }
+    const submit = claim => h.post(`claims/${claim.id}/submit`, { version: claim.version }, t.sam)
+    const retract = claim => h.post(`claims/${claim.id}/retract`, { version: claim.version }, t.sam)
+    const revision = await submit(await retract(await submit(await draft('Revised trip'))))
+    const reassigned = await submit(await draft('Reassigned trip'))
+    await h.post(`claims/${reassigned.id}/reassign`, { version: reassigned.version, approver: jordan })
+    const retracted = await submit(await draft('Private again'))
+    await h.post(`claims/${retracted.id}/comments`, { body: 'Is this the right total?', asks: priya }, t.sam)
+    await retract(retracted)
+
+    const worker = await h.mf.getWorker()
+    const tick = async (at, copies = 1) => {
+      const before = h.messages.length
+      await Promise.all(Array.from({ length: copies }, () => worker.scheduled({ scheduledTime: new Date(at), cron: '17 * * * *' })))
+      return h.messages.slice(before)
+    }
+    const number = claim => `CL-${String(claim.number).padStart(4, '0')}`
+    const submissions = await tick(monday + 'T14:17:00Z', 2)
+    assert.deepEqual(submissions.map(m => [m.to[0], m.subject]).sort(), [
+      [jordan, `Claim submitted: ${number(reassigned)}`],
+      [priya, `Claim submitted: ${number(revision)}`],
+    ])
+    const early = await tick(tuesday + 'T14:17:00Z')
+    assert.ok(early.every(m => m.to[0] !== sam && !m.subject.includes(number(retracted))), 'quiet hours and lost claim access suppress the old mail')
+    const stillEarly = await tick(wednesday + 'T14:17:00Z')
+    assert.ok(stillEarly.every(m => m.to[0] !== sam && !m.subject.includes(number(retracted))))
+    const reminders = await tick(wednesday + 'T16:17:00Z', 2)
+    assert.deepEqual(reminders.map(m => [m.to, m.subject]), [[[sam], `Reminder: Submit ${number(retracted)}`]])
+    assert.match(reminders[0].text, /2 business days/)
+    assert.deepEqual(await tick(wednesday + 'T16:17:00Z'), [])
   } finally {
     await h.close()
   }

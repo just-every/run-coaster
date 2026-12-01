@@ -20,11 +20,14 @@ export type ExpenseAlertKind = 'submitted' | DecisionAlert | 'reminder';
 /** Queue alongside the guarded claim event, or once per reminder step. Resolve addresses
  * through this installation's people and keep only opaque member IDs in the outbox. */
 export function queueExpenseAlert(db: D1Database, kind: ExpenseAlertKind, claim: string, to: string[], at: string, reminder?: { key: string; step: number; age: number }) {
-  return db.prepare(`INSERT INTO c_expense_alerts(id,member_id,claim_id,kind,created_at,reminder_key,reminder_step,business_days)
-    SELECT lower(hex(randomblob(16))),m.member_id,?,?,?,?,?,?
+  return db.prepare(`INSERT INTO c_expense_alerts(id,member_id,claim_id,kind,created_at,reminder_key,reminder_step,business_days,claim_revision)
+    SELECT lower(hex(randomblob(16))),m.member_id,c.id,?,?,?,?,?,CASE WHEN ?='submitted' THEN c.revision END
     FROM c_members m LEFT JOIN c_expense_alert_preferences p ON p.member_id=m.member_id
+    JOIN c_claims c ON c.id=?
     WHERE m.active=1 AND m.email IN (SELECT value FROM json_each(?))
       AND CASE ? WHEN 'submitted' THEN p.submissions<>'off' WHEN 'reminder' THEN 1 ELSE p.decisions<>'off' END
+      AND (?<>'submitted' OR NOT EXISTS(SELECT 1 FROM c_expense_alerts a
+        WHERE a.kind='submitted' AND a.claim_id=c.id AND a.claim_revision=c.revision AND a.member_id=m.member_id))
     ON CONFLICT(reminder_key,reminder_step) DO NOTHING`)
-    .bind(claim, kind, at, reminder?.key ?? null, reminder?.step ?? null, reminder?.age ?? null, JSON.stringify(to), kind);
+    .bind(kind, at, reminder?.key ?? null, reminder?.step ?? null, reminder?.age ?? null, kind, claim, JSON.stringify(to), kind, kind);
 }
