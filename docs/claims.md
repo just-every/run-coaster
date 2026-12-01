@@ -65,7 +65,7 @@ The owner can review optional AI costs in Settings before enabling receipt readi
 
 Generated from the Status table in [CONTRACT.md](https://github.com/just-every/run-coaster/blob/main/CONTRACT.md). That source retains the acceptance requirements, current evidence and remaining work for each clause.
 
-**117 clauses: 60 done, 36 partial, 21 missing.**
+**117 clauses: 60 done, 37 partial, 20 missing.**
 
 | Clause | Title | Kind | Status |
 | --- | --- | --- | --- |
@@ -131,7 +131,7 @@ Generated from the Status table in [CONTRACT.md](https://github.com/just-every/r
 | PAY-005 | Reimbursing employees outside the US | target | missing |
 | ACCT-001 | QuickBooks Online two-way sync | target | missing |
 | ACCT-002 | Xero two-way sync | target | missing |
-| ACCT-003 | Pantry sync | target | missing |
+| ACCT-003 | Pantry sync | target | partial |
 | ACCT-004 | NetSuite and Sage Intacct | target | missing |
 | ACCT-005 | Exports alongside live sync | target | done |
 | ACCT-006 | Posting integrity and close | target | missing |

@@ -13,7 +13,7 @@ import { pantryOrigin, writeRecord } from './network';
 const approved = ['approved', 'batched', 'reimbursed'];
 type Candidate = {
   charge: string; card: string; item: string; claim: string; revision: number; claimVersion: number;
-  snapshot: string; currentReceipt: string | null;
+  snapshot: string; currentReceipt: string | null; currency: string;
 };
 type Posting = {
   charge_id: string; claim_id: string; revision: number; receipt_id: string | null; origin: string;
@@ -81,6 +81,7 @@ async function postPurchase(env: Bindings, linked: Connection, token: string, cr
     requireThat(await db.prepare(`SELECT 1 WHERE ${gate.sql}`).bind(...gate.params).first(), 'The claim or Pantry connection changed.', 409);
   };
   try {
+    requireThat(candidate.currency === linked.currency, 'Confirm the matching company currency in the Pantry connection.', 409);
     const item = JSON.parse(candidate.snapshot).items.find((i: Data) => i.id === candidate.item);
     requireThat(item?.card_charge_id === charge && (item.card_liability ?? 'company') === 'company', 'The approved revision does not contain this company-card purchase.', 409);
     if (job?.journal_body) {
@@ -147,7 +148,7 @@ export async function runPantryPosting(env: Bindings, at: Date) {
   } catch { return; }
   const credentialHash = await sha256Hex(token);
   const candidates = (await db.prepare(`SELECT ch.id AS charge,ch.card_id AS card,i.id AS item,i.receipt_id AS currentReceipt,
-    c.id AS claim,c.version AS claimVersion,c.revision,r.snapshot
+    c.id AS claim,c.version AS claimVersion,c.revision,c.currency,r.snapshot
     FROM c_card_charges ch JOIN c_items i ON i.card_charge_id=ch.id AND i.id=ch.item_id
       JOIN c_claims c ON c.id=i.claim_id JOIN c_revisions r ON r.claim_id=c.id AND r.revision=c.revision
       LEFT JOIN c_pantry_postings p ON p.charge_id=ch.id

@@ -1,6 +1,7 @@
 CREATE TABLE c_pantry_connection (
   id INTEGER PRIMARY KEY CHECK(id=1),
   origin TEXT NOT NULL,
+  currency TEXT NOT NULL,
   token_sealed TEXT,
   version INTEGER NOT NULL
 );
@@ -27,5 +28,9 @@ CREATE TABLE c_pantry_postings (
   posted_at TEXT,
   last_error TEXT,
   attempted_at TEXT NOT NULL,
-  version INTEGER NOT NULL
+  version INTEGER NOT NULL,
+  CHECK((journal_body IS NULL AND credential_hash IS NULL AND receipt_id IS NULL)
+     OR (journal_body IS NOT NULL AND credential_hash IS NOT NULL AND receipt_id IS NOT NULL)),
+  CHECK(document_id IS NULL OR journal_id IS NOT NULL),
+  CHECK((posted_at IS NULL)=(document_id IS NULL))
 );

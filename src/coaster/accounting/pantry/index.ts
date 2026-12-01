@@ -1,13 +1,14 @@
 import type { Bindings } from '../../../auth.server';
 import { event } from '../../events';
 import { can, needRow, rowAuthority, type Row } from '../../permissions';
-import { seal } from '../../public-api/crypto';
+import { recentProviderSignIn } from '../../provider-step-up';
+import { seal, unseal } from '../../public-api/crypto';
 import { all, commit, sha256Hex, type Sql } from '../../session';
-import { requireThat, text, type Actor, type Data } from '../../types';
+import { Fault, requireThat, text, type Actor, type Data } from '../../types';
 import { pantryOrigin, pantryRequest } from './network';
 
-export type Connection = { origin: string; token_sealed: string | null; version: number };
-export const connection = (db: D1Database) => db.prepare('SELECT origin,token_sealed,version FROM c_pantry_connection WHERE id=1').first<Connection>();
+export type Connection = { origin: string; currency: string; token_sealed: string | null; version: number };
+export const connection = (db: D1Database) => db.prepare('SELECT origin,currency,token_sealed,version FROM c_pantry_connection WHERE id=1').first<Connection>();
 export const connectionState = (version: number): Sql => ({
   sql: 'COALESCE((SELECT version FROM c_pantry_connection WHERE id=1),0)=?', params: [version],
 });
@@ -24,7 +25,7 @@ export async function pantryStatus(db: D1Database, actor: Actor) {
   const [linked, mappings, cards, postings] = await Promise.all([
     connection(db),
     db.prepare('SELECT kind,source,account_id FROM c_pantry_mappings ORDER BY kind,source').all(),
-    db.prepare("SELECT id,issuer,last4 FROM c_cards ORDER BY issuer,last4").all(),
+    db.prepare('SELECT id,issuer,last4 FROM c_cards ORDER BY issuer,last4').all(),
     db.prepare(`SELECT p.charge_id,p.claim_id,p.journal_id,p.document_id,p.posted_at,p.last_error,c.number
       FROM c_pantry_postings p LEFT JOIN c_claims c ON c.id=p.claim_id ORDER BY p.posted_at IS NULL DESC,p.attempted_at DESC,p.charge_id LIMIT 30`).all(),
   ]);
@@ -33,10 +34,15 @@ export async function pantryStatus(db: D1Database, actor: Actor) {
 }
 
 export async function connectPantry(env: Bindings, actor: Actor, b: Data) {
-  const auth = nativeAuthority(actor, 'connections'), db = env.DB;
+  const auth = all(nativeAuthority(actor, 'connections'), await recentProviderSignIn(env, actor, 'connecting Pantry'));
+  const db = env.DB;
   requireThat(b.consent === true, 'Confirm sending approved card purchases and receipts to this Pantry company');
   const linked = await connection(db);
   requireThat(b.version === (linked?.version ?? 0), 'Pantry settings changed; reload', 409);
+  const currency = text(b.currency, 'Pantry company currency', 3);
+  const businessCurrency: Sql = { sql: 'EXISTS(SELECT 1 FROM c_business WHERE currency=?)', params: [currency] };
+  requireThat(await db.prepare(`SELECT 1 WHERE ${businessCurrency.sql}`).bind(currency).first(),
+    'Confirm that the Pantry company uses the same currency as Coaster', 409);
   const origin = pantryOrigin(env, b.origin), token = text(b.credential, 'Pantry integration credential', 512);
   requireThat(/^[!-~]+$/.test(token), 'Enter a valid Pantry integration credential');
   requireThat(!linked || linked.origin === origin, 'Reconnect the same Pantry installation to preserve posting identities', 409);
@@ -44,13 +50,12 @@ export async function connectPantry(env: Bindings, actor: Actor, b: Data) {
   const sameCredential: Sql = { sql: 'NOT EXISTS(SELECT 1 FROM c_pantry_postings WHERE posted_at IS NULL AND credential_hash<>?)', params: [hash] };
   requireThat(await db.prepare(`SELECT 1 WHERE (${auth.sql}) AND (${sameCredential.sql})`).bind(...auth.params, ...sameCredential.params).first(),
     'Connection authority changed or an outstanding posting needs its original Pantry credential', 409);
-  const state = await pantryRequest(origin, token, 'state') as { accounts?: unknown } | null;
-  requireThat(Array.isArray(state?.accounts), 'This URL did not return the Pantry accounts catalog', 502);
+  await accountChoices(origin, token);
   const sealed = await seal(env.SESSION_SECRET, tokenContext(origin), token);
-  await commit(db, all(auth, connectionState(b.version), sameCredential), [
-    db.prepare(`INSERT INTO c_pantry_connection(id,origin,token_sealed,version) VALUES(1,?,?,1)
-      ON CONFLICT(id) DO UPDATE SET token_sealed=excluded.token_sealed,version=version+1`).bind(origin, sealed),
-    event(db, actor, 'pantry-connected', {}, { origin }),
+  await commit(db, all(auth, connectionState(b.version), sameCredential, businessCurrency), [
+    db.prepare(`INSERT INTO c_pantry_connection(id,origin,currency,token_sealed,version) VALUES(1,?,?,?,1)
+      ON CONFLICT(id) DO UPDATE SET currency=excluded.currency,token_sealed=excluded.token_sealed,version=version+1`).bind(origin, currency, sealed),
+    event(db, actor, 'pantry-connected', {}, { origin, currency }),
   ]);
   return pantryStatus(db, actor);
 }
@@ -65,13 +70,42 @@ export async function disconnectPantry(db: D1Database, actor: Actor, b: Data) {
   return pantryStatus(db, actor);
 }
 
-export async function mapPantry(db: D1Database, actor: Actor, b: Data) {
-  const auth = nativeAuthority(actor, 'sync'), linked = await connection(db);
+async function accountChoices(origin: string, token: string) {
+  const state = await pantryRequest(origin, token, 'state') as { accounts?: Record<string, unknown>[] } | null;
+  requireThat(Array.isArray(state?.accounts), 'This URL did not return the Pantry accounts catalog', 502);
+  return state.accounts.flatMap(a => {
+    if (typeof a?.id !== 'string' || [false, 0].includes((a.active ?? a.is_active) as boolean | number)) return [];
+    return [{ id: a.id, name: typeof a.name === 'string' ? a.name : a.id, code: typeof a.code === 'string' ? a.code : '',
+      type: typeof a.type === 'string' ? a.type.toLowerCase() : '' }];
+  });
+}
+
+async function connectedAccounts(env: Bindings, linked: Connection, auth: Sql) {
+  requireThat(linked.token_sealed, 'Connect Pantry first', 409);
+  let token: string;
+  try { token = await unseal(env.SESSION_SECRET, tokenContext(linked.origin), linked.token_sealed); }
+  catch { throw new Fault(409, 'Reconnect Pantry in this Coaster installation'); }
+  const gate = all(auth, connectionState(linked.version));
+  requireThat(await env.DB.prepare(`SELECT 1 WHERE ${gate.sql}`).bind(...gate.params).first(), 'Pantry settings or your access changed; reload', 409);
+  return accountChoices(pantryOrigin(env, linked.origin), token);
+}
+
+export async function pantryAccounts(env: Bindings, actor: Actor) {
+  const auth = nativeAuthority(actor, 'sync'), linked = await connection(env.DB);
+  requireThat(linked, 'Connect Pantry first', 409);
+  return { accounts: await connectedAccounts(env, linked, auth) };
+}
+
+export async function mapPantry(env: Bindings, actor: Actor, b: Data) {
+  const db = env.DB, auth = nativeAuthority(actor, 'sync'), linked = await connection(db);
   requireThat(linked?.token_sealed && b.version === linked.version, 'Connect Pantry or reload the current mapping', 409);
   requireThat(b.kind === 'expense' || b.kind === 'card', 'Choose an expense code or a company card');
   const source = text(b.source, b.kind === 'expense' ? 'Coaster account code' : 'Coaster card', 100);
   const account = text(b.accountId, 'Pantry account ID', 200);
-  const guards = b.kind === 'card' ? [{ sql: "EXISTS(SELECT 1 FROM c_cards WHERE id=?)", params: [source] }] : [];
+  const choice = (await connectedAccounts(env, linked, auth)).find(a => a.id === account);
+  requireThat(choice, 'Choose an active account from the connected Pantry company');
+  requireThat(b.kind !== 'card' || !choice.type || choice.type === 'liability', 'Choose a Pantry liability account for this card');
+  const guards = b.kind === 'card' ? [{ sql: 'EXISTS(SELECT 1 FROM c_cards WHERE id=?)', params: [source] }] : [];
   await commit(db, all(auth, connectionState(linked.version), ...guards), [
     db.prepare('INSERT INTO c_pantry_mappings(kind,source,account_id) VALUES(?,?,?) ON CONFLICT(kind,source) DO UPDATE SET account_id=excluded.account_id').bind(b.kind, source, account),
     db.prepare('UPDATE c_pantry_connection SET version=version+1 WHERE id=1'),

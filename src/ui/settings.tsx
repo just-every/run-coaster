@@ -20,6 +20,7 @@ import { EscalationChains } from './escalation-chains';
 import { CardReconciliation } from './card-reconciliation';
 import { CodingSettings, CategoryAccountField } from './coding';
 import { QuickBooks } from './quickbooks';
+import { Pantry } from './pantry';
 import { PayrollSettings } from './payroll';
 import { BankPeople, BankProviders, MyBank } from './bank';
 import { AutomaticCoding } from './automatic-coding';
@@ -82,7 +83,7 @@ export function Settings({ state, reload }: ViewProps) {
         <Field label="Escalate after (business days)" name="escalateAfter" inputMode="numeric" required={false} defaultValue={b.escalation_days == null ? '' : String(b.escalation_days)} hint="After the last reminder, to the person's manager, then the same again to finance; empty turns escalation off" />
       </Form>
     </Section>}
-    {b && !state.actor.delegate && (admin || roles.finance || roles.bookkeeper) && <><QuickBooks state={state} /><Desktop state={state} /></>}
+    {b && !state.actor.delegate && (admin || roles.finance || roles.bookkeeper) && <><QuickBooks state={state} /><Desktop state={state} /><Pantry state={state} /></>}
     {b && roles.employee && !state.actor.delegate && <MyBank name={state.actor.name} />}
     {b && (owner || roles.finance) && !state.actor.delegate && <BankPeople />}
     {b && owner && !state.actor.delegate && <BankProviders />}

@@ -74,7 +74,7 @@
     "Moving money or payment files",
     "Payroll and travel booking",
     "OCR or model receipt reading",
-    "Accounting transaction posting",
+    "Ledger posting beyond approved Pantry company-card purchases",
     "Tax determination"
   ],
   "externals": [
@@ -134,6 +134,19 @@
         "The Intuit app client id, callback, accounting OAuth scope and session-bound random state in the authorization request",
         "Authorization code, app credentials and rotating tokens exchanged with Intuit; tokens sealed in D1 and excluded from archives",
         "Authenticated metadata GET queries for accounts, classes, locations (QuickBooks Department), customers/projects and vendors; no expense, receipt, employee or payment payload is sent"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "pantry-card-purchases",
+      "required": false,
+      "requiredWhen": "An owner, admin or finance person explicitly connects the company's Pantry installation",
+      "why": "Read account choices and post final-approved company-card purchases with original receipts on the hourly run (ACCT-003). Disconnect stops future requests.",
+      "data": [
+        "The scoped Pantry credential is sent only to the configured Pantry origin. It is encrypted in Coaster's database and excluded from archives.",
+        "Journal request sends purchase date, mapped account IDs, amounts and an opaque Coaster charge reference",
+        "Document request sends the receipt's original name, media type and bytes and the Pantry journal ID",
+        "Both writes send stable opaque idempotency keys. Coaster keeps the returned journal and document IDs and an audit history."
       ],
       "adapters": []
     },

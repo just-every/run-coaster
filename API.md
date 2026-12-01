@@ -646,3 +646,17 @@ request or its own native card entry, and refuses an own closed entry with 409.
 Native period fixtures qualify this comparison only. Connected-provider period
 close, dated reversal and replacement posting remain ACCT-006 work; no provider
 reversal is performed by this native correction door.
+
+## Pantry company-card posting (ACCT-003)
+
+The native session endpoints below are relative to
+`/api/coaster/accounting/pantry`. See [Pantry setup](PANTRY.md) for the
+credential scopes and hourly posting behavior.
+
+| Method and path | Role | Input or result |
+| --- | --- | --- |
+| `GET /` | owner, admin, finance, bookkeeper | Connection state, card and account mappings, recent posting outcomes |
+| `POST /connect` | owner, admin, finance with a recent sign-in | `{version, origin, currency, credential, consent:true}` |
+| `GET /accounts` | owner, finance, bookkeeper | Active accounts in the connected Pantry company |
+| `POST /mappings` | owner, finance, bookkeeper | `{version, kind, source, accountId}`. Use `expense` with a Coaster account code or `card` with a Coaster card ID. |
+| `POST /disconnect` | owner, admin, finance | `{version, consent:true}` |
