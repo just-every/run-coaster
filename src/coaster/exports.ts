@@ -89,6 +89,8 @@ const localDate = (iso: string, timezone: string) => new Intl.DateTimeFormat('en
 async function render(db: D1Database, batches: Batch[], kind: Kind, format: string, template: string | undefined, origin: string) {
   requireThat(['csv', 'xlsx', 'iif'].includes(format), 'Unknown export format', 404);
   requireThat(format !== 'iif' || kind === 'accounting', 'IIF carries the accounting lines only', 404);
+  requireThat(format !== 'iif' || new Set(batches.map(b => b.entity_id)).size <= 1,
+    'This period includes multiple legal entities. Download each batch’s IIF to import it into the right company.', 409);
   const rows = (await Promise.all(batches.map(b => batchRows(db, b, kind, origin)))).flat();
   if (format === 'iif') {
     const timezone = (await business(db))?.timezone ?? 'UTC';

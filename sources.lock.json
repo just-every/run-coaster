@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "7d3cb9c7eb9f4e22a06b497303a0982e4492fcafe53aad6d71729c63f6c09f12",
+      "sha256": "856be65c85a76d5d0ef303adf43278c4e8cfba995d293a714c3de8266b246fcf",
       "executable": false
     },
     "base-copies.json": {
@@ -1752,7 +1752,7 @@
       "executable": false
     },
     "src/coaster/exports.ts": {
-      "sha256": "22208068765bf516ff17f19d8d2fd1f1b232ed5ab99c9d628528412f923a39dc",
+      "sha256": "79aa277cbc1b17512bebf4035f98a23a80762bd46ee3010b1f0e82688d98c072",
       "executable": false
     },
     "src/coaster/feeds/calendar.d.mts": {
@@ -5348,7 +5348,7 @@
       "executable": false
     },
     "tests/coaster-legal-entities.test.mjs": {
-      "sha256": "2b6e3563d83e574a20defd904e3ac557b530c13e7a0c8b8d8c1976992a8cdc2e",
+      "sha256": "fcca6e4198b24dae090713b71dcdc60c76c6bf6b177b4336638361b96fc69a18",
       "executable": false
     },
     "tests/coaster-mail-off.test.mjs": {
@@ -7532,7 +7532,7 @@
       "executable": false
     },
     "tests/journeys/browser-legal-entities.mjs": {
-      "sha256": "e5b90674d111628931d59ea7dc920e40f51dd6c30c8549135e814ed35735defb",
+      "sha256": "2116e3af71ab539f302e66538ba3aee4df0452a31f6037a5927c397573f6815a",
       "executable": false
     },
     "tests/journeys/browser-matching.mjs": {

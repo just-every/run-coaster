@@ -63,6 +63,8 @@ Assignment changes affect new claims. Existing claims keep their entity.
 The installation's QuickBooks Desktop posting and Gusto payroll connection use
 primary-entity records only. For other entities, use the batch files to pay
 through the appropriate provider, then record the payment in Coaster.
+QuickBooks IIF exports are limited to one entity per file. For periods that
+include multiple entities, download the IIF for each batch individually.
 
 ## Company-agent door
 

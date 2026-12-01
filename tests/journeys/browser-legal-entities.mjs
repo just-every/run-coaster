@@ -66,9 +66,11 @@ export async function runLegalEntitiesJourney() {
     await spend.getByLabel('Spent until', { exact: true }).fill('2026-06-30')
     await spend.getByRole('button', { name: 'Show spend', exact: true }).click()
     for (const [i, name] of names.entries()) {
-      const group = spend.getByRole('row').filter({ has: spend.getByRole('button', { name, exact: true }) })
+      const group = spend.getByRole('row').filter({ has: finance.page.getByRole('button', { name, exact: true }) })
       await group.getByText(i === 0 ? 'AUD 8.80' : 'AUD 9.68', { exact: true }).first().waitFor()
     }
+    await spend.getByRole('button', { name: names[0], exact: true }).click()
+    await spend.getByRole('cell', { name: claims[0].title, exact: true }).waitFor()
     await navigate(finance.page, 'Batches')
     await finance.page.getByLabel('Legal entity', { exact: true }).selectOption({ label: names[0] })
     const approved = finance.page.getByRole('table', { name: 'Approved claims' })
