@@ -25,7 +25,7 @@ export async function harness(options = {}) {
 }
 
 const workerBundles = new Map()
-async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge, qboEdge, aiEdge, gustoEdge, plaidEdge, stripeEdge, clock, existingDatabase = false, persistencePath, databaseId, hosted = false, bindings = {} } = {}) {
+async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge, qboEdge, aiEdge, gustoEdge, plaidEdge, stripeEdge, clock, existingDatabase = false, persistencePath, databaseId, migrationDirectory = 'migrations/core', hosted = false, bindings = {} } = {}) {
   const port = await freePort(), origin = `http${hosted ? 's' : ''}://127.0.0.1:${port}`, dir = persistencePath ?? await mkdtemp(join(tmpdir(), 'coaster-test-'))
   let bundle = workerBundles.get(clock)
   if (!bundle) { bundle = await build({ entryPoints: ['tests/coaster-worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', mainFields: ['module', 'main'], conditions: ['workerd', 'worker', 'browser'], ...(clock === undefined ? {} : { banner: { js: `const NativeDate=globalThis.Date; globalThis.Date=class extends NativeDate { constructor(...args) { if(args.length)super(...args); else super(${clock}); } static now() { return ${clock}; } };` } }), external: ['node:*', 'cloudflare:*'], target: 'es2023', plugins: [heifEsbuildPlugin()] }); workerBundles.set(clock, bundle) }
@@ -54,8 +54,8 @@ async function startHarness({ identityProvider, fxRates, d1Barrier, webhookEdge,
   try {
     const db = await mf.getD1Database('DB')
     if (!existingDatabase && persistencePath) await db.prepare('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)').run()
-    for (const file of (existingDatabase ? [] : await readdir('migrations/core')).filter(f => f.endsWith('.sql')).sort()) {
-      const statements = unstable_splitSqlQuery(await readFile('migrations/core/' + file, 'utf8')).map(sql => db.prepare(sql))
+    for (const file of (existingDatabase ? [] : await readdir(migrationDirectory)).filter(f => f.endsWith('.sql')).sort()) {
+      const statements = unstable_splitSqlQuery(await readFile(join(migrationDirectory, file), 'utf8')).map(sql => db.prepare(sql))
       if (persistencePath) statements.push(db.prepare('INSERT INTO d1_migrations(name) VALUES(?)').bind(file))
       await db.batch(statements)
     }

@@ -20,14 +20,17 @@ Use the ID from the open claim's link in `coaster://claims/{id}`. An agent with 
 can read the current status and revision or send a `subscriptions/listen` MCP
 request with that URI in `params.notifications.resourceSubscriptions`. The
 stream acknowledges accessible URIs and sends `notifications/resources/updated`
-when a submission waits for review or an approver records a decision.
+when a claim enters or leaves review, or an approver records a decision.
 
 Call `coaster.events.list` to read the event details. Start with `{}` and save
 the returned `cursor`. Pass it back as `after` to continue, including after a
 stream reconnect. The optional `limit` bounds a page. Match events by claim
-`uri` and use event `id` to deduplicate replays. Each claim event includes its type, actor, time, and
-the approval revision and disposition. A non-final approval is a workflow step.
-An automatic approval emits a decision directly.
+`uri` and use event `id` to deduplicate replays. Each claim event includes its
+type, actor, time, and the approval revision and disposition. A non-final
+approval is a workflow step. An automatic approval or hold release emits a
+decision directly. Reopening for the approver emits a pending event on the new
+revision; retraction and unapproval back to the employee close the previous
+revision as `retracted` and `unapproved`, respectively.
 
 Personal keys can follow their sponsor's own claims. Business tokens need
 `events:read` and their sponsor's current native access to the claim. Current

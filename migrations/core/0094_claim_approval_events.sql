@@ -1,19 +1,25 @@
 -- Project only approval metadata. The native line supplies the stable ID and time.
 CREATE VIEW c_agent_claim_approval_events AS
 WITH approvals AS (
-  SELECT id, seq, at, actor_email, claim_id, action, json_extract(detail, '$.revision') AS revision,
+  SELECT id, seq, at, actor_email, claim_id, action,
+    json_extract(detail, '$.revision') +
+      CASE WHEN action = 'claim-unapproved' AND json_extract(detail, '$.to') = 'approver' THEN 1 ELSE 0 END AS revision,
     CASE action
       WHEN 'claim-submitted' THEN 'pending'
       WHEN 'claim-resubmitted' THEN 'pending'
+      WHEN 'claim-unapproved' THEN CASE json_extract(detail, '$.to') WHEN 'approver' THEN 'pending' ELSE 'unapproved' END
+      WHEN 'claim-retracted' THEN 'retracted'
       WHEN 'claim-step-approved' THEN 'approved'
       WHEN 'claim-approved' THEN 'approved'
+      WHEN 'hold-released' THEN 'approved'
       WHEN 'claim-returned' THEN 'returned'
       WHEN 'claim-rejected' THEN 'rejected'
     END AS disposition,
     json_extract(detail, '$.automaticallyApproved') AS automatic
   FROM c_events
   WHERE claim_id IS NOT NULL
-    AND action IN ('claim-submitted', 'claim-resubmitted', 'claim-step-approved', 'claim-approved', 'claim-returned', 'claim-rejected')
+    AND action IN ('claim-submitted', 'claim-resubmitted', 'claim-unapproved', 'claim-retracted',
+      'claim-step-approved', 'claim-approved', 'hold-released', 'claim-returned', 'claim-rejected')
     AND CASE WHEN json_valid(detail) THEN json_type(detail, '$.revision') END = 'integer'
 )
 SELECT a.id, a.seq, 'coaster://claims/' || a.claim_id AS uri,
@@ -23,6 +29,8 @@ SELECT a.id, a.seq, 'coaster://claims/' || a.claim_id AS uri,
     'uri', 'coaster://claims/' || a.claim_id,
     'at', a.at,
     'actor', json(CASE
+      WHEN a.actor_email GLOB 'former-member-*' THEN json_object('kind', 'person', 'person',
+        json_object('id', a.actor_email, 'name', 'Former member ' || substr(a.actor_email, 15)))
       WHEN m.member_id IS NOT NULL THEN json_object('kind', 'person', 'person', json_object('id', m.member_id, 'name', m.name))
       ELSE json_object('kind', 'business')
     END),
@@ -32,17 +40,32 @@ SELECT a.id, a.seq, 'coaster://claims/' || a.claim_id AS uri,
   ) AS event
 FROM approvals a
 LEFT JOIN c_members m ON m.email = a.actor_email
-WHERE a.disposition != 'pending' OR (a.automatic IS NULL AND NOT EXISTS (
+WHERE a.action NOT IN ('claim-submitted', 'claim-resubmitted') OR (a.automatic IS NULL AND NOT EXISTS (
     -- Older submissions predate the automatic-approval flag.
     SELECT 1 FROM c_decisions d WHERE d.claim_id = a.claim_id AND d.revision = a.revision AND d.decision = 'approved'
       AND (d.actor_email GLOB 'rule v[0-9]*' OR d.actor_email GLOB 'policy agent v[0-9]*')
   ));
 
 INSERT INTO agent_door_events(id, uri, event)
-SELECT id, uri, event FROM c_agent_claim_approval_events ORDER BY seq;
+SELECT id, uri, event FROM c_agent_claim_approval_events
+WHERE NOT EXISTS (SELECT 1 FROM agent_door_events WHERE agent_door_events.id = c_agent_claim_approval_events.id)
+ORDER BY seq;
+
+-- Restore drops native table triggers while loading rows. Rebuild any missing
+-- projections from older archives once all archived history is present.
+CREATE TRIGGER c_agent_claim_approval_restore
+AFTER UPDATE OF import_job ON rer_portability_state
+WHEN OLD.import_job IS NOT NULL AND NEW.import_job IS NULL AND OLD.applying=1
+BEGIN
+  INSERT INTO agent_door_events(id, uri, event)
+  SELECT id, uri, event FROM c_agent_claim_approval_events
+  WHERE NOT EXISTS (SELECT 1 FROM agent_door_events WHERE agent_door_events.id = c_agent_claim_approval_events.id)
+  ORDER BY seq;
+END;
 
 CREATE TRIGGER c_agent_claim_approval_event AFTER INSERT ON c_events
-WHEN NEW.action IN ('claim-submitted', 'claim-resubmitted', 'claim-step-approved', 'claim-approved', 'claim-returned', 'claim-rejected')
+WHEN NEW.action IN ('claim-submitted', 'claim-resubmitted', 'claim-unapproved', 'claim-retracted',
+  'claim-step-approved', 'claim-approved', 'hold-released', 'claim-returned', 'claim-rejected')
 BEGIN
   INSERT INTO agent_door_events(id, uri, event)
   SELECT id, uri, event FROM c_agent_claim_approval_events WHERE id = NEW.id;

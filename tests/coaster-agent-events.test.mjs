@@ -138,13 +138,15 @@ test('BASE-AGENT-010 native approval updates go live and replay in order until a
     const replacementKey = await h.post('agent-keys', { label: 'Replacement' }, t.sam)
     const replacement = proposalClient(request, h.origin, replacementKey.token)
     const afterRevoke = (await list(replacement, { after: decided.cursor })).result.structuredContent.events
-    assert.deepEqual(afterRevoke.map(e => [e.uri, e.type, e.decision.revision]), [[uri, 'approval.decided', 2]])
+    assert.deepEqual(afterRevoke.map(e => [e.uri, e.type, e.decision.revision]), [
+      [uri, 'approval.pending', 2], [uri, 'approval.decided', 2],
+    ])
 
     await approve(foreignSubmitted)
     await h.post('settings/members', { email: 'priya@harbourfinch.example', name: 'priya', active: false, manager: true, employee: true })
     await h.post('settings/members/erase', { email: 'priya@harbourfinch.example' })
     const redacted = (await list(replacement, { after: first.cursor })).result.structuredContent.events
-    assert.deepEqual(redacted.map(e => e.id), [decided.events[0].id, afterRevoke[0].id])
+    assert.deepEqual(redacted.map(e => e.id), [decided.events[0].id, ...afterRevoke.map(e => e.id)])
     assert.ok(redacted.every(e => /^Former member [a-f0-9]{8}$/.test(e.actor.person.name)))
   } finally {
     await stream?.close()
@@ -196,13 +198,16 @@ test('BASE-AGENT-010 Business subscriptions and replay follow changes to the spo
     const unscoped = proposalClient(request, h.origin, await accessToken(context, { scope: 'proposals:read' }))
     assert.equal((await unscoped('tools/call', { name: 'coaster.events.list', arguments: {} })).status, 403)
     assert.equal((await unscoped('resources/read', { uri })).status, 403)
+    const foreign = proposalClient(request, h.origin, await accessToken({ ...context, business: 'another-business' }))
+    assert.equal((await foreign('tools/call', { name: 'coaster.events.list', arguments: {} })).status, 401)
+    assert.equal((await foreign('resources/read', { uri })).status, 401)
 
     stream = await listen(h, token, [uri, ownUri])
     assert.deepEqual((await stream.next()).params.notifications.resourceSubscriptions, [uri, ownUri])
     claim = await approve(claim)
     assert.equal((await stream.next()).params.uri, uri)
-    claim = await h.post(`claims/${claim.id}/unapprove`, { version: claim.version, to: 'approver', reason: 'Review again' }, t.priya)
     await h.post('settings/members', { email: person.email, name: 'morgan', employee: true, finance: false, approver: 'priya@harbourfinch.example' })
+    claim = await h.post(`claims/${claim.id}/unapprove`, { version: claim.version, to: 'approver', reason: 'Review again' }, t.priya)
     await approve(claim)
     await submit(own, t.morgan)
     assert.equal((await stream.next()).params.uri, ownUri, 'the still-open stream skips the inaccessible decision')
@@ -210,6 +215,53 @@ test('BASE-AGENT-010 Business subscriptions and replay follow changes to the spo
     assert.equal((await client('resources/read', { uri })).error.data.code, 'resource_unavailable')
   } finally {
     await stream?.close()
+    await h.close()
+  }
+})
+
+test('BASE-AGENT-010 replay follows retraction, partial approval, hold release and unapproval', async () => {
+  const h = await harness()
+  try {
+    const t = await agency(h)
+    const policy = await h.mf.dispatchFetch(h.origin + '/agents/api/policy', { method: 'PUT', headers: {
+      origin: h.origin, cookie: h.owner, 'content-type': 'application/json',
+    }, body: JSON.stringify({ document: autonomousPolicy() }) })
+    assert.equal(policy.status, 200)
+    const key = await h.post('agent-keys', { label: 'Approval history' }, t.sam)
+    const client = proposalClient((url, init) => h.mf.dispatchFetch(url, init), h.origin, key.token)
+    let claim = await h.post('claims', { title: 'Claim with a held item' }, t.sam)
+    const path = `claims/${claim.id}`
+    for (const merchant of ['First item', 'Second item']) {
+      claim = await h.post(path + '/items', {
+        version: claim.version, kind: 'mileage', date: '2026-05-10', merchant, distance: '2', allocations: [{ category: t.c.car }],
+      }, t.sam)
+    }
+    claim = await h.post(path + '/submit', { version: claim.version }, t.sam)
+    claim = await h.post(path + '/retract', { version: claim.version }, t.sam)
+    claim = await h.post(path + '/submit', { version: claim.version }, t.sam)
+    const { items } = await h.get(path, t.sam)
+    claim = await h.post(path + '/decision', {
+      version: claim.version, revision: claim.revision, decision: 'approved', hold: [items[1].id], reason: 'Check this item',
+    }, t.priya)
+    const { revisions } = await h.get(path, t.sam)
+    const heldId = revisions.at(-1).snapshot.split.heldClaim
+    const { claim: held } = await h.get(`claims/${heldId}`, t.sam)
+    await h.post(`claims/${held.id}/release`, { version: held.version, reason: 'Checked this item' }, t.priya)
+    await h.post(path + '/unapprove', { version: claim.version, to: 'employee', reason: 'Correct this claim' }, t.priya)
+
+    const answer = await client('tools/call', { name: 'coaster.events.list', arguments: {} })
+    assert.equal(answer.result?.isError, false)
+    const { events } = answer.result.structuredContent
+    const uri = `coaster://claims/${claim.id}`
+    assert.deepEqual(events.map(e => [e.uri, e.type, e.decision.disposition, e.decision.revision]), [
+      [uri, 'approval.pending', 'pending', 1],
+      [uri, 'approval.decided', 'retracted', 1],
+      [uri, 'approval.pending', 'pending', 2],
+      [uri, 'approval.decided', 'approved', 3],
+      [`coaster://claims/${held.id}`, 'approval.decided', 'approved', 1],
+      [uri, 'approval.decided', 'unapproved', 3],
+    ])
+  } finally {
     await h.close()
   }
 })
