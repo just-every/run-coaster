@@ -1488,7 +1488,7 @@
       "executable": false
     },
     "src/coaster/agents.ts": {
-      "sha256": "38080190d7a25d2225a32ddb52b09127d1e1498cdc25afa27222b88c328fd1be",
+      "sha256": "2b82f75cb15266309b17afca83c78107809932f819bfd9b288189edfeee727fa",
       "executable": false
     },
     "src/coaster/agents/attribution.ts": {
@@ -2224,7 +2224,7 @@
       "executable": false
     },
     "src/coaster/views.ts": {
-      "sha256": "7323020133db43999cc8d87929d61870418d1c3272790aa09c3abaa0996265ba",
+      "sha256": "5fb009dd172923b91f2a2ebcb762f7a4387665f5773659cfcf23030e1e53cebc",
       "executable": false
     },
     "src/coaster/workflow-configuration.ts": {
@@ -5272,7 +5272,7 @@
       "executable": false
     },
     "tests/coaster-agent-resources.test.mjs": {
-      "sha256": "46c6a3ae0410aef1062460fd7c8fd273a3f8aca1fcb978eb6a0083e91622b512",
+      "sha256": "dec9bd72875684854f2f56b717d0362c2b7f3a6910de55894ca27bb628029a57",
       "executable": false
     },
     "tests/coaster-agent-role-parity.test.mjs": {

@@ -66,6 +66,26 @@ test('Proposal resources preserve own projections, held policy and native human 
     assert.deepEqual(await client('resources/read', { uri: `coaster://proposals/${p.id}` }), missing)
     const conversation = await h.post('conversation', { message: 'Denver client trip, May 10-12, 2026', manualRate: '1.00', receipts: [{ date: '2026-05-10', merchant: 'synthetic-coaster-3505', amount: '12.34', category: t.c.travel, receipt: await receipt('uber') }] }, t.sam)
     assert.deepEqual(await client('resources/read', { uri: `coaster://proposals/${conversation.proposal.id}` }), missing)
+    assert.equal((await h.send(`/api/coaster/agent/proposals/${conversation.proposal.id}`, undefined, '', { authorization: `Bearer ${key.token}` })).status, 404)
+    await h.post('delegates', { delegate: 'alex@harbourfinch.example', level: 'full' }, t.sam)
+    const actingFor = { 'x-coaster-acting-for': 'sam@harbourfinch.example' }
+    const nativeId = conversation.proposal.id
+    const receiptPath = `/api/coaster/receipts/${conversation.proposal.payload.items[0].receiptId}`
+    assert.equal((await h.send(receiptPath, undefined, t.sam)).status, 200)
+    for (const legacy of [false, true]) {
+      if (legacy) await h.db.prepare("UPDATE c_proposals SET payload=json_remove(payload,'$.nativeConversation') WHERE id=?").bind(nativeId).run()
+      const own = (await h.get('state', t.sam)).proposals.find(p => p.id === nativeId)
+      assert.equal(own.payload.nativeConversation, true)
+      assert.equal(own.status, 'proposed')
+      const delegated = (await h.send('/api/coaster/state', undefined, t.alex, actingFor)).value.proposals
+      assert.ok(!delegated.some(p => p.id === nativeId), 'delegated workspace omits native conversations')
+      assert.ok(delegated.some(p => p.id === claim.proposal.id), 'ordinary agent proposals remain visible')
+      assert.equal((await h.send(receiptPath, undefined, t.alex, actingFor)).status, 403)
+      assert.equal((await h.send(receiptPath, undefined, t.morgan)).status, 403)
+      for (const action of ['accept', 'decline']) {
+        assert.equal((await h.send(`/api/coaster/proposals/${nativeId}/${action}`, {}, t.alex, actingFor)).status, 403)
+      }
+    }
     console.log('PROBE BASE-AGENT-003 3: foreign, preparation, conversation and missing ids -> identical resource_unavailable')
     await policy(heldPolicy())
     const held = await client('resources/read', { uri: claim.uri })

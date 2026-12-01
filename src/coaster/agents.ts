@@ -84,13 +84,17 @@ export async function proposeBatch(db: D1Database, actor: Actor, b: Data) {
   return proposal(db, id);
 }
 
-export async function proposal(db: D1Database, id: string): Promise<Data> {
-  const row = await db.prepare('SELECT * FROM c_proposals WHERE id=?').bind(id).first<Data>();
-  requireThat(row, 'Proposal not found', 404);
+export function proposalPayload(row: Data): Data {
   const payload = JSON.parse(row.payload);
   // Older native proposals used this reserved label before custody was recorded explicitly.
   if (payload.nativeConversation === undefined && row.agent_label === 'Conversation assistant') payload.nativeConversation = true;
-  return { ...row, payload };
+  return payload;
+}
+
+export async function proposal(db: D1Database, id: string): Promise<Data> {
+  const row = await db.prepare('SELECT * FROM c_proposals WHERE id=?').bind(id).first<Data>();
+  requireThat(row, 'Proposal not found', 404);
+  return { ...row, payload: proposalPayload(row) };
 }
 
 async function mine(db: D1Database, actor: Actor, id: string) {

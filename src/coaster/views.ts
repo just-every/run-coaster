@@ -27,6 +27,7 @@ import { escalationChains } from './escalation-chains';
 import { codingCatalog } from './coding/catalog';
 import { correctionsFor } from './accounting/expense-corrections';
 import { annotateLines, recordAttributions, type Line } from './agents/attribution';
+import { proposalPayload } from './agents';
 
 /** Everything one person's workspace shows, already narrowed to what they may see. */
 export async function workspace(db: D1Database, actor: Actor) {
@@ -58,7 +59,8 @@ export async function workspace(db: D1Database, actor: Actor) {
     members: can(actor, 'people') ? members.results : (members.results as Data[]).filter(m => m.email === actor.email),
     departments: await departments(db),
     escalationChains: can(actor, 'policy') ? await escalationChains(db) : [],
-    proposals: (proposals.results as Data[]).map(p => ({ ...p, payload: JSON.parse(p.payload) })),
+    proposals: (proposals.results as Data[]).map(p => ({ ...p, payload: proposalPayload(p) }))
+      .filter(p => !actor.delegate || !p.payload.nativeConversation),
     agentKeys: actor.delegate ? [] : keys.results,
     batches: can(actor, 'readAll') ? batches.results : [],
     exportTemplates: can(actor, 'exportFiles') ? await exportTemplates(db) : [],
@@ -113,7 +115,7 @@ export async function claimDetail(db: D1Database, actor: Actor, id: string) {
 
 /** Receipt bytes, for anyone who can see a claim (any revision) or proposal holding them. */
 export async function receiptFile(db: D1Database, actor: Actor, id: string, inline: boolean, bucket?: R2Bucket) {
-  const receipt = await db.prepare('SELECT r.*, p.for_email FROM c_receipts r LEFT JOIN c_proposals p ON p.id=r.proposal_id WHERE r.id=?').bind(id).first<Data>();
+  const receipt = await db.prepare('SELECT r.*, p.for_email,p.agent_label,p.payload FROM c_receipts r LEFT JOIN c_proposals p ON p.id=r.proposal_id WHERE r.id=?').bind(id).first<Data>();
   requireThat(receipt, 'Receipt not found', 404);
   if (receipt.claim_id) {
     const claim = await loadClaim(db, receipt.claim_id);
@@ -122,7 +124,12 @@ export async function receiptFile(db: D1Database, actor: Actor, id: string, inli
       const submitted = await db.prepare(`SELECT 1 FROM c_revisions v,json_each(v.snapshot,'$.items') i WHERE v.claim_id=? AND COALESCE(json_extract(i.value,'$.receipt.id'),json_extract(i.value,'$.receipt_id'))=? LIMIT 1`).bind(claim.id, receipt.id).first();
       requireThat(submitted, 'Receipt not found', 404);
     }
-  } else requireThat(receipt.for_email === actor.email, 'This receipt is outside your access', 403);
+  } else {
+    requireThat(receipt.for_email === actor.email, 'This receipt is outside your access', 403);
+    if (proposalPayload(receipt).nativeConversation) {
+      requireThat(actor.kind === 'person' && !actor.delegate && !actor.publicCredential, 'Review this conversation in your own native session', 403);
+    }
+  }
   const image = String(receipt.media_type).startsWith('image/') && receipt.media_type !== 'image/heic';
   const safeName = String(receipt.name).replace(/[^a-zA-Z0-9._-]/g, '_');
   return new Response(new Uint8Array(await claimReceiptBytes(db, receipt, bucket)), { headers: {
