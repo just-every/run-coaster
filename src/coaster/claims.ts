@@ -22,6 +22,7 @@ import { workflowPlan, resolveStage, insertTasks, workflowAccess } from './workf
 import { configuredChain, freezeChain } from './approval-chain';
 import { noCardDuplicates } from './card-duplicates';
 import { keepsStatementFacts, reimbursableMinor, REIMBURSABLE_SUM } from './card-expenses';
+import { moveItems } from './claim-item-move';
 import { Fault, now, optionalText, requireThat, text, uid, type Actor, type Data } from './types';
 
 export type Claim = { id: string; number: number; employee_email: string; approver_email: string | null; title: string; status: string; revision: number; version: number; total_minor: number; currency: string; prepared_by: string | null; batch_id: string | null; created_at: string; updated_at: string; on_behalf_of: string | null; held_from: string | null; held_by: string | null; held_at: string | null; hold_reason: string | null; assigned_emails?: string[]; workflow_readers?: string[] };
@@ -151,6 +152,39 @@ export async function removeItem(db: D1Database, actor: Actor, id: string, b: Da
   requireThat(!await db.prepare('SELECT 1 FROM c_items i JOIN c_receipts a ON a.id=i.receipt_id WHERE i.id=? AND a.capture_receipt_id IS NOT NULL').bind(existing.id).first(), 'Detach the inbox receipt before removing this expense', 409);
   await commit(db, all(authority(actor, 'employee'), claimState(claim.id, claim.version, ['draft', 'returned'])), [db.prepare("DELETE FROM c_auto_coding_contexts WHERE target_kind='item' AND target_id=?").bind(existing.id),db.prepare('DELETE FROM c_items WHERE id=?').bind(existing.id), claimTotal(db, claim.id), event(db, actor, 'expense-removed', { claim: claim.id }, { item: existing.id, merchant: existing.merchant, amountMinor: existing.amount_minor })]);
   return loadClaim(db, id);
+}
+
+/** Group a posted company-card expense with the employee's trip expenses. */
+export async function moveCardItem(db: D1Database, actor: Actor, id: string, b: Data) {
+  need(actor, 'employee');
+  requireThat(actor.kind === 'person' && !actor.delegate, 'Only the employee can move their card expenses', 403);
+  requireThat(typeof b.item === 'string' && b.item.length <= 64, 'Expense not found on this claim', 404);
+  const source = await loadClaim(db, id);
+  editable(actor, source, b);
+  const target = await loadClaim(db, b.target);
+  editable(actor, target, { version: b.targetVersion });
+  requireThat(source.id !== target.id, 'Choose another claim', 409);
+  requireThat(source.currency === target.currency, 'Both claims must use the same currency', 409);
+
+  const item = await db.prepare(`SELECT i.id,i.receipt_id,ch.id AS charge
+    FROM c_items i JOIN c_card_charges ch ON ch.id=i.card_charge_id AND ch.item_id=i.id
+    WHERE i.id=? AND i.claim_id=? AND ch.liability='company' AND ch.employee_email=? AND ch.currency=?`)
+    .bind(b.item, source.id, actor.email, target.currency).first<{ id: string; receipt_id: string | null; charge: string }>();
+  requireThat(item, 'Company-card expense not found on this claim', 404);
+  const { n, last } = (await db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(position),-1) AS last FROM c_items WHERE claim_id=?')
+    .bind(target.id).first<{ n: number; last: number }>())!;
+  requireThat(n < 100, 'A claim holds at most 100 expenses');
+
+  const statuses = ['draft', 'returned'];
+  await commit(db, all(authority(actor, 'employee'), claimState(source.id, source.version, statuses), claimState(target.id, target.version, statuses)), [
+    ...moveItems(db, [item], source.id, target.id, last + 1),
+    db.prepare('UPDATE c_card_charges SET claim_id=? WHERE id=? AND claim_id IS NOT ?').bind(target.id, item.charge, target.id),
+    claimTotal(db, source.id),
+    claimTotal(db, target.id),
+    event(db, actor, 'card-charge-moved-out', { claim: source.id }, { item: item.id, charge: item.charge }),
+    event(db, actor, 'card-charge-moved-in', { claim: target.id }, { item: item.id, charge: item.charge }),
+  ]);
+  return { source: await loadClaim(db, source.id), target: await loadClaim(db, target.id) };
 }
 
 const signatures: [string, number[]][] = [['image/jpeg', [0xff, 0xd8, 0xff]], ['image/png', [0x89, 0x50, 0x4e, 0x47]], ['application/pdf', [0x25, 0x50, 0x44, 0x46]]];

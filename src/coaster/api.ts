@@ -28,7 +28,7 @@ import { agent, need, person } from './session';
 import { saveBusiness, saveCategory, saveMember, savePaymentControls } from './settings';
 import { accountablePlan, markNonAccountable } from './accountable-plan';
 import { saveMileageRate } from './mileage';
-import { createClaim, removeItem, renameClaim, saveItem, submitClaim, uploadReceipt } from './claims';
+import { createClaim, moveCardItem, removeItem, renameClaim, saveItem, submitClaim, uploadReceipt } from './claims';
 import { decide, reassign } from './decisions';
 import { bulkApprove } from './bulk-approvals';
 import { retractClaim, unapproveClaim } from './reversals';
@@ -179,6 +179,7 @@ api.post('/api/coaster/claims/:id/title', as(async (a, c) => renameClaim(db(c), 
 api.post('/api/coaster/claims/:id/items', as(async (a, c) => saveItem(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/items/classify', as(async (a, c) => classifyCharge(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/items/remove', as(async (a, c) => removeItem(db(c), a, param(c, 'id'), await body(c))));
+api.post('/api/coaster/claims/:id/items/move', as(async (a, c) => moveCardItem(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/receipts', as(async (a, c) => uploadReceipt(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/receipt-signals/review', as(async (a, c) => reviewReceiptSignal(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/claims/:id/submit', as(async (a, c) => submitClaim(db(c), a, param(c, 'id'), await body(c), runtimeBindings(c.env).COASTER_RECEIPTS)));

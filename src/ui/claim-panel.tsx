@@ -55,16 +55,20 @@ function merchantLine(item: D, currency: string) {
     exception, the facts, each expense with its receipt, the action this person can take, then the history. */
 export function ClaimPanel({ id, state, reload, back, closable = true }: { id: string; state: D; reload: () => Promise<D>; back: string; closable?: boolean }) {
   const [detail, setDetail] = useState<D>(), [error, setError] = useState(''), [editing, setEditing] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
   const load = useCallback(async () => { try { setDetail(await call(`claims/${id}`)); setError(''); } catch (e) { setError((e as Error).message); } }, [id]);
   useEffect(() => { load(); }, [load, state.claims.find((claim: D) => claim.id === id)?.version]);
   // Show the saved claim (and its new version) before closing the form, so the next action never uses a stale version.
-  const done = async () => { await Promise.all([load(), reload()]); setEditing(null); };
+  const done = async () => { await Promise.all([load(), reload()]); setEditing(null); setMoving(null); };
   // The claim a screen opens on by itself has nothing to close back to.
   const close = closable && <a className="panel-close" data-tooltip="Back to claims" href={`#/${back}`} aria-label={`Back to ${back === 'approvals' ? 'approvals' : 'claims'}`}><Icon name="cross" /></a>;
   if (error && !detail) return <Side className="side detail" label="Claim"><div className="panel-head"><h2>Claim</h2>{close}</div><p role="alert">{error}</p></Side>;
   if (!detail) return <Side className="side detail" label="Claim"><p className="muted">Opening claim…</p></Side>;
-  const { claim, items, exceptions } = detail, me = state.actor.email, currency = claim.currency;
+  const { claim, items, exceptions, spend } = detail, me = state.actor.email, currency = claim.currency;
   const mine = claim.employee_email === me, editable = mine && ['draft', 'returned'].includes(claim.status);
+  const moveTargets: D[] = editable && state.actor.roles.employee && !state.actor.delegate
+    ? state.claims.filter((c: D) => c.id !== claim.id && c.employee_email === me && c.currency === currency && ['draft', 'returned'].includes(c.status))
+    : [];
   const deciding = claim.status === 'submitted' && (claim.assigned_emails?.length ? claim.assigned_emails.includes(me) : claim.approver_email === me) && !mine;
   const names: Record<string, string> = state.names;
   const lastReturn = [...detail.decisions].reverse().find((d: D) => d.decision === 'returned' && d.revision === claim.revision);
@@ -79,7 +83,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
   const categories = [...new Set(items.flatMap((i: D) => i.allocations.map((a: D) => a.category_name)))];
   return <Side className="side detail" label={`Claim ${claimNumber(claim.number)}`}>
     <div className="panel-head"><h2>{claim.title}</h2>{close}</div>
-    <p className="panel-amount"><strong>{money(claim.total_minor, currency)}</strong> for {names[claim.employee_email] ?? claim.employee_email}</p>
+    <p className="panel-amount"><strong>{money(spend.totalMinor, currency)}</strong> for {names[claim.employee_email] ?? claim.employee_email}</p>
     <p className="panel-date">{claimNumber(claim.number)} · {submitted ? `submitted ${day(submitted.submitted_at)}` : `started ${day(claim.created_at)}`}</p>
     <p><a className="button small" href={apiHref(`claims/${claim.id}/pdf`)} download><Icon name="download" />Download claim PDF</a></p>
     {[...new Set<string>(items.filter((i: D) => i.billable && i.customer).map((i: D) => i.customer))].map(customer => <p key={customer}><a href={apiHref(`claims/${claim.id}/pdf?customer=${encodeURIComponent(customer)}`)} download>Download {customer} billable PDF</a></p>)}
@@ -115,6 +119,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
       <h3>Expenses</h3>
       {items.length ? <ul className="lines">{items.map((item: D) => {
         const flags = exceptions.filter((x: D) => x.item === item.id);
+        const movable = moveTargets.length > 0 && item.card_charge_id && item.card_liability === 'company';
         return <li className="line" key={item.id}>
           <Receipt item={item} />
           <div className="line-main"><strong>{merchantLine(item, currency)}</strong><span className="muted">{day(item.spent_on)}{item.description ? ` · ${item.description}` : ''}</span>{split(item, currency)}{matchBasis(item) && <p className="muted">{matchBasis(item)}</p>}{item.receipt_resolution&&<p className="muted">Receipt answer confirmed: {JSON.parse(item.receipt_resolution).receiptTotal} {JSON.parse(item.receipt_resolution).receiptCurrency}. Posted card amount unchanged.</p>}
@@ -132,19 +137,34 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
             {Object.entries(item.fields ?? {}).map(([name, value]) => <span key={name} className="split-line">{name}: {String(value)}</span>)}
             <ExpenseCorrections claim={claim} item={submitted?.snapshot.items.find((i:D)=>i.id===item.id)??item} rows={detail.codingCorrections??[]} actor={state.actor} onDone={done}/><CodingSuggestions claim={claim} item={item} state={state} editable={editable || deciding} onDone={done} /></div>
           <span className="amount">{amount(item.amount_minor)}</span>
-          {(flags.length > 0 || editable) && <span className="line-extra">
+          {(flags.length > 0 || editable) && <div className="line-extra">
             {flags.map((f: D) => <Warning key={f.code}>{exceptionWords[f.code] ?? f.code}</Warning>)}
             {flags.length > 0 && item.explanation && <span className="explanation">Explanation: {item.explanation}</span>}
-            {editable && <span className="line-actions">{item.card_liability === 'individual' && !state.actor.delegate && <button className="button small" aria-label={`${item.card_personal ? 'Mark business' : 'Mark personal'} ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/classify`, {version:claim.version,item:item.id,personal:!item.card_personal}); await done(); } catch (e) { setError((e as Error).message); } }}>{item.card_personal ? 'Mark business' : 'Mark personal'}</button>}{item.kind !== 'stipend' && <button className="button small" onClick={() => setEditing(item.id)} aria-label={`Change ${item.merchant}`}>Change</button>}{!item.card_charge_id && <button className="button small" aria-label={`Remove ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/remove`, { version: claim.version, item: item.id }); await done(); } catch (e) { setError((e as Error).message); } }}>Remove</button>}</span>}
-          </span>}
+            {editable && <span className="line-actions">
+              {item.card_liability === 'individual' && !state.actor.delegate && <button className="button small" aria-label={`${item.card_personal ? 'Mark business' : 'Mark personal'} ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/classify`, {version:claim.version,item:item.id,personal:!item.card_personal}); await done(); } catch (e) { setError((e as Error).message); } }}>{item.card_personal ? 'Mark business' : 'Mark personal'}</button>}
+              {item.kind !== 'stipend' && <button className="button small" onClick={() => { setMoving(null); setEditing(item.id); }} aria-label={`Change ${item.merchant}`}>Change</button>}
+              {!item.card_charge_id && <button className="button small" aria-label={`Remove ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/remove`, { version: claim.version, item: item.id }); await done(); } catch (e) { setError((e as Error).message); } }}>Remove</button>}
+              {movable && <button className="button small" aria-label={`Move ${item.merchant} to another claim`} aria-expanded={moving === item.id} onClick={() => { setEditing(null); setMoving(moving === item.id ? null : item.id); }}>Move to claim</button>}
+            </span>}
+            {movable && moving === item.id && <Form label="Move expense" className="record-form-inline" onSubmit={async v => {
+              const target = moveTargets.find(c => c.id === v.target);
+              if (!target) throw new Error('Choose an editable claim');
+              await call(`claims/${claim.id}/items/move`, { version: claim.version, item: item.id, target: target.id, targetVersion: target.version });
+              await done();
+            }} secondary={<button type="button" className="button small" onClick={() => setMoving(null)}>Cancel</button>}>
+              <Field label="Destination claim" name="target" options={moveTargets.map(c => ({ value: c.id, label: `${claimNumber(c.number)} · ${c.title}` }))} />
+            </Form>}
+          </div>}
         </li>;
       })}</ul> : <Empty title="No expenses yet">{editable ? 'Add each expense with its receipt; mileage is priced at the rate for its date.' : null}</Empty>}
-      <div className="total"><span>Claim total ({currency})</span><span>{money(claim.total_minor, currency)}</span></div>
+      <div className="total"><span>Company card</span><span>{money(spend.companyCardMinor, currency)}</span></div>
+      <div className="total"><span>Out of pocket</span><span>{money(spend.outOfPocketMinor, currency)}</span></div>
+      <div className="total"><span>Claim total ({currency})</span><span>{money(spend.totalMinor, currency)}</span></div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {editable && (editing
         ? <ItemForm key={editing} claim={claim} state={state} item={editing === 'new' ? undefined : items.find((i: D) => i.id === editing)} onDone={done} onCancel={() => setEditing(null)} />
         : <div className="claim-actions">
-            <button className="button wide" onClick={() => setEditing('new')}><Icon name="plus" />Add expense</button>
+            <button className="button wide" onClick={() => { setMoving(null); setEditing('new'); }}><Icon name="plus" />Add expense</button>
             <Form label={claim.status === 'returned' ? 'Resubmit for approval' : 'Submit for approval'} className="record-form-inline submit-form" onSubmit={async () => { await call(`claims/${claim.id}/submit`, { version: claim.version }); await done(); }}>
               {exceptions.length > 0 && <p className="muted field-wide">{plural(exceptions.length, 'policy exception')} will go to your approver with your explanations.</p>}
             </Form>

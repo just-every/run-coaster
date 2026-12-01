@@ -246,8 +246,8 @@ exclude it (the exclusion is recorded).
   claim's reimbursable total, a batch or either reimbursement file. Its merchant,
   amount, date and card cannot be changed or removed; coding, description,
   attendees and receipt stay editable while the report is a draft or returned.
-- Undo removes only charges still exactly as imported (on a draft report, no
-  receipt, no edit) and lists the others as kept.
+- Undo removes only charges still exactly as imported (on their draft report,
+  with no receipt, edit or claim move) and lists the others as kept.
 
 Synthetic fixtures for each format are in `tests/fixtures/statements/`.
 

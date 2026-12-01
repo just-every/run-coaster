@@ -27,6 +27,7 @@ import { escalationChains } from './escalation-chains';
 import { codingCatalog } from './coding/catalog';
 import { correctionsFor } from './accounting/expense-corrections';
 import { annotateLines, recordAttributions, type Line } from './agents/attribution';
+import { isCardExpense, reimbursableMinor } from './card-expenses';
 
 /** Everything one person's workspace shows, already narrowed to what they may see. */
 export async function workspace(db: D1Database, actor: Actor) {
@@ -103,8 +104,11 @@ export async function claimDetail(db: D1Database, actor: Actor, id: string) {
   // Estimate against actual for each spend request this claim's expenses link to, seen by anyone who sees the claim.
   const linked = [...new Set(items.map(i => i.request_id).filter(Boolean))];
   const requests = await Promise.all(linked.map(async id => ({ ...(await loadRequest(db, id)), claim_minor: items.filter(i => i.request_id === id).reduce((n, i) => n + i.amount_minor, 0) })));
+  const companyCardMinor = items.filter(i => isCardExpense(i) && i.card_liability !== 'individual').reduce((n, i) => n + i.amount_minor, 0);
+  const outOfPocketMinor = reimbursableMinor(items);
+  const spend = { companyCardMinor, outOfPocketMinor, totalMinor: companyCardMinor + outOfPocketMinor };
   return {
-    claim, requests, codingCorrections: await correctionsFor(db,id), accountCoding: await accountCoding(db, actor, claim), advance: await claimAdvance(db, claim.id), comments: await claimComments(db, claim.id), items: shownItems.map(({ receipt_sha256, ...item }) => ({ ...item, receipt_sha256, per_person: perPersonShares(item, byId) })), exceptions, receipts: shownReceipts,
+    claim, spend, requests, codingCorrections: await correctionsFor(db,id), accountCoding: await accountCoding(db, actor, claim), advance: await claimAdvance(db, claim.id), comments: await claimComments(db, claim.id), items: shownItems.map(({ receipt_sha256, ...item }) => ({ ...item, receipt_sha256, per_person: perPersonShares(item, byId) })), exceptions, receipts: shownReceipts,
     revisions: history, decisions: (decisions.results as Data[]).map(d => ({ ...d, exceptions: JSON.parse(d.exceptions) })),
     events: await annotateLines(db, (events.results as Data[]).map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line)),
     attribution: (await recordAttributions(db, 'claim', [claim.id])).get(claim.id) ?? null,

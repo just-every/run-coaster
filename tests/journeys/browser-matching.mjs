@@ -126,7 +126,7 @@ export async function runMatchingJourney() {
       chosen.push(tie.id);await context.close()
     }
     // Freeze an automatic basis in a real submitted revision so restore also checks the shared evidence.
-    const employee=await session(browser,root,server.origin,'employee',1440)
+    const employee=await session(browser,root,server.origin,'employee',390)
     const upload=await employee.context.request.post(server.origin+'/api/coaster/receipt-inbox',{multipart:{file:{name:'synthetic-submitted-match.png',mimeType:'image/png',buffer:await readFile('tests/fixtures/receipts/bistro.png')},source:'upload'},headers:{origin:server.origin}})
     assert.equal(upload.status(),200);const submittedOriginal=(await upload.json()).receipt
     await api(employee.context,server.origin,`receipt-inbox/${submittedOriginal.id}/card-match`,{expectedSequence:0,enabled:true,merchant:'Bistro',date:'2026-09-02',total:'555.55',currency:'AUD',notice})
@@ -135,10 +135,31 @@ export async function runMatchingJourney() {
     const scheduled=await server.scheduled();assert.equal(scheduled.status,200,await scheduled.text())
     const attachment=(await api(employee.context,server.origin,'receipt-inbox')).receipts.find(r=>r.id===submittedOriginal.id).attachment
     assert.ok(attachment)
-    let detail=await api(employee.context,server.origin,`claims/${attachment.claimId}`)
+    const trip=await api(employee.context,server.origin,'claims',{title:'Client trip with card and cash'})
+    await api(employee.context,server.origin,`claims/${trip.id}/items`,{
+      version:trip.version,kind:'receipt',date:'2026-09-02',merchant:'Airport shuttle',amount:'31.40',category,
+    })
+    const {page}=employee
+    await page.goto(server.origin+`/app#/claims/${attachment.claimId}`)
+    await page.getByRole('button',{name:'Move Bistro to another claim',exact:true}).click()
+    await page.getByLabel('Destination claim',{exact:true}).selectOption(trip.id)
+    const [move]=await Promise.all([
+      page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/items/move')),
+      page.getByRole('button',{name:'Move expense',exact:true}).click(),
+    ])
+    assert.equal(move.status(),200,await move.text())
+    await page.getByRole('button',{name:'Move Bistro to another claim',exact:true}).waitFor({state:'hidden'})
+    await page.goto(server.origin+`/app#/claims/${trip.id}`)
+    const expenses=page.getByRole('region',{name:'Expenses',exact:true})
+    for(const [label,total] of [['Company card','AUD 555.55'],['Out of pocket','AUD 31.40'],['Claim total (AUD)','AUD 586.95']]) {
+      await expenses.locator('.total').filter({has:page.getByText(label,{exact:true})}).getByText(total,{exact:true}).waitFor()
+    }
+    await expenses.getByRole('link',{name:'Open receipt synthetic-submitted-match.png',exact:true}).waitFor()
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+    let detail=await api(employee.context,server.origin,`claims/${trip.id}`)
     for(const item of detail.items) {
       await api(employee.context,server.origin,`claims/${detail.claim.id}/items`,{version:detail.claim.version,item:item.id,kind:'receipt',date:item.spent_on,merchant:item.merchant,amount:(item.amount_minor/100).toFixed(2),category:item.allocations[0].category_id,receipt:item.receipt_id,explanation:'Synthetic statement evidence; distinct posted transactions'})
-      detail=await api(employee.context,server.origin,`claims/${attachment.claimId}`)
+      detail=await api(employee.context,server.origin,`claims/${trip.id}`)
     }
     const submitted=await api(employee.context,server.origin,`claims/${detail.claim.id}/submit`,{version:detail.claim.version})
     const manager=await session(browser,root,server.origin,'manager',1440)

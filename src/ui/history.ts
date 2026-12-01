@@ -11,6 +11,8 @@ export function describe(e: D, names: Record<string, string> = {}) {
     'account-code-corrected': `${who} corrected account ${d.before || 'not set'} to ${d.after} on revision ${d.revision}: ${d.reason}`,
     'expense-account-code-corrected': `${who} corrected account ${d.before || 'not set'} to ${d.after} on revision ${d.revision}: ${d.reason}`,
     'claim-created': `Started by ${who}`, 'claim-renamed': `Renamed by ${who} to “${d.title}”`,
+    'card-charge-moved-out': `${who} moved a company-card expense off this claim`,
+    'card-charge-moved-in': `${who} moved a company-card expense onto this claim`,
     'expense-added': `${who} added ${d.merchant} · ${money(d.amountMinor ?? 0)}`, 'expense-changed': `${who} changed ${d.merchant}`, 'expense-removed': `${who} removed ${d.merchant}`,
     'receipt-signal-reviewed': `${who} reviewed receipt/spend signal (${d.code}) on revision ${d.revision} · ${d.note}`,
     'receipt-added': `${who} added receipt ${d.name}`, 'claim-submitted': `Submitted by ${who}${d.exceptions ? ` · ${plural(d.exceptions, 'exception')} explained` : ''}`,

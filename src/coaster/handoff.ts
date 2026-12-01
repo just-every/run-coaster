@@ -1,6 +1,6 @@
 import { event, ruleEvent } from './events';
 import { claimState, claimTotal, insertClaim } from './claims';
-import { moveItems } from './holds';
+import { moveItems } from './claim-item-move';
 import { privateMatchLine } from './receipts/card-matching';
 import { queueMoves } from './delegation';
 import { now, uid, type Actor, type Data } from './types';

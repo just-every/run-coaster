@@ -9,7 +9,7 @@ import { isBusinessDay } from './business-days';
 import { claimItems, claimState, claimTotal, insertClaim, loadClaim, saveItem, submitScheduled, uploadReceipt, type Claim } from './claims';
 import { categories } from './items';
 import { findExceptions, missingFields, repeatedInClaim } from './exceptions';
-import { moveItems } from './holds';
+import { moveItems } from './claim-item-move';
 import { linkableRequest } from './requests';
 import { isoDate, now, requireThat, uid, type Actor, type Data } from './types';
 import type { Bindings } from '../auth.server';

@@ -15,18 +15,7 @@ import { now, optionalText, requireThat, uid, type Actor, type Data } from './ty
 import { type Task, insertTasks, resolveStage } from './workflow-routing';
 import { chainState, claimChain, freezeChain } from './approval-chain';
 import { checkedCoding } from './coding/validation';
-
-/** Moves expenses to another claim. They keep their ids, splits and attendees; each receipt's evidence and storage
- * reference are copied onto the new claim, and the original stays on the old claim and its earlier revisions. */
-export function moveItems(db: D1Database, items: Data[], from: string, to: string) {
-  return items.flatMap(item => [
-    db.prepare('UPDATE c_items SET claim_id=? WHERE id=? AND claim_id=?').bind(to, item.id, from),
-    ...(item.receipt_id ? (copy => [
-      db.prepare('INSERT INTO c_receipts(id,claim_id,owner_email,name,media_type,size,sha256,bytes,source,uploaded_by,uploaded_at,capture_receipt_id,card_match_basis) SELECT ?,?,owner_email,name,media_type,size,sha256,bytes,source,uploaded_by,uploaded_at,capture_receipt_id,card_match_basis FROM c_receipts WHERE id=?').bind(copy, to, item.receipt_id),
-      db.prepare('UPDATE c_items SET receipt_id=? WHERE id=?').bind(copy, item.id),
-    ])(uid()) : []),
-  ]);
-}
+import { moveItems } from './claim-item-move';
 
 /** Approve part of the exact submitted revision and hold the rest. The approved expenses continue on this claim as the
  * next revision, approved at once; the held ones move to a new claim that stays with the employee, carrying the reason,

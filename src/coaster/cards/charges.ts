@@ -109,6 +109,7 @@ export async function undoStatement(db: D1Database, actor: Actor, id: string) {
   const coding = JSON.parse(file.mapping).coding as { category: string; costCentre: string };
   const rows = (await db.prepare(`SELECT ch.id AS charge,ch.item_id,ch.descriptor,ch.amount_minor,ch.memo,i.claim_id,c.status,c.version,i.receipt_id,i.card_personal,i.explanation,i.description,i.attendees,i.fields,i.request_id,i.billable,i.customer,i.project,i.sales_tax_minor,i.allowance_id,cx.human_fields AS automatic_human_fields,
       (SELECT COUNT(*) FROM c_events e WHERE e.action='card-charge-classified' AND json_extract(e.detail,'$.charge')=ch.id) AS classified,
+      EXISTS(SELECT 1 FROM c_events e WHERE e.claim_id=i.claim_id AND e.action='card-charge-moved-in' AND json_extract(e.detail,'$.charge')=ch.id) AS moved,
       (SELECT COUNT(*) FROM c_allocations a WHERE a.item_id=i.id) AS parts,(SELECT COUNT(*) FROM c_allocations a WHERE a.item_id=i.id AND a.category_id=? AND a.cost_centre=? AND a.amount_minor=i.amount_minor AND a.description='') AS as_imported
     FROM c_card_charges ch LEFT JOIN c_items i ON i.id=ch.item_id LEFT JOIN c_claims c ON c.id=i.claim_id LEFT JOIN c_auto_coding_contexts cx ON cx.target_kind='item' AND cx.target_id=i.id WHERE ch.file_id=? ORDER BY ch.created_at,ch.id`).bind(coding.category, coding.costCentre, id).all<Data>()).results;
   const reason = (r: Data) => {
@@ -116,6 +117,7 @@ export async function undoStatement(db: D1Database, actor: Actor, id: string) {
     if (r.status !== 'draft') return `its report is ${r.status}`;
     if (r.card_personal || r.classified) return 'it has a personal classification';
     if (r.receipt_id) return 'it has a receipt';
+    if (r.moved) return 'it was moved to another claim';
     if (r.explanation || r.attendees !== '[]' || r.fields !== '{}' || r.request_id || r.billable || r.sales_tax_minor || r.allowance_id || r.parts !== 1) return 'it was edited';
     if (r.automatic_human_fields) return JSON.parse(r.automatic_human_fields).length ? 'it was edited' : '';
     return r.description !== r.memo || r.customer || r.project || !r.as_imported ? 'it was edited' : '';
