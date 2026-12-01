@@ -37,10 +37,10 @@ export async function importAction(db: D1Database, actor: Actor, op: string, b: 
     const business = await requireBusiness(db), namespace = namespaceOf(b.source), fx = createFx(!!business.fx_enabled, business.currency);
     if(namespace==='concur' && b.configuration===undefined){const active=new Set((await categories(db)).filter(c=>c.active).map(c=>c.id));requireThat(Object.values(b.mapping?.categories??{}).every(id=>typeof id==='string'&&active.has(id)), 'Map Concur expense types to active categories');}
     const { source, mapping, summary } = namespace==='concur' ? b.configuration!==undefined ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone) : await concurSource(b.csv,b.filename,b.mapping,b.receipts,business.currency,fx) : b.configuration !== undefined ? (requireThat(namespace === 'expensify' || ['certify','chromeriver','abacus'].includes(namespace), 'Choose an Expensify or Emburse configuration'), namespace === 'expensify' ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone,'expensify') : await configurationSource(db,namespace,b.configuration,b.mapping?.crosswalk)) : namespace === NAMESPACE ? expensifySource(b.csv, b.filename, b.mapping, business.currency, b.receipts) : await cardSource(namespace as CardSource, b.csv, b.filename, b.mapping, b.receipts, business.currency,fx);
-    if (namespace === 'nexonia') await refuseErasedConcurSource(db, source, 'Nexonia');
     if (namespace === 'concur' || namespace === 'expensify') await refuseErasedConcurSource(db, source);
     const ctx = context(db, actor, mapping.version, namespace, business.timezone), plan = await planD1Import(source, mapping, ctx);
     const review = { fingerprint: plan.fingerprint, mappingVersion: mapping.version, counts: plan.counts, summary };
+    if (namespace === 'nexonia') await refuseErasedConcurSource(db, source, 'Nexonia');
     if (op === 'preview') return review;
     requireThat(!summary.errors.length && plan.counts.rejected === 0, 'Resolve the file errors before importing', 409);
     requireThat(b.fingerprint === plan.fingerprint, 'The file or mapping changed since the preview; preview again', 409);

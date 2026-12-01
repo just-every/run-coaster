@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "15f1534cf2acb205c2305459a94b3ebfa59b431c42b44257274e5d293d47d513",
+      "sha256": "d1ab36fd7285692936b0b29e503d079721d1e49ccca3f9d5891e0a9e6a780539",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
@@ -5228,7 +5228,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "7e2b2a66d902a786ea28965a0dc13906e893b161b37b8933725f08bdd5409da5",
+      "sha256": "242335de2b5c9cfe9af35ffed1504f1db41d5638ca62ba367828eb3d378c8a03",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
@@ -5341,6 +5341,10 @@
     },
     "tests/coaster-mail-off.test.mjs": {
       "sha256": "6857f74380734385381a14560a42043852130864cdda6ec81e937bbae0d30605",
+      "executable": false
+    },
+    "tests/coaster-nexonia.test.mjs": {
+      "sha256": "2aff5bfc894bc4375adcc678a2397809614dc7d18141e3a6bba5e375abd7b77a",
       "executable": false
     },
     "tests/coaster-payroll.test.mjs": {
@@ -7665,6 +7669,10 @@
     },
     "tests/journeys/screens-installation-cutover.mjs": {
       "sha256": "58f31cf5d710ede51109c764b8dc937ee445dc3b390637ee7e746b72a3cbaaed",
+      "executable": false
+    },
+    "tests/journeys/screens-installation-nexonia.mjs": {
+      "sha256": "2a8f8dff0b7c5e9321e6c58e7dfba61c98688cadbc37650627424ad8c075fbc3",
       "executable": false
     },
     "tests/journeys/screens-installation-receipts.mjs": {
