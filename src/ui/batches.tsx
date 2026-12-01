@@ -108,8 +108,8 @@ function BatchPanel({ id, reload, names, templates, owner }: { id: string; reloa
         <tbody>{people.map((p: D) => {
           const recovery = p.paymentRecovery;
           return <tr key={p.email}><td>{p.name}</td><td>{p.claims.join(', ')}</td><td className="figure amount">{money(p.amountMinor, c)}</td>
-            {batch.status === 'reimbursed' && <td>{recovery?.replacement ? <>Replacement paid<span className="sub">{day(recovery.replacement.paidOn)} · {recovery.replacement.reference}</span></>
-              : recovery ? <>Returned · {money(recovery.dueMinor, c)} due<span className="sub">{recovery.code} · {recovery.reason}</span></>
+            {batch.status === 'reimbursed' && <td>{recovery?.replacement ? <>Replacement paid<span className="block muted">{day(recovery.replacement.paidOn)} · {recovery.replacement.reference}</span></>
+              : recovery ? <>Returned · {money(recovery.dueMinor, c)} due<span className="block muted">{recovery.code} · {recovery.reason}</span></>
               : p.amountMinor > 0 ? 'Paid' : 'No payment due'}</td>}
           </tr>;
         })}</tbody>
@@ -121,7 +121,7 @@ function BatchPanel({ id, reload, names, templates, owner }: { id: string; reloa
           <Field label="Returned on" name="returnedOn" type="date" min={batch.paid_on} defaultValue={today()} />
         </Form>
       </Details>}
-      {detail.bankReturnCodes.length > 0 && due.map((p: D) => <Details key={p.email} label={`Replace payment for ${p.name}`}>
+      {detail.bankReturnCodes.length > 0 && due.map((p: D) => <Details key={p.email} label={`Record a replacement for ${p.name}`}>
         <Form label="Record replacement payment" onSubmit={async v => { await call(`batches/${id}/replacement`, { ...v, employee: p.email, version: batch.version }); await done(); }}>
           <p className="muted field-wide">Record the {money(p.paymentRecovery.dueMinor, c)} replacement after you pay it through your bank.</p>
           <Field label="Replacement payment reference" name="reference" maxLength={200} />

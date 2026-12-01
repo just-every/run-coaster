@@ -109,7 +109,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
       <p>Returned {day(paymentRecovery.returnedOn)} · {paymentRecovery.code} · {paymentRecovery.reason}.</p>
       {paymentRecovery.replacement
         ? <p>Replacement of {money(paymentRecovery.amountMinor, currency)} paid on {day(paymentRecovery.replacement.paidOn)} · reference {paymentRecovery.replacement.reference}.</p>
-        : <p><strong>{money(paymentRecovery.dueMinor, currency)} due</strong> to you from this claim.</p>}
+        : <p><strong>{money(paymentRecovery.dueMinor, currency)} due</strong> on this claim.</p>}
       <p className="muted">Original payment reference {paymentRecovery.originalReference}</p>
     </section>}
     <PolicyReview revision={detail.revisions.at(-1)} claim={claim} agreement={state.reviewerAgreement} feedback={detail.events.filter((e:D)=>e.action==='policy-review-feedback'&&e.actor_email===(state.actor.delegate?.email??me))} mayRecord={deciding} onDone={done} />

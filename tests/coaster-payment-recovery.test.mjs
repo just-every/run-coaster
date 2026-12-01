@@ -53,6 +53,7 @@ test('PAY-001 recovers one employee’s R03 bank return in a two-employee batch 
     await h.post(root + '/replacement', { ...replacement, version: batch.version }, finance, 409)
     await h.post(root + '/return', { ...returned, employee: 'outsider@example.test', version: batch.version }, finance, 404)
     await h.post(root + '/return', { ...returned, code: 'R99', version: batch.version }, finance, 400)
+    await h.post(root + '/return', { ...returned, returnedOn: '2026-99-99', version: batch.version }, finance, 400)
     await h.post(root + '/return', { ...returned, returnedOn: '2026-10-07', version: batch.version }, finance, 400)
     batch = await h.post(root + '/return', { ...returned, version: batch.version, amountMinor: 1, reason: 'Forged reason' }, finance)
     await h.post(root + '/return', { ...returned, version: batch.version }, finance, 409)

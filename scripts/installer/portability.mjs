@@ -30,7 +30,7 @@ function validateReimbursementRecovery(events, batches, batchClaims, claims, pay
     const batch = paidBatches.get(event.batch_id), row = payable.get(event.claim_id), claim = byClaim.get(event.claim_id);
     const detail = JSON.parse(event.detail);
     check(batch && row?.batch_id === batch.id && claim?.batch_id === batch.id && claim.status === 'reimbursed' && !payroll.has(batch.id)
-      && detail.amountMinor === row.amount_minor && detail.originalReference === batch.paid_reference, 'reimbursement_recovery');
+      && detail?.amountMinor === row.amount_minor && detail.originalReference === batch.paid_reference, 'reimbursement_recovery');
     const state = states.get(claim.id) ?? {};
     if (event.action === 'reimbursement-returned') {
       check(!state.returned && /^R\d{2}$/.test(detail.code) && typeof detail.reason === 'string' && detail.reason.trim()
