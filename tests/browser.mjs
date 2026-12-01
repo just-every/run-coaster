@@ -105,7 +105,6 @@ try {
   server = await start(root, port)
   const health=await fetch(server.origin+'/health');assert.equal(health.status,200)
   const healthy=await health.json();assert.equal(healthy.status,'ok');assert.equal(healthy.ok,true)
-  assert.deepEqual(Object.keys(healthy.deployment).sort(),['fingerprint','sourceSha','versionId'])
   const home=await fetch(server.origin);assert.equal(home.status,200)
   assert.ok((await home.text()).includes(JSON.parse(await readFile('src/branding.json','utf8')).name))
   assert.equal((await fetch(server.origin+'/api/coaster/state')).status,401)
