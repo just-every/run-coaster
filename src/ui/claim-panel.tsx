@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { amount, apiHref, call, claimNumber, day, exceptionWords, fileBase64, money, moment, plural, rate, type D } from './api';
 import { Badge, Details, Empty, Field, Form, Warning } from './parts';
 import { Icon } from './icons';
-import { ItemForm } from './item-form';
+import { AttendeesField, ItemForm, parseAttendees } from './item-form';
 import { CodingSuggestions } from './automatic-coding';
 import { describe } from './history';
 import { Comments } from './comments';
@@ -132,6 +132,10 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
             {Object.entries(item.fields ?? {}).map(([name, value]) => <span key={name} className="split-line">{name}: {String(value)}</span>)}
             <ExpenseCorrections claim={claim} item={submitted?.snapshot.items.find((i:D)=>i.id===item.id)??item} rows={detail.codingCorrections??[]} actor={state.actor} onDone={done}/><CodingSuggestions claim={claim} item={item} state={state} editable={editable || deciding} onDone={done} /></div>
           <span className="amount">{amount(item.amount_minor)}</span>
+          {item.needs_attendees && !editing && <div className="line-extra"><Form label="Confirm attendees" className="record-form-inline" onSubmit={async v => {
+            await call(`claims/${claim.id}/items/attendees`, { version: claim.version, item: item.id, attendees: parseAttendees(v.attendees) });
+            await done();
+          }}><AttendeesField label={`Who attended the ${money(item.amount_minor, currency)} meal at ${item.merchant}?`} required /></Form></div>}
           {(flags.length > 0 || editable) && <span className="line-extra">
             {flags.map((f: D) => <Warning key={f.code}>{exceptionWords[f.code] ?? f.code}</Warning>)}
             {flags.length > 0 && item.explanation && <span className="explanation">Explanation: {item.explanation}</span>}

@@ -1,12 +1,12 @@
 import { all, authority, commit, need, sha256Hex, type Sql } from './session';
 import { can } from './permissions';
 import { event, ruleEvent } from './events';
-import { categories, pricedItem, type Allocation, type ItemInput } from './items';
+import { categories, parseAttendees, pricedItem, type Allocation, type Attendee, type ItemInput } from './items';
 import { prepareItemInput, requestFields } from './coding/automatic/intake';
 import { feedbackForEdit, humanObservation, suggestionSelect, suggestionViews } from './coding/automatic/storage';
 import { itemFields, flatten } from './coding/automatic/model';
 import { checkedCoding } from './coding/validation';
-import { findExceptions, missingFields, repeatedInClaim, type ClaimItem } from './exceptions';
+import { findExceptions, missingFields, perPersonShares, repeatedInClaim, type ClaimItem } from './exceptions';
 import { requireBusiness } from './settings';
 import { localDay, routeFor } from './delegation';
 import { linkableRequest } from './requests';
@@ -95,6 +95,10 @@ async function ownReceipt(db: D1Database, claim: Claim, receiptId: unknown, item
   return receipt.id;
 }
 
+async function checkAttendeeMembership(db: D1Database, attendees: Attendee[]) {
+  for (const a of attendees) if (a.email) requireThat(await db.prepare('SELECT 1 FROM c_members WHERE email=?').bind(a.email).first(), `${a.name} is not a Coaster member; add them as a guest`);
+}
+
 /** Add or replace one expense. A replaced item's receipt stays on the claim and in earlier revisions. */
 export async function saveItem(db: D1Database, actor: Actor, id: string, b: Data) {
   const claim = await loadClaim(db, id);
@@ -108,7 +112,7 @@ export async function saveItem(db: D1Database, actor: Actor, id: string, b: Data
   // A purchase claimed against a cap is reimbursed up to what is left of it (CLAIM-009).
   const allowance = b.allowance ? await capToAllowance(db, claim.employee_email, item, b.allowance, typeof b.item === 'string' ? b.item : null) : null;
   if (allowance) item = allowance.item;
-  for (const a of item.attendees ?? []) if (a.email) requireThat(await db.prepare('SELECT 1 FROM c_members WHERE email=?').bind(a.email).first(), `${a.name} is not a Coaster member; add them as a guest`);
+  await checkAttendeeMembership(db, item.attendees ?? []);
   const statements: D1PreparedStatement[] = [];
   let itemId: string = proposedId, position: number;
   if (b.item) {
@@ -139,6 +143,31 @@ export async function saveItem(db: D1Database, actor: Actor, id: string, b: Data
   }
   statements.push(...insertItem(db, claim.id, itemId, position, item, receiptId), claimTotal(db, claim.id), event(db, actor, b.item ? 'expense-changed' : 'expense-added', { claim: claim.id }, { item: itemId, merchant: item.merchant, amountMinor: item.amount_minor, receipt: receiptId, request: item.request_id, allowance: item.allowance_id ?? null, claimedMinor: item.claimed_minor ?? null }));
   await commit(db, all(authority(actor, 'employee'), coding.guard, ...(automatic?[automatic.guard]:[]), ...(allowance ? [allowance.guard] : []), claimState(claim.id, claim.version, ['draft', 'returned'])), statements);
+  return loadClaim(db, id);
+}
+
+export function needsMealAttendees(item: ClaimItem, shares: ReturnType<typeof perPersonShares>) {
+  return !!(item.card_charge_id && item.card_match_basis && !item.card_personal && !item.attendees.length && shares.length);
+}
+
+/** Answer the matched meal's question without rewriting the expense or its receipt. */
+export async function confirmMealAttendees(db: D1Database, actor: Actor, id: string, b: Data) {
+  const claim = await loadClaim(db, id);
+  editable(actor, claim, b);
+  need(actor, 'employee');
+  const item = (await claimItems(db, id)).find(i => i.id === b.item);
+  requireThat(item, 'Expense not found on this claim', 404);
+  const settings = await requireBusiness(db), policy = await policyConfiguration(db, settings, await categories(db));
+  const shares = perPersonShares(item, new Map(policy.categories.map(c => [c.id, c])), policy.rules);
+  requireThat(needsMealAttendees(item, shares), 'This expense has no open attendee question', 409);
+  const attendees = parseAttendees(b.attendees);
+  requireThat(attendees.length, 'Enter at least one attendee');
+  await checkAttendeeMembership(db, attendees);
+  await commit(db, all(authority(actor, 'employee'), claimState(id, claim.version, ['draft', 'returned']), policyStill(policy.version, settings.timezone)), [
+    db.prepare('UPDATE c_items SET attendees=? WHERE claim_id=? AND id=?').bind(JSON.stringify(attendees), id, item.id),
+    claimTotal(db, id),
+    event(db, actor, 'expense-changed', { claim: id }, { item: item.id, merchant: item.merchant, amountMinor: item.amount_minor, receipt: item.receipt_id }),
+  ]);
   return loadClaim(db, id);
 }
 

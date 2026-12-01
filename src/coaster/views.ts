@@ -3,7 +3,7 @@ import { currentWorkflow } from './workflow-configuration';
 import { claimReceiptBytes } from './receipts/claim-storage';
 import { policyConfiguration } from './policy-configuration';
 import { business } from './settings';
-import { canSee, claimItems, loadClaim, visible, type Claim } from './claims';
+import { canSee, claimItems, loadClaim, needsMealAttendees, visible, type Claim } from './claims';
 import { categories } from './items';
 import { findExceptions, perPersonShares } from './exceptions';
 import { batchLines, loadBatch } from './batches';
@@ -95,16 +95,21 @@ export async function claimDetail(db: D1Database, actor: Actor, id: string) {
       ? {...item,receipt_resolution:history.at(-1)?.snapshot.items.find((i:Data)=>i.id===item.id)?.receipt_resolution??null}
       : item);
   const settings = await business(db), known = await categories(db);
-  const configured = settings ? await policyConfiguration(db, settings, known, ['draft', 'returned'].includes(claim.status) ? undefined : history.at(-1)?.snapshot.policyVersion) : { categories: known };
+  const editable = ['draft', 'returned'].includes(claim.status);
+  const configured = settings ? await policyConfiguration(db, settings, known, editable ? undefined : history.at(-1)?.snapshot.policyVersion) : { categories: known, rules: [] };
   const byId = new Map(configured.categories.map(c => [c.id, c]));
-  const exceptions = ['draft', 'returned'].includes(claim.status) && settings
+  const exceptions = editable && settings
     ? await findExceptions(db, claim, items, settings, known)
     : history.at(-1)?.snapshot.exceptions ?? [];
   // Estimate against actual for each spend request this claim's expenses link to, seen by anyone who sees the claim.
   const linked = [...new Set(items.map(i => i.request_id).filter(Boolean))];
   const requests = await Promise.all(linked.map(async id => ({ ...(await loadRequest(db, id)), claim_minor: items.filter(i => i.request_id === id).reduce((n, i) => n + i.amount_minor, 0) })));
   return {
-    claim, requests, codingCorrections: await correctionsFor(db,id), accountCoding: await accountCoding(db, actor, claim), advance: await claimAdvance(db, claim.id), comments: await claimComments(db, claim.id), items: shownItems.map(({ receipt_sha256, ...item }) => ({ ...item, receipt_sha256, per_person: perPersonShares(item, byId) })), exceptions, receipts: shownReceipts,
+    claim, requests, codingCorrections: await correctionsFor(db,id), accountCoding: await accountCoding(db, actor, claim), advance: await claimAdvance(db, claim.id), comments: await claimComments(db, claim.id),
+    items: shownItems.map(item => {
+      const per_person = perPersonShares(item, byId, configured.rules);
+      return { ...item, per_person, needs_attendees: editable && actor.email === claim.employee_email && actor.roles.employee && needsMealAttendees(item, per_person) };
+    }), exceptions, receipts: shownReceipts,
     revisions: history, decisions: (decisions.results as Data[]).map(d => ({ ...d, exceptions: JSON.parse(d.exceptions) })),
     events: await annotateLines(db, (events.results as Data[]).map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line)),
     attribution: (await recordAttributions(db, 'claim', [claim.id])).get(claim.id) ?? null,

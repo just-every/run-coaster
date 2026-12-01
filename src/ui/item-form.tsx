@@ -8,7 +8,11 @@ type Part = { category: string; costCentre: string; amount: string; description:
 
 /** Attendees one per line: "Name <email>" for a colleague, a plain name for a guest. */
 const attendeeLines = (attendees: D[] = []) => attendees.map(a => a.kind === 'employee' ? `${a.name} <${a.email}>` : a.name).join('\n');
-const parseAttendees = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean).map(line => { const colleague = line.match(/^(.*?)\s*<([^>]+)>$/); return colleague ? { kind: 'employee', name: colleague[1], email: colleague[2] } : { kind: 'guest', name: line }; });
+export const parseAttendees = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean).map(line => { const colleague = line.match(/^(.*?)\s*<([^>]+)>$/); return colleague ? { kind: 'employee', name: colleague[1], email: colleague[2] } : { kind: 'guest', name: line }; });
+
+export function AttendeesField({ label = 'Attendees', attendees, required = false }: { label?: string; attendees?: D[]; required?: boolean }) {
+  return <Field label={label} name="attendees" type="textarea" required={required} defaultValue={attendeeLines(attendees)} hint="One person per line, yourself included. Enter colleagues as Name <email> and guests by name." />;
+}
 
 /** Add or change one expense: a receipt purchase, mileage or per diem, optionally split across categories. */
 export function ItemForm({ claim, state, item, onDone, onCancel }: { claim: D; state: D; item?: D; onDone: () => Promise<void>; onCancel: () => void }) {
@@ -71,7 +75,7 @@ export function ItemForm({ claim, state, item, onDone, onCancel }: { claim: D; s
         </fieldset>
       : <><Field label="Category" name="category" options={categoryOptions} value={category} onChange={(e: any) => setCategory(e.target.value)} /><Field label="Cost center" name="costCentre" required={false} defaultValue={first?.cost_centre} /><button type="button" className="button link-button field-wide" onClick={() => setSplit([{ category: first?.category_id ?? '', costCentre: first?.cost_centre ?? '', amount: '', description: '' }, { category: '', costCentre: '', amount: '', description: '' }])}>Split or itemize across categories</button></>}
     {kind === 'receipt' && <label className="field field-wide"><span className="field-label">{item?.receipt_id ? 'Replace receipt (the earlier one stays in the history)' : 'Receipt photo or PDF'}</span><input type="file" name="receiptFile" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" /></label>}
-    {kind === 'receipt' && <Field label="Attendees" name="attendees" type="textarea" required={false} defaultValue={attendeeLines(item?.attendees)} hint="For meals: one person per line, yourself included; colleagues as Name <email>, guests by name" />}
+    {kind === 'receipt' && <AttendeesField attendees={item?.attendees} />}
     {kind === 'receipt' && caps.length > 0 && <Field label="Claim against allowance" name="allowance" required={false} options={caps} defaultValue={item?.allowance_id ?? ''} hint="Reimbursed up to what is left; the rest is flagged and not reimbursed" />}
     {requests.length > 0 && <Field label="Spend request" name="request" required={false} options={requests} defaultValue={item?.request_id ?? ''} hint="Link the expense to the approved request it was for" />}
     {fieldNames.map(name => <Field key={name} label={name} name={`field:${name}`} required={false} defaultValue={item?.fields?.[name] ?? ''} hint={`Required for ${active.filter((c: D) => c.required_fields.includes(name)).map((c: D) => c.name).join(', ')}`} />)}

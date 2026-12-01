@@ -5,6 +5,7 @@ import { overBudget } from './budgets';
 import { overAllowance } from './allowances';
 import { evaluateRules } from './policy-rules';
 import { policyConfiguration } from './policy-configuration';
+import type { Rule } from './policy';
 
 /** `policy` names the POLICY-001 version that raised it; a `hard` exception stops the claim from being submitted. */
 export type PolicyException = { item: string; code: 'missing-receipt' | 'over-limit' | 'over-per-person' | 'needs-pre-approval' | 'duplicate-receipt' | 'possible-duplicate' | 'over-budget' | 'over-allowance' | 'over-daily-limit' | 'blocked-merchant' | 'missing-field' | 'past-deadline' | 'over-trip-limit' | 'over-monthly-limit' | 'blocked-category' | 'weekend-spend' | 'holiday-spend'; message: string; policy?: number; hard?: boolean };
@@ -33,14 +34,18 @@ export function exactKey(employee: string, item: ClaimItem) {
 /** Each per-person limit an expense meets: the expense's total share in that category divided by everyone listed at it
  * (at least one). The share shown rounds half up to the cent; the limit is checked against the exact share, so it is over
  * when amount > limit × people. */
-export function perPersonShares(item: { attendees?: Data[]; allocations: Data[] }, byId: Map<string, Category>) {
+export function perPersonShares(item: { attendees?: Data[]; allocations: Data[] }, byId: Map<string, Category>, rules: Rule[] = []) {
   const perCategory = new Map<string, number>();
   for (const part of item.allocations) perCategory.set(part.category_id, (perCategory.get(part.category_id) ?? 0) + part.amount_minor);
   const people = Math.max(1, item.attendees?.length ?? 0);
   return [...perCategory].flatMap(([id, amount]) => {
     const category = byId.get(id);
-    if (category?.per_person_limit_minor == null) return [];
-    return [{ category: category.name, people, amount_minor: amount, share_minor: Math.round(amount / people), limit_minor: category.per_person_limit_minor, over: amount > category.per_person_limit_minor * people }];
+    if (!category) return [];
+    const limits = rules.flatMap(r => r.kind === 'attendee-limit' && r.category === id ? [r.limit_minor] : []);
+    if (category.per_person_limit_minor != null) limits.push(category.per_person_limit_minor);
+    if (!limits.length) return [];
+    const limit_minor = Math.min(...limits);
+    return [{ category: category.name, people, amount_minor: amount, share_minor: Math.round(amount / people), limit_minor, over: amount > limit_minor * people }];
   });
 }
 

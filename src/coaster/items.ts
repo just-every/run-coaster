@@ -82,11 +82,11 @@ export function itemInput(b: Data, business: Business, known: Category[]): ItemI
   const coding = codingInput(b.coding);
   requireThat(!billable || customer || Object.keys(coding).length, 'A billable expense needs a customer');
   return { ...(per_diem ? { per_diem } : {}), kind, spent_on, merchant, description: optionalText(b.description, 'Description', 500), amount_minor, distance_hundredths, days, rate_thousandths, explanation: optionalText(b.explanation, 'Explanation', 1000), allocations, billable, customer, project, coding,
-    sales_tax_minor, sales_tax_account: sales_tax_minor ? business.sales_tax_account : '', sales_tax_code: sales_tax_minor ? business.sales_tax_code : '', attendees: attendees(b.attendees), fields: customFields(b.fields) };
+    sales_tax_minor, sales_tax_account: sales_tax_minor ? business.sales_tax_account : '', sales_tax_code: sales_tax_minor ? business.sales_tax_code : '', attendees: parseAttendees(b.attendees), fields: customFields(b.fields) };
 }
 
 /** Attendees as entered: each a colleague with their email or a named guest. */
-function attendees(value: unknown): Attendee[] {
+export function parseAttendees(value: unknown): Attendee[] {
   if (value === undefined || value === null || value === '') return [];
   requireThat(Array.isArray(value) && value.length <= 50, 'List at most 50 attendees');
   return value.map((a: Data, i): Attendee => {
