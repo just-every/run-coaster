@@ -36,7 +36,7 @@ export function Claims({ state, reload, id, query, creating, onCreating, onNewCl
   const scoped = state.claims.filter((c: D) => scope === 'all' || c.employee_email === state.actor.email);
   const shown = scoped.filter((c: D) => matches(c, query));
   const waiting = scoped.filter((c: D) => c.status === 'submitted'), ready = scoped.filter((c: D) => c.status === 'approved');
-  const approved = scoped.filter((c: D) => ['approved', 'batched', 'reimbursed'].includes(c.status)), paid = scoped.filter((c: D) => c.status === 'reimbursed');
+  const approved = scoped.filter((c: D) => ['approved', 'batched', 'reimbursed'].includes(c.status)), paid = scoped.filter((c: D) => c.status === 'reimbursed' && !c.payment_returned);
   const proposals = state.proposals.filter((p: D) => p.kind === 'claim' && p.status === 'proposed');
   const whose = scope === 'all' ? `at ${state.business.name}` : 'of yours';
   // At desktop widths, with no claim chosen, the panel opens on the oldest claim waiting for this person's decision,

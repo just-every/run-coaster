@@ -6,7 +6,7 @@ import { business } from './settings';
 import { canSee, claimItems, loadClaim, visible, type Claim } from './claims';
 import { categories } from './items';
 import { findExceptions, perPersonShares } from './exceptions';
-import { batchLines, loadBatch } from './batches';
+import { bankReturnCodes, batchLines, canRecoverPayment, loadBatch, paymentRecovery, reimbursementDue } from './batches';
 import { requireThat, type Actor, type Data } from './types';
 import { delegations } from './delegation';
 import { delegateGrants } from './delegates';
@@ -31,11 +31,11 @@ import { annotateLines, recordAttributions, type Line } from './agents/attributi
 /** Everything one person's workspace shows, already narrowed to what they may see. */
 export async function workspace(db: D1Database, actor: Actor) {
   const [claims, members, proposals, keys, batches] = await db.batch([
-    db.prepare("SELECT id,number,employee_email,approver_email,on_behalf_of,title,status,revision,version,total_minor,currency,prepared_by,batch_id,created_at,updated_at,EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c_claims.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,(SELECT submitted_at FROM c_revisions r WHERE r.claim_id=c_claims.id AND r.revision=c_claims.revision) AS submitted_at FROM c_claims ORDER BY number DESC"),
+    db.prepare(`SELECT id,number,employee_email,approver_email,on_behalf_of,title,status,revision,version,total_minor,currency,prepared_by,batch_id,created_at,updated_at,${reimbursementDue('c_claims.id')} AS payment_returned,EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c_claims.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,(SELECT submitted_at FROM c_revisions r WHERE r.claim_id=c_claims.id AND r.revision=c_claims.revision) AS submitted_at FROM c_claims ORDER BY number DESC`),
     db.prepare('SELECT member_id,email,name,is_employee,is_manager,is_finance,is_auditor,is_admin,is_card_admin,is_bookkeeper,department_id,may_release,is_contractor,approver_email,active FROM c_members ORDER BY name'),
     db.prepare('SELECT id,kind,agent_label,payload,status,created_at,decided_at,result_id FROM c_proposals WHERE for_email=? ORDER BY created_at DESC').bind(actor.email),
     db.prepare('SELECT id,label,created_at,revoked_at FROM c_agent_keys WHERE member_email=? ORDER BY created_at DESC').bind(actor.email),
-    db.prepare('SELECT * FROM c_batches ORDER BY number DESC'),
+    db.prepare(`SELECT *,EXISTS(SELECT 1 FROM c_batch_claims bc WHERE bc.batch_id=c_batches.id AND ${reimbursementDue('bc.claim_id')}) AS payment_returned FROM c_batches ORDER BY number DESC`),
   ]);
   const workflowTasks=(await db.prepare("SELECT t.* FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision").all<import('./workflow-routing').Task>()).results;
   const hydrated=(claims.results as Claim[]).map(c=>{const tasks=workflowTasks.filter(t=>t.record_id===c.id); return {...c,workflow_tasks:tasks,assigned_emails:tasks.filter(t=>t.status==='waiting').map(t=>t.email),workflow_readers:[...new Set(tasks.flatMap(t=>[t.email,...(t.on_behalf_of?[t.on_behalf_of]:[])]))]};});
@@ -103,10 +103,12 @@ export async function claimDetail(db: D1Database, actor: Actor, id: string) {
   // Estimate against actual for each spend request this claim's expenses link to, seen by anyone who sees the claim.
   const linked = [...new Set(items.map(i => i.request_id).filter(Boolean))];
   const requests = await Promise.all(linked.map(async id => ({ ...(await loadRequest(db, id)), claim_minor: items.filter(i => i.request_id === id).reduce((n, i) => n + i.amount_minor, 0) })));
+  const historyLines = (events.results as Data[]).map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line);
   return {
     claim, requests, codingCorrections: await correctionsFor(db,id), accountCoding: await accountCoding(db, actor, claim), advance: await claimAdvance(db, claim.id), comments: await claimComments(db, claim.id), items: shownItems.map(({ receipt_sha256, ...item }) => ({ ...item, receipt_sha256, per_person: perPersonShares(item, byId) })), exceptions, receipts: shownReceipts,
     revisions: history, decisions: (decisions.results as Data[]).map(d => ({ ...d, exceptions: JSON.parse(d.exceptions) })),
-    events: await annotateLines(db, (events.results as Data[]).map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line)),
+    events: await annotateLines(db, historyLines),
+    paymentRecovery: paymentRecovery(historyLines),
     attribution: (await recordAttributions(db, 'claim', [claim.id])).get(claim.id) ?? null,
   };
 }
@@ -139,8 +141,17 @@ export async function batchDetail(db: D1Database, actor: Actor, id: string) {
   const batch = await loadBatch(db, id);
   const [claims, events] = await db.batch([
     db.prepare('SELECT bc.claim_id,bc.revision,bc.amount_minor,c.number,c.title,c.employee_email,c.status FROM c_batch_claims bc JOIN c_claims c ON c.id=bc.claim_id WHERE bc.batch_id=? ORDER BY c.number').bind(id),
-    db.prepare('SELECT at,actor_email,action,batch_id,detail FROM c_events WHERE batch_id=? ORDER BY seq').bind(id),
-  ]);
+    db.prepare('SELECT at,actor_email,action,batch_id,claim_id,detail FROM c_events WHERE batch_id=? ORDER BY seq').bind(id),
+  ]) as [D1Result<Data>, D1Result<Data>];
   const { lines, people } = await batchLines(db, id);
-  return { batch, claims: claims.results, lines, people, events: await annotateLines(db, (events.results as Data[]).map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line)), attribution: (await recordAttributions(db, 'batch', [id])).get(id) ?? null };
+  const historyLines = events.results.map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line);
+  const reimbursements = people.map(person => {
+    const claim = claims.results.find(c => c.employee_email === person.email && c.amount_minor > 0);
+    return { ...person, paymentRecovery: paymentRecovery(historyLines.filter(e => e.claim_id === claim?.claim_id), person.amountMinor) };
+  });
+  return {
+    batch, claims: claims.results, lines, people: reimbursements,
+    bankReturnCodes: actor.roles.finance && !actor.delegate && await canRecoverPayment(db, batch) ? bankReturnCodes : [],
+    events: await annotateLines(db, historyLines), attribution: (await recordAttributions(db, 'batch', [id])).get(id) ?? null,
+  };
 }

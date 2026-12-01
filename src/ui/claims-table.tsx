@@ -8,7 +8,7 @@ const columns: { key: string; label: string; figure?: boolean; value: (c: D) => 
   { key: 'title', label: 'Claim', value: c => c.title.toLowerCase() },
   { key: 'amount', label: 'Amount', figure: true, value: c => c.total_minor },
   { key: 'approver', label: 'Approver', value: c => (c.approver_name ?? '').toLowerCase() },
-  { key: 'status', label: 'Status', value: c => order.indexOf(c.status) },
+  { key: 'status', label: 'Status', value: c => order.indexOf(c.payment_returned ? 'returned' : c.status) },
   { key: 'updated', label: 'Updated', value: c => c.updated_at },
 ];
 
@@ -33,7 +33,7 @@ export function ClaimsTable({ claims, selected, view, label, foot, initialSort =
         <td data-cell="title"><a className="title-link" title={c.title} href={`#/${view}/${c.id}`} aria-current={c.id === selected ? 'true' : undefined}>{c.title}</a><span className="sub">{claimNumber(c.number)}{c.open_questions ? ` · ${c.open_questions === 1 ? '1 open question' : `${c.open_questions} open questions`}` : ''}{c.prepared_by ? ` · prepared by ${c.prepared_by}` : ''}</span></td>
         <td data-cell="amount" className="figure amount">{money(c.total_minor, c.currency)}</td>
         <td data-cell="approver" className="soft">{c.approver_name ?? <span aria-label="Set at submission" title="Set at submission">—</span>}</td>
-        <td data-cell="status"><Badge status={c.status} /></td>
+        <td data-cell="status">{c.payment_returned ? <Badge status="returned" words="Replacement due" /> : <Badge status={c.status} />}</td>
         <td data-cell="updated" className="soft nowrap">{shortDay(c.updated_at)}</td>
       </tr>)}</tbody>
     </table>

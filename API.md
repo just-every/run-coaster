@@ -44,11 +44,20 @@ with `actingFor`.
 | `POST batches/:id/approve` `{version, expectedTotal}` | finance (not for their own claims) | Review and lock the batch. |
 | `GET batches/:id/accounting.csv`, `GET batches/:id/reimbursements.csv` | finance, auditor | The export files. |
 | `POST batches/:id/paid` `{version, reference, paidOn}` | finance | Record the payment made outside Coaster. |
+| `POST batches/:id/return` `{version, employee, code, returnedOn}` | native finance | Record the bank return of one employee's payment in a manually paid batch. Use the employee's email and a code from the batch's `bankReturnCodes`. |
+| `POST batches/:id/replacement` `{version, employee, reference, paidOn}` | native finance | Record one replacement made through the bank against that employee's outstanding return. |
 | `POST settings/business`, `settings/categories`, `settings/members`, `settings/members/invite` | owner | Policy, categories, people and invitations. |
 | `POST agent-keys` `{label}` → `{token}`; `POST agent-keys/:id/revoke` | the person | Make (shown once) or revoke their agent's key. |
 | `POST delegates` `{delegate, level: submit\|full, grantor?}`; `POST delegates/:id/revoke` | the person (the owner for anyone; the delegate may end their own) | Give or end delegate access; the granting person is emailed each grant. |
 | `POST proposals/:id/accept`, `POST proposals/:id/decline` `{reason}` | the person it was prepared for | Turn a proposal into their own draft claim or draft batch, or decline it. |
 | `GET history?q=&from=&to=` | owner, finance, auditor | Search every history line (who, what, when, app or agent): `CL-0001` gives a claim with its batch's review, export and payment lines, `RB-0001` a batch, anything else matches people and words; dates are business-time days. |
+
+For returned reimbursements, the native batch detail shows `paymentRecovery` on
+the affected person and the native claim detail shows it for that claim's
+share. It includes the return code, reason, date, original payment reference,
+amount due in minor units and any recorded replacement. The amounts come from
+the original reviewed batch. Each write needs its current version and appends
+numbered history. A repeated return or replacement is refused with 409.
 | `GET audit-pack?from=&to=` | owner, finance, auditor | A ZIP for the period: `manifest.json` (every claim submitted in it with revisions, exceptions, explanations, decisions and payment references), `history.csv` and each receipt's exact bytes under its SHA-256. |
 | `GET import`; `POST import/preview\|commit\|status\|resume\|undo` | owner | The Expensify move-in kit (IMPORTING.md). |
 
