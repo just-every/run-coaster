@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { agency, harness } from '../harness.mjs'
+import { validateCaptureArchive } from '../../scripts/installer/capture-archive.mjs'
 const SAM = 'sam@harbourfinch.example', ALEX = 'alex@harbourfinch.example', ISSUER = 'Synthetic Card'
 async function withAgency(run) { const h = await harness(); try { await run(h, await agency(h)) } finally { await h.close() } }
 const NOTICE = "When this receipt matches one of your card charges, Coaster attaches it automatically. Approvers and finance can see the receipt, its file name and the total, currency and date you entered once that expense is submitted — by you, your delegate or the owner's scheduled submission."
@@ -50,8 +51,13 @@ export const successorHandoff = () => withAgency(async (h, t) => {
   await choose(h, t, r)
   const job = await statement(h, t, [{}])
   await tick(h)
-  assert.ok((await inbox(h, t, r.id)).attachment, 'attached automatically')
+  const { attachment } = await inbox(h, t, r.id)
+  assert.ok(attachment, 'attached automatically')
   const charge = (await h.get('statements')).charges[0]
+  const trip = await h.post('claims', { title: 'Sam’s trip' }, t.sam)
+  await h.post(`claims/${attachment.claimId}/items/move`, {
+    item: attachment.itemId, version: attachment.version, target: trip.id, targetVersion: trip.version,
+  }, t.sam)
   await member(SAM, { approver: undefined, active: false }).then(() => assert.fail('no successor'), e => assert.match(e.message, /successor[\s\S]*409/))
   assert.equal((await h.get(`claims/${job.claims[0]}`, t.sam)).claim.employee_email, SAM)
   await member(SAM, { approver: undefined, active: false, successor: ALEX })
@@ -62,8 +68,21 @@ export const successorHandoff = () => withAgency(async (h, t) => {
   const alexReport = await h.get(`claims/${handed.claim_id}`, t.alex)
   assert.equal(alexReport.claim.employee_email, ALEX); assert.equal(alexReport.items.length, 1); assert.equal(alexReport.items[0].receipt_id, null); assert.equal(alexReport.items[0].card_charge_id, charge.id)
   assert.equal((await h.get('receipt-inbox', t.alex)).receipts.some(x => x.id === r.id), false, 'the successor never sees the original')
-  const lines = (await h.db.prepare('SELECT kind,actor_email,channel FROM c_capture_lifecycle WHERE receipt_id=? ORDER BY sequence').bind(r.id).all()).results
+  const lines = (await h.db.prepare('SELECT kind,actor_email,on_behalf_of,channel FROM c_capture_lifecycle WHERE receipt_id=? ORDER BY sequence').bind(r.id).all()).results
   assert.deepEqual(lines.slice(-2).map(l => l.kind), ['detached', 'match-withdrawn']); assert.equal((await h.db.prepare('SELECT owner_email FROM c_capture_receipts WHERE id=?').bind(r.id).first()).owner_email, SAM)
+  assert.deepEqual(lines.slice(-2).map(l => l.on_behalf_of), [SAM, SAM])
+  const staged = async table => (await h.db.prepare(`SELECT * FROM ${table}`).all()).results
+  const objects = (await staged('c_capture_receipts')).map(row => ({
+    bucket: 'COASTER_RECEIPTS', key: row.object_key, size: row.size, sha256: row.sha256,
+    httpMetadata: { contentType: row.media_type },
+  }))
+  await validateCaptureArchive(staged, { objects })
+  // Older installations left on_behalf_of empty on the two handoff lifecycle lines.
+  await validateCaptureArchive(async table => {
+    const rows = await staged(table)
+    return table === 'c_capture_lifecycle' ? rows.map(row =>
+      row.receipt_id === r.id && ['detached', 'match-withdrawn'].includes(row.kind) ? { ...row, on_behalf_of: null } : row) : rows
+  }, { objects })
   assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM c_card_handoffs').first()).n, 1)
   const history = JSON.stringify((await h.get('history?q=card-charge-handed-off')).lines)
   assert.ok(history.includes('card-charge-handed-off') && !history.includes(r.id) && !history.includes(r.name) && !history.includes(r.sha256), 'the history line names no original')

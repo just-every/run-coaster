@@ -21,6 +21,10 @@ test('FEED-004 an employee moves a matched company-card expense onto a trip and 
       version: trip.version, kind: 'receipt', date: '2026-10-02', merchant: 'Airport shuttle',
       amount: '31.40', category: c.travel, explanation: 'Receipt unavailable for the shuttle fare',
     }, sam)
+    const firstSubmission = await h.post(`claims/${trip.id}/submit`, { version: cash.version }, sam)
+    const returned = await h.post(`claims/${trip.id}/decision`, {
+      version: firstSubmission.version, revision: firstSubmission.revision, decision: 'returned', reason: 'Include the company-card expense',
+    }, priya)
 
     const bytes = await readFile('tests/fixtures/receipts/bistro.png')
     const form = new FormData()
@@ -47,7 +51,7 @@ test('FEED-004 an employee moves a matched company-card expense onto a trip and 
     assert.deepEqual(targetBefore.spend, { companyCardMinor: 0, outOfPocketMinor: 3140, totalMinor: 3140 })
 
     const path = `claims/${source}/items/move`
-    const move = { item: card.id, version: before.claim.version, target: trip.id, targetVersion: cash.version }
+    const move = { item: card.id, version: before.claim.version, target: trip.id, targetVersion: returned.version }
     const foreign = await h.post('claims', { title: 'Another employee’s trip' }, alex)
     await h.post(path, { ...move, target: foreign.id, targetVersion: foreign.version }, sam, 403)
     await h.post(path, move, alex, 403)
@@ -56,7 +60,7 @@ test('FEED-004 an employee moves a matched company-card expense onto a trip and 
     await h.post(path, { ...move, version: before.claim.version - 1 }, sam, 409)
     await h.post(path, { ...move, target: source, targetVersion: move.version }, sam, 409)
     await h.post(`claims/${trip.id}/items/move`, {
-      item: targetBefore.items[0].id, version: cash.version, target: source, targetVersion: move.version,
+      item: targetBefore.items[0].id, version: returned.version, target: source, targetVersion: move.version,
     }, sam, 404)
     assert.deepEqual(await h.get(`claims/${source}`, sam), before)
     assert.deepEqual(await h.get(`claims/${trip.id}`, sam), targetBefore)
@@ -69,6 +73,7 @@ test('FEED-004 an employee moves a matched company-card expense onto a trip and 
     assert.deepEqual(targetAfter.spend, { companyCardMinor: 4820, outOfPocketMinor: 3140, totalMinor: 7960 })
     assert.deepEqual([sourceAfter.claim.version, targetAfter.claim.version], [move.version + 1, move.targetVersion + 1])
     assert.deepEqual([sourceAfter.claim.total_minor, targetAfter.claim.total_minor], [0, 3140])
+    assert.deepEqual(targetAfter.revisions, targetBefore.revisions)
     assert.deepEqual(sourceAfter.items.map(i => i.id), before.items.filter(i => i.id !== card.id).map(i => i.id))
     assert.deepEqual(targetAfter.items.map(i => i.id), [targetBefore.items[0].id, card.id])
     const moved = targetAfter.items[1]
@@ -83,13 +88,17 @@ test('FEED-004 an employee moves a matched company-card expense onto a trip and 
     const original = (await h.get('receipt-inbox', sam)).receipts.find(r => r.id === receipt.id)
     assert.deepEqual([original.attachment.claimId, original.attachment.itemId], [trip.id, card.id])
     assert.equal(original.lifecycle.filter(e => e.kind === 'attached').length, 1)
-    await h.get(`claims/${trip.id}`, priya, 403)
+    const reviewer = await h.get(`claims/${trip.id}`, priya)
+    assert.equal(reviewer.items.find(i => i.id === moved.id).receipt_id, null)
+    assert.ok(!reviewer.receipts.some(r => r.id === moved.receipt_id))
+    const privateDownload = await h.mf.dispatchFetch(`${h.origin}/api/coaster/receipts/${moved.receipt_id}`, { headers: { cookie: priya } })
+    assert.equal(privateDownload.status, 404)
 
     const submitted = await h.post(`claims/${trip.id}/submit`, { version: targetAfter.claim.version }, sam)
     await h.post(`claims/${trip.id}/items/move`, {
       item: card.id, version: submitted.version, target: source, targetVersion: sourceAfter.claim.version,
     }, sam, 409)
-    const frozen = (await h.get(`claims/${trip.id}`, priya)).revisions[0].snapshot
+    const frozen = (await h.get(`claims/${trip.id}`, priya)).revisions.at(-1).snapshot
     assert.equal(frozen.items.find(i => i.id === card.id).receipt.sha256, card.receipt_sha256)
     const approved = await h.post(`claims/${trip.id}/decision`, {
       version: submitted.version, revision: submitted.revision, decision: 'approved', acknowledge: true,
@@ -104,6 +113,16 @@ test('FEED-004 an employee moves a matched company-card expense onto a trip and 
       assert.match(csv, /"31\.40"/)
       assert.doesNotMatch(csv, /"48\.20"/)
     }
+
+    const unreceipted = sourceAfter.items.find(i => !i.receipt_id)
+    assert.ok(unreceipted)
+    const otherTrip = await h.post('claims', { title: 'Other client trip' }, sam)
+    await h.post(path, {
+      item: unreceipted.id, version: sourceAfter.claim.version, target: otherTrip.id, targetVersion: otherTrip.version,
+    }, sam)
+    const undo = await h.post(`statements/${imported.file}/undo`, {}, morgan)
+    assert.ok(undo.kept.some(row => row.charge === unreceipted.card_charge_id && row.reason === 'it was moved to another claim'))
+    assert.equal((await h.get(`claims/${otherTrip.id}`, sam)).items[0].id, unreceipted.id)
   } finally {
     await h.close()
   }

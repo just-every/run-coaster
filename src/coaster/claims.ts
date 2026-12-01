@@ -166,23 +166,23 @@ export async function moveCardItem(db: D1Database, actor: Actor, id: string, b: 
   requireThat(source.id !== target.id, 'Choose another claim', 409);
   requireThat(source.currency === target.currency, 'Both claims must use the same currency', 409);
 
-  const item = await db.prepare(`SELECT i.id,i.receipt_id,ch.id AS charge
+  const item = await db.prepare(`SELECT i.id,i.receipt_id,i.card_charge_id
     FROM c_items i JOIN c_card_charges ch ON ch.id=i.card_charge_id AND ch.item_id=i.id
     WHERE i.id=? AND i.claim_id=? AND ch.liability='company' AND ch.employee_email=? AND ch.currency=?`)
-    .bind(b.item, source.id, actor.email, target.currency).first<{ id: string; receipt_id: string | null; charge: string }>();
+    .bind(b.item, source.id, actor.email, target.currency).first<{ id: string; receipt_id: string | null; card_charge_id: string }>();
   requireThat(item, 'Company-card expense not found on this claim', 404);
   const { n, last } = (await db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(position),-1) AS last FROM c_items WHERE claim_id=?')
     .bind(target.id).first<{ n: number; last: number }>())!;
   requireThat(n < 100, 'A claim holds at most 100 expenses');
 
   const statuses = ['draft', 'returned'];
+  const detail = { item: item.id, charge: item.card_charge_id };
   await commit(db, all(authority(actor, 'employee'), claimState(source.id, source.version, statuses), claimState(target.id, target.version, statuses)), [
     ...moveItems(db, [item], source.id, target.id, last + 1),
-    db.prepare('UPDATE c_card_charges SET claim_id=? WHERE id=? AND claim_id IS NOT ?').bind(target.id, item.charge, target.id),
     claimTotal(db, source.id),
     claimTotal(db, target.id),
-    event(db, actor, 'card-charge-moved-out', { claim: source.id }, { item: item.id, charge: item.charge }),
-    event(db, actor, 'card-charge-moved-in', { claim: target.id }, { item: item.id, charge: item.charge }),
+    event(db, actor, 'card-charge-moved-out', { claim: source.id }, detail),
+    event(db, actor, 'card-charge-moved-in', { claim: target.id }, detail),
   ]);
   return { source: await loadClaim(db, source.id), target: await loadClaim(db, target.id) };
 }

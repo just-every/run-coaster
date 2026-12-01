@@ -30,6 +30,13 @@ export async function validateCaptureArchive(read, manifest) {
   const byId = new Map(receipts.map(receipt => [receipt.id, receipt]));
   const lifecycle = await read('c_capture_lifecycle'), members = await read('c_members'), ended = new Map();
   const items = await read('c_items'), aliases = await read('c_receipts');
+  const charges = [...await read('c_card_charges'), ...await read('c_card_charge_undo_history')];
+  const chargeByItem = new Map(charges.map(charge => [charge.item_id, charge]));
+  const chargeById = new Map(charges.map(charge => [charge.id, charge]));
+  const handoffs = (await read('c_card_handoffs')).sort((a, b) => a.at.localeCompare(b.at));
+  const chargeOwnerAt = (charge, at) =>
+    handoffs.find(handoff => handoff.charge_id === charge.id && handoff.at >= at)?.from_email ?? charge.employee_email;
+  const expiredClaims = new Set((await read('c_events')).filter(event => event.action === 'claim-expired').map(event => event.claim_id));
   const merchantValid = value => {
     if(typeof value!=='string'||value!==value.trim()||!value.length||value.length>4400)return false;
     const subjects=tokenSubjects(members);
@@ -45,8 +52,15 @@ export async function validateCaptureArchive(read, manifest) {
     check(receipt && !ended.has(event.receipt_id), 'history');
     check(event.sequence === (previous?.sequence ?? 0)+1 && timestamp(event.at)
       && event.at >= (previous?.at ?? receipt.uploaded_at), 'history');
+    // Older handoffs recorded the acting owner without an on-behalf-of address.
+    const detached = event.kind === 'detached' ? event : event.kind === 'match-withdrawn' ? previous : null;
+    const legacyHandoff = event.channel === 'app' && event.on_behalf_of === null && detached?.kind === 'detached'
+      && detached.actor_email === event.actor_email && handoffs.some(handoff =>
+        handoff.detached_original === receipt.id && handoff.from_email === receipt.owner_email
+        && handoff.from_claim === detached.claim_id && handoff.charge_id === chargeByItem.get(detached.item_id)?.id
+        && handoff.at === detached.at && handoff.by_email === event.actor_email);
     check((event.channel === 'app' || event.channel === 'schedule' && event.kind === 'attached' && event.actor_email === 'automation: card match') && typeof event.actor_email === 'string' && event.actor_email.length > 0
-      && event.on_behalf_of === (event.actor_email === receipt.owner_email ? null : receipt.owner_email), 'lifecycle_provenance');
+      && (event.on_behalf_of === (event.actor_email === receipt.owner_email ? null : receipt.owner_email) || legacyHandoff), 'lifecycle_provenance');
     check(!Object.hasOwn(event, 'reason_redacted'), 'reason');
     if (['match-details','match-withdrawn','match-rejected'].includes(event.kind)) {
       const attached = associations.get(receipt.id);
@@ -64,14 +78,13 @@ export async function validateCaptureArchive(read, manifest) {
       check(event.reason === '' && event.survivor_id === null && typeof event.claim_id === 'string' && event.claim_id.length > 0
         && typeof event.item_id === 'string' && event.item_id.length > 0, 'attachment');
       if(event.channel==='schedule') {
-        const charges=[...await read('c_card_charges'),...await read('c_card_charge_undo_history')];
-        const charge=charges.find(c=>c.item_id===event.item_id);
+        const charge=chargeByItem.get(event.item_id);
         let data;try{data=JSON.parse(event.match_data);}catch{check(false,'match_basis');}
         check(rules.some(r=>r.version===data?.ruleVersion),'match_basis');
         check(data && Number.isSafeInteger(data.ruleVersion)&&['exact','tip','fx'].includes(data.basis)&&data.enteredTotalMinor>0,'match_basis');
-        check(charge && charge.employee_email===receipt.owner_email,'match_basis');
+        check(charge && chargeOwnerAt(charge, event.at) === receipt.owner_email, 'match_basis');
         const matchingAliases=aliases.filter(a=>a.capture_receipt_id===receipt.id&&a.card_match_basis===event.match_data&&(a.claim_id===event.claim_id||a.card_match_item_id===event.item_id||items.some(i=>i.id===event.item_id&&i.receipt_id===a.id)));
-        check(!items.some(i=>i.id===event.item_id)||matchingAliases.length>0,'match_basis');
+        check(!items.some(i=>i.id===event.item_id)||matchingAliases.length>0||expiredClaims.has(event.claim_id),'match_basis');
         const choice=ordered.filter(e=>e.receipt_id===receipt.id&&e.sequence<event.sequence&&['match-details','match-withdrawn'].includes(e.kind)).at(-1);
         check(choice?.kind==='match-details','match_basis');
         const details=JSON.parse(choice.match_data),rule=rules.find(r=>r.version===data.ruleVersion);
@@ -135,7 +148,7 @@ export async function validateCaptureArchive(read, manifest) {
     const alias = aliases.find(a=>a.id===item.receipt_id);
     if (!alias?.capture_receipt_id) continue;
     const attached = associations.get(alias.capture_receipt_id);
-    check(attached && attached.item_id === item.id, 'attachment');
+    check(attached && attached.item_id === item.id && alias.claim_id === item.claim_id, 'attachment');
   }
   for (const [id, attached] of associations) {
     const item = items.find(i=>i.id===attached.item_id);
@@ -145,29 +158,37 @@ export async function validateCaptureArchive(read, manifest) {
   }
   // A receipt alias and every submitted revision carry the same frozen basis as the private automation line.
   // Carried aliases use the stable expense id, so the originating claim can expire independently.
-  const frozenItems = (await read('c_revisions')).flatMap(revision => JSON.parse(revision.snapshot).items);
-  const receiptItems = [...items, ...frozenItems];
-  for(const alias of aliases.filter(a=>a.card_match_basis!==null)) {
+  const revisions = await read('c_revisions');
+  const aliasById = new Map(aliases.map(alias => [alias.id, alias]));
+  const checkCarriedAlias = (item, claimId) => {
+    const alias = aliasById.get(item.receipt?.id ?? item.receipt_id);
+    if (alias?.card_match_item_id != null) {
+      check(alias.claim_id === claimId && alias.card_match_item_id === item.id, 'match_basis');
+    }
+    return alias;
+  };
+  for (const item of items) checkCarriedAlias(item, item.claim_id);
+  for(const alias of aliases) {
     if (alias.card_match_item_id != null) {
-      check(typeof alias.card_match_item_id === 'string'
-        && lifecycle.some(e => e.receipt_id === alias.capture_receipt_id && e.item_id === alias.card_match_item_id && e.channel === 'schedule' && e.match_data === alias.card_match_basis)
-        && receiptItems.every(i => (i.receipt?.id ?? i.receipt_id) !== alias.id || i.id === alias.card_match_item_id), 'match_basis');
+      check(lifecycle.some(e => e.receipt_id === alias.capture_receipt_id && e.item_id === alias.card_match_item_id && e.channel === 'schedule' && e.match_data === alias.card_match_basis), 'match_basis');
       continue;
     }
+    if (alias.card_match_basis == null) continue;
     const lineage=new Set();let id=alias.claim_id;
     while(id&&!lineage.has(id)) {lineage.add(id);id=claims.find(c=>c.id===id)?.held_from;}
     check(lifecycle.some(e=>e.receipt_id===alias.capture_receipt_id&&lineage.has(e.claim_id)&&e.channel==='schedule'&&e.match_data===alias.card_match_basis),'match_basis');
   }
-  for(const item of frozenItems) {
-    const alias=aliases.find(a=>a.id===(item.receipt?.id??item.receipt_id));
+  for(const revision of revisions) for(const item of JSON.parse(revision.snapshot).items) {
+    const alias = checkCarriedAlias(item, revision.claim_id);
+    if (alias?.capture_receipt_id) check(alias.claim_id === revision.claim_id, 'attachment');
     check((item.card_match_basis??null)===(alias?.card_match_basis??null),'match_basis');
   }
   const rejections=await read('c_card_match_rejections');
-  const chargeRecords=[...await read('c_card_charges'),...await read('c_card_charge_undo_history')];
   for(const pair of rejections) {
-    check(typeof pair.transaction_key==='string'&&pair.transaction_key.startsWith('card:')&&lifecycle.some(e=>e.receipt_id===pair.receipt_id&&e.sequence===pair.sequence&&['match-rejected','detached'].includes(e.kind)),'match_rejection');
-    const charge=chargeRecords.find(c=>c.id===pair.charge_id);
-    check(!charge||charge.transaction_key===pair.transaction_key&&charge.employee_email===byId.get(pair.receipt_id)?.owner_email,'match_rejection');
+    const line = lifecycle.find(e => e.receipt_id === pair.receipt_id && e.sequence === pair.sequence);
+    check(typeof pair.transaction_key==='string'&&pair.transaction_key.startsWith('card:')&&line&&['match-rejected','detached'].includes(line.kind),'match_rejection');
+    const charge = chargeById.get(pair.charge_id);
+    check(!charge||charge.transaction_key===pair.transaction_key&&chargeOwnerAt(charge, line.at)===byId.get(pair.receipt_id)?.owner_email,'match_rejection');
   }
   check(new Set(rejections.map(p=>p.receipt_id+'|'+p.transaction_key)).size===rejections.length,'match_rejection');
   check(rules.length>0&&rules.every((r,i)=>r.version===i+1&&[0,1].includes(r.enabled)&&Number.isInteger(r.window_days)&&r.window_days>=0&&r.window_days<=14&&Number.isInteger(r.tip_percent)&&r.tip_percent>=0&&r.tip_percent<=30&&Number.isInteger(r.fx_percent)&&r.fx_percent>=0&&r.fx_percent<=10),'match_rule');

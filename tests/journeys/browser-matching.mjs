@@ -184,6 +184,12 @@ export async function runMatchingJourney() {
     await command(root,['export','--output','exports/matching.rer'])
     const archive=join(root,'exports/matching.rer');await copyFile(archive,join(evidence,'matching.rer'))
     await scanStatementArchive(archive)
+    const exportedRows = rows(await records(archive))
+    const heldCharge = exportedRows.find(({table,row}) => table === 'c_card_charges' && row.item_id === attachment.itemId)?.row
+    assert.equal(heldCharge?.claim_id, held.id, 'a later approval hold retains the live claim link')
+    assert.ok(exportedRows.some(({table,row}) => table === 'c_receipts' && row.claim_id === held.id && row.card_match_item_id === attachment.itemId))
+    const tripAlias = exportedRows.find(({table,row}) => table === 'c_receipts' && row.claim_id === trip.id && row.card_match_item_id === attachment.itemId)?.row
+    assert.ok(tripAlias, 'the earlier revision retains its own alias')
     restored=await fresh();const restorePort=await freePort()
     await command(restored,['setup','--owner-email','owner@harbourfinch.example','--port',String(restorePort)])
     await mkdir(join(restored,'exports'),{recursive:true});await command(restored,['export','--output','exports/empty.rer'])
@@ -197,7 +203,7 @@ export async function runMatchingJourney() {
     const automated=r=>r.channel==='schedule'
     // Row order is by random receipt id. Select the consent that actually authorized an automatic attachment;
     // withdrawing a later choice or a manually attached original is a valid archive, not an adversarial match.
-    const archivedLines=rows(await records(archive)).filter(r=>r.table==='c_capture_lifecycle').map(r=>r.row)
+    const archivedLines=exportedRows.filter(r=>r.table==='c_capture_lifecycle').map(r=>r.row)
     const automaticChoices=new Set(archivedLines.filter(automated).map(event=>{
       const choice=archivedLines.filter(r=>r.receipt_id===event.receipt_id&&r.sequence<event.sequence&&['match-details','match-withdrawn'].includes(r.kind)).sort((a,b)=>a.sequence-b.sequence).at(-1)
       assert.equal(choice?.kind,'match-details')
@@ -211,6 +217,8 @@ export async function runMatchingJourney() {
       ['card_charge','c_card_charges',()=>true,r=>{r.card_id='missing-card'}],
       ['match_rejection','c_card_match_rejections',()=>true,r=>{r.transaction_key='card:forged'}],
       ['match_basis_snapshot','c_revisions',r=>JSON.parse(r.snapshot).items.some(i=>i.card_match_basis),r=>{const snapshot=JSON.parse(r.snapshot);const item=snapshot.items.find(i=>i.card_match_basis);const data=JSON.parse(item.card_match_basis);data.differenceMinor+=1;item.card_match_basis=JSON.stringify(data);r.snapshot=JSON.stringify(snapshot)}],
+      ['match_basis_carried_item','c_receipts',r=>r.card_match_item_id===attachment.itemId,r=>{r.card_match_item_id='synthetic-missing-expense'}],
+      ['attachment','c_items',r=>r.id===attachment.itemId,r=>{r.receipt_id=tripAlias.id}],
       ['match_basis_rule','c_capture_lifecycle',automated,alterBasis(d=>{d.ruleVersion=999})],
       ['match_basis_total','c_capture_lifecycle',automated,alterBasis(d=>{d.enteredTotalMinor+=1})],
       ['match_basis_difference','c_capture_lifecycle',automated,alterBasis(d=>{d.differenceMinor+=1})],

@@ -98,7 +98,7 @@ export async function commitStatement(db: D1Database, actor: Actor, b: Data) {
   return { ...review, file: id, claims: [...place.claims.keys()] };
 }
 
-/** An undo removes only charges still exactly as imported: on a draft report, with no receipt and no edit. It lists the rest. */
+/** An undo removes charges still as imported and lists any charges it keeps. */
 export async function undoStatement(db: D1Database, actor: Actor, id: string) {
   needRow(actor, 'connections');
   person(actor);
@@ -107,11 +107,17 @@ export async function undoStatement(db: D1Database, actor: Actor, id: string) {
   requireThat(!file.undone_at, 'This import was already undone', 409);
   requireThat(!await db.prepare('SELECT 1 FROM c_card_statements WHERE file_id=? AND closed_at IS NOT NULL').bind(id).first(), 'A closed card statement was reconciled from this import, so it can no longer be undone', 409);
   const coding = JSON.parse(file.mapping).coding as { category: string; costCentre: string };
-  const rows = (await db.prepare(`SELECT ch.id AS charge,ch.item_id,ch.descriptor,ch.amount_minor,ch.memo,i.claim_id,c.status,c.version,i.receipt_id,i.card_personal,i.explanation,i.description,i.attendees,i.fields,i.request_id,i.billable,i.customer,i.project,i.sales_tax_minor,i.allowance_id,cx.human_fields AS automatic_human_fields,
+  const rows = (await db.prepare(`WITH moved AS (
+      SELECT DISTINCT json_extract(detail,'$.charge') AS charge FROM c_events
+      WHERE action IN ('card-charge-moved-in','card-charge-moved-out','card-charge-handed-off')
+    )
+    SELECT ch.id AS charge,ch.item_id,ch.descriptor,ch.amount_minor,ch.memo,i.claim_id,c.status,c.version,i.receipt_id,i.card_personal,i.explanation,i.description,i.attendees,i.fields,i.request_id,i.billable,i.customer,i.project,i.sales_tax_minor,i.allowance_id,cx.human_fields AS automatic_human_fields,
       (SELECT COUNT(*) FROM c_events e WHERE e.action='card-charge-classified' AND json_extract(e.detail,'$.charge')=ch.id) AS classified,
-      EXISTS(SELECT 1 FROM c_events e WHERE e.claim_id=i.claim_id AND e.action='card-charge-moved-in' AND json_extract(e.detail,'$.charge')=ch.id) AS moved,
+      moved.charge IS NOT NULL AS moved,
       (SELECT COUNT(*) FROM c_allocations a WHERE a.item_id=i.id) AS parts,(SELECT COUNT(*) FROM c_allocations a WHERE a.item_id=i.id AND a.category_id=? AND a.cost_centre=? AND a.amount_minor=i.amount_minor AND a.description='') AS as_imported
-    FROM c_card_charges ch LEFT JOIN c_items i ON i.id=ch.item_id LEFT JOIN c_claims c ON c.id=i.claim_id LEFT JOIN c_auto_coding_contexts cx ON cx.target_kind='item' AND cx.target_id=i.id WHERE ch.file_id=? ORDER BY ch.created_at,ch.id`).bind(coding.category, coding.costCentre, id).all<Data>()).results;
+    FROM c_card_charges ch LEFT JOIN c_items i ON i.id=ch.item_id LEFT JOIN c_claims c ON c.id=i.claim_id
+    LEFT JOIN c_auto_coding_contexts cx ON cx.target_kind='item' AND cx.target_id=i.id
+    LEFT JOIN moved ON moved.charge=ch.id WHERE ch.file_id=? ORDER BY ch.created_at,ch.id`).bind(coding.category, coding.costCentre, id).all<Data>()).results;
   const reason = (r: Data) => {
     if (!r.claim_id) return 'its expense is gone';
     if (r.status !== 'draft') return `its report is ${r.status}`;

@@ -1196,7 +1196,7 @@
       "executable": false
     },
     "scripts/installer/capture-archive.mjs": {
-      "sha256": "c021999a7c078d692fcfafa1e4394f29a392dfa2ccb3cc32fa7a669ade2b1913",
+      "sha256": "4710812c6d642f660d40366fb69ac3366ee1867b032a0dc49eec2fa42a852a85",
       "executable": false
     },
     "scripts/installer/coding-archive.mjs": {
@@ -1592,7 +1592,7 @@
       "executable": false
     },
     "src/coaster/cards/charges.ts": {
-      "sha256": "e7dfa6731ac4de1692aec78fa81e2d4178a1b4fa156cfeb44bb54a4a23505e72",
+      "sha256": "a9f2c0de09c00ad48d0dace07764d37bad19895f2d0e8de5905a135a56db6b99",
       "executable": false
     },
     "src/coaster/cards/ledger.ts": {
@@ -1632,7 +1632,7 @@
       "executable": false
     },
     "src/coaster/claim-item-move.ts": {
-      "sha256": "7e000ff63d6c39c710fa655c1ca53fc4f899a331ab1abc626e7da8ea04b66a36",
+      "sha256": "cc07bf57b6597d0bef9343b8180c1baa501df0b54cd4b7b5b6efb187a9accefc",
       "executable": false
     },
     "src/coaster/claim-pdf.ts": {
@@ -1640,7 +1640,7 @@
       "executable": false
     },
     "src/coaster/claims.ts": {
-      "sha256": "3ba94528746191a50e443ea3d5655af9756356ee0d6a4bce0f8260aa1ff744d2",
+      "sha256": "90b59016c28222bb401c73cd9ad6da817bbe813b6e26d6831a1d2b6233bbaaad",
       "executable": false
     },
     "src/coaster/coding/automatic/engine.ts": {
@@ -1812,7 +1812,7 @@
       "executable": false
     },
     "src/coaster/handoff.ts": {
-      "sha256": "4409d7da5375ba10eace0014426a5db190c7b11da123b116abefbdb4d512d0e5",
+      "sha256": "94d897207d163251168d4d1450296f59fdb2dba1e3f7f16b06ea3385f2a211a3",
       "executable": false
     },
     "src/coaster/holds.ts": {
@@ -5164,7 +5164,7 @@
       "executable": false
     },
     "tests/coaster-card-claim-move.test.mjs": {
-      "sha256": "2d5f030469c25e934f38ec50715b92beb2f8de860a5d30c2928a03fdb4c0fdbf",
+      "sha256": "cb46103846adfcdd25b32db504fafc4a8db34bdf693eb4eada8feda91dd6c4f5",
       "executable": false
     },
     "tests/coaster-card-matching-volume.test.mjs": {
@@ -7388,7 +7388,7 @@
       "executable": false
     },
     "tests/journeys/browser-matching.mjs": {
-      "sha256": "2e191356675affea7532bc433a16d908596d7f640f8ead963e4c484ce57077a7",
+      "sha256": "eb39f91645b483b8d0f698286565c3f1f33e04d880865384903caf77b2aefa2a",
       "executable": false
     },
     "tests/journeys/browser-policy-agent.mjs": {
@@ -7560,7 +7560,7 @@
       "executable": false
     },
     "tests/journeys/specialized-handoff.mjs": {
-      "sha256": "b78f091750d36d2a9789b9bb31252f1c1514ac115fa0c442d7403c75597419c8",
+      "sha256": "883e39ffb2ac4bf3063e4146ac0d90eea5ed50cf2957805fa931f9bcfb594259",
       "executable": false
     },
     "tests/journeys/specialized-per-diem.mjs": {

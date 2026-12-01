@@ -45,17 +45,19 @@ export async function handOver(db: D1Database, actor: Actor, from: string, to: s
       else guards.push(claimState(target.id, target.version!, ['draft']));
     }
     if (row.capture_receipt_id) {
-      const rid = row.capture_receipt_id as string, seq = row.sequence as number;
+      const rid = row.capture_receipt_id as string, seq = row.sequence as number, behalf = by === from ? null : from;
       statements.push(
         db.prepare('UPDATE c_items SET receipt_id=NULL,receipt_resolution=NULL WHERE id=? AND claim_id=?').bind(row.id, row.claim_id),
-        db.prepare("INSERT INTO c_capture_lifecycle(receipt_id,sequence,kind,reason,claim_id,item_id,at,actor_email,on_behalf_of,channel) VALUES(?,?,'detached','',?,?,?,?,NULL,'app')").bind(rid, seq + 1, row.claim_id, row.id, at, by),
+        db.prepare("INSERT INTO c_capture_lifecycle(receipt_id,sequence,kind,reason,claim_id,item_id,at,actor_email,on_behalf_of,channel) VALUES(?,?,'detached','',?,?,?,?,?,'app')").bind(rid, seq + 1, row.claim_id, row.id, at, by, behalf),
         db.prepare('INSERT OR IGNORE INTO c_card_match_rejections(receipt_id,charge_id,transaction_key,sequence) SELECT ?,id,transaction_key,? FROM c_card_charges WHERE id=?').bind(rid, seq + 1, row.card_charge_id),
-        privateMatchLine(db, rid, seq + 2, 'match-withdrawn', by, null),
+        privateMatchLine(db, rid, seq + 2, 'match-withdrawn', by, behalf),
         ruleEvent(db, by, 'card-charge-unmatched', { claim: row.claim_id }, { charge: row.card_charge_id, reason: 'cardholder deactivated' }),
       );
     }
     const item = { id: row.id, receipt_id: row.capture_receipt_id ? null : row.receipt_id };
     statements.push(
+      // A claim split from an older installation may still carry the charge's original claim link.
+      db.prepare('UPDATE c_card_charges SET claim_id=? WHERE id=? AND claim_id IS NOT ?').bind(row.claim_id, row.card_charge_id, row.claim_id),
       db.prepare('INSERT INTO c_card_handoffs(charge_id,from_email,to_email,from_claim,to_claim,detached_original,at,by_email) VALUES(?,?,?,?,?,?,?,?)').bind(row.card_charge_id, from, to, row.claim_id, target.id, row.capture_receipt_id ?? null, at, by),
       ...moveItems(db, [item], row.claim_id, target.id),
       db.prepare('UPDATE c_items SET position=? WHERE id=?').bind(target.position, row.id),
