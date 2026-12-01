@@ -376,7 +376,7 @@
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "58f57a4d5a17e648f5504567146cdc507ecafe2fb0f55e50e42aec8752056cf2",
+      "sha256": "e1fdf8aaf7425b7f80011624685a95c187fea8f182082050529572bc1e1541fa",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -392,7 +392,7 @@
       "executable": false
     },
     "docs/setup.md": {
-      "sha256": "91c997173c891375f4180d226717f4c265e95e37980851ba01902d0efd96debd",
+      "sha256": "4cdb947a29d25656dcc632421e045fc2d4c6f8d36c950b7840e5c582dea5d542",
       "executable": false
     },
     "docs/site.json": {
@@ -996,7 +996,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "d7241770659ae59c185243f98734edb4ce52b4e0d736110d455acaa866bd85df",
+      "sha256": "21705652ef9e9e0cb61b80b9f08a77e472cf329a2d0e418d49171381053ac3c6",
       "executable": false
     },
     "scripts/agent-docs.mjs": {

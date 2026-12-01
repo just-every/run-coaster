@@ -158,11 +158,12 @@ real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
 computer. Add `employee@dev.localhost`, `manager@dev.localhost` and
 `finance@dev.localhost` in **Settings → People** with their matching Coaster
-roles. Use the local dev menu or `rer dev --as employee`, `--as manager`, or
-`--as finance`, and open the resulting link privately. For a different test
-email, add the person in Settings, select **Invite**, then use
-`rer dev --as EMAIL`. Local invitations send no external email. The legacy
-`rer dev --login` flag uses the same automatic sign-in as `rer dev`.
+roles. In the browser where you opened `RER_OPEN`, visit `/signin` and
+choose **Sign in as** for the role you want to test. For a different test
+email, add the person in Settings and select **Invite** so they appear on
+that sign-in page. Local invitations send no external email. To switch back,
+visit `/signin` and choose the owner. The legacy `rer dev --login` flag uses
+the same automatic sign-in as `rer dev`.
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and
@@ -173,12 +174,11 @@ server, print readiness and exit. Preview serves fixed production output; dev
 serves live source edits.
 Both retain the same owner and `.wrangler/state`.
 
-Dev also runs the project's Cron Triggers on their schedule, read from the same
+Both also run the project's Cron Triggers on their schedule, read from the same
 files `rer check` reads for the deployed Worker (`wrangler.jsonc`, `wrangler.toml`,
 a deploy template such as `deploy/wrangler.template.toml`). Each run prints one
 `RER_SCHEDULED TIME "CRON" ok MSms` line. If two of those files declare different
 schedules the server refuses to start and names both files; make them the same.
-Keep dev running for a local schedule rehearsal.
 
 A server stops after 12 hours (43200 seconds) without activity, so one left
 running overnight is still there in the morning. Start it with

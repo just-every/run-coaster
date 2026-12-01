@@ -66,7 +66,8 @@ Add each person with their **Name**, **Email** and **Roles**:
 
 Every employee needs an **Approving manager**, and can belong to a **Department**
 with a head. Choose **Invite** to send a sign-in link when hosted mail is
-configured. In a local checkout, use `rer dev --as EMAIL` after inviting.
+configured. In a local checkout, invitations appear in the `/signin` account
+list in the browser that opened `RER_OPEN`.
 Untick **Active** to revoke the person's access and their agent keys. Name a
 **Successor** to take over the claims waiting on them, their reports and their
 unsubmitted card charges.

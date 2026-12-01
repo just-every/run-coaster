@@ -22,12 +22,13 @@ The first time you open Coaster you land on **Finish setup**. It shows the owner
 
 - `rer dev --stop` stops Coaster. Your claims, receipts and settings stay on this computer.
 - `rer dev` starts it again on the same address.
-- `rer dev --as employee`, `--as manager`, or `--as finance` gives you a private
-  sign-in link for that local persona. Add their matching `@dev.localhost`
-  address and role in **Settings → People** first.
+- To try a different role, add `employee@dev.localhost`,
+  `manager@dev.localhost` or `finance@dev.localhost` with the matching role in
+  **Settings → People**. In the browser where you opened `RER_OPEN`, visit
+  `/signin` and choose that person.
 
-For a different test address, add the person, select **Invite**, and run
-`rer dev --as EMAIL`. Local invitations send no external email.
+For a different test address, add the person and select **Invite** so they
+appear on the local sign-in page. Local invitations send no external email.
 
 ## Next
 
