@@ -3,6 +3,7 @@ import { currentWorkflow } from './workflow-configuration';
 import { claimReceiptBytes } from './receipts/claim-storage';
 import { policyConfiguration } from './policy-configuration';
 import { business } from './settings';
+import { legalEntities, legalEntitySettings } from './legal-entities';
 import { canSee, claimItems, loadClaim, visible, type Claim } from './claims';
 import { categories } from './items';
 import { findExceptions, perPersonShares } from './exceptions';
@@ -31,11 +32,11 @@ import { annotateLines, recordAttributions, type Line } from './agents/attributi
 /** Everything one person's workspace shows, already narrowed to what they may see. */
 export async function workspace(db: D1Database, actor: Actor) {
   const [claims, members, proposals, keys, batches] = await db.batch([
-    db.prepare("SELECT id,number,employee_email,approver_email,on_behalf_of,title,status,revision,version,total_minor,currency,prepared_by,batch_id,created_at,updated_at,EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c_claims.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,(SELECT submitted_at FROM c_revisions r WHERE r.claim_id=c_claims.id AND r.revision=c_claims.revision) AS submitted_at FROM c_claims ORDER BY number DESC"),
+    db.prepare("SELECT c.id,c.number,c.employee_email,c.approver_email,c.on_behalf_of,c.title,c.status,c.revision,c.version,c.total_minor,c.currency,c.entity_id,e.name AS entity_name,c.prepared_by,c.batch_id,c.created_at,c.updated_at,EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,(SELECT submitted_at FROM c_revisions r WHERE r.claim_id=c.id AND r.revision=c.revision) AS submitted_at FROM c_claims c LEFT JOIN c_legal_entities e ON e.id=c.entity_id ORDER BY c.number DESC"),
     db.prepare('SELECT member_id,email,name,is_employee,is_manager,is_finance,is_auditor,is_admin,is_card_admin,is_bookkeeper,department_id,may_release,is_contractor,approver_email,active FROM c_members ORDER BY name'),
     db.prepare('SELECT id,kind,agent_label,payload,status,created_at,decided_at,result_id FROM c_proposals WHERE for_email=? ORDER BY created_at DESC').bind(actor.email),
     db.prepare('SELECT id,label,created_at,revoked_at FROM c_agent_keys WHERE member_email=? ORDER BY created_at DESC').bind(actor.email),
-    db.prepare('SELECT * FROM c_batches ORDER BY number DESC'),
+    db.prepare('SELECT b.*,e.name AS entity_name FROM c_batches b LEFT JOIN c_legal_entities e ON e.id=b.entity_id ORDER BY b.number DESC'),
   ]);
   const workflowTasks=(await db.prepare("SELECT t.* FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision").all<import('./workflow-routing').Task>()).results;
   const hydrated=(claims.results as Claim[]).map(c=>{const tasks=workflowTasks.filter(t=>t.record_id===c.id); return {...c,workflow_tasks:tasks,assigned_emails:tasks.filter(t=>t.status==='waiting').map(t=>t.email),workflow_readers:[...new Set(tasks.flatMap(t=>[t.email,...(t.on_behalf_of?[t.on_behalf_of]:[])]))]};});
@@ -47,7 +48,9 @@ export async function workspace(db: D1Database, actor: Actor) {
   const waiting = (c: Claim & { submitted_at?: string }) => settings && c.status === 'submitted' && c.submitted_at ? businessDaysBetween(localDate(c.submitted_at, settings.timezone), today!) : null;
   return {
     actor: { email: actor.email, name: actor.name, roles: actor.roles, delegate: actor.delegate ?? null },
-    business: await business(db),
+    business: settings,
+    claimEntities: actor.roles.employee ? await legalEntities(db, actor) : [],
+    legalEntitySettings: await legalEntitySettings(db, actor),
     categories: await categories(db),
     coding: await codingCatalog(db),
     policyFields: policy?.rules.filter(r => r.kind === 'required-field').map(r => ({ category: r.category, field: r.field })) ?? [],

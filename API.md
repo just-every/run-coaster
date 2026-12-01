@@ -21,7 +21,7 @@ with `actingFor`.
 | `GET receipt-inbox` | employee or their live Submit-only/Full delegate | Private originals, reader/lifecycle history, cash drafts and current expense attachment. |
 | `POST receipt-inbox/:id/attach` `{expectedSequence, claimId, itemId, version}` | its employee or their live Submit-only/Full delegate | Attach an active unattached original to an unreceipted purchase on their own draft or returned claim; the shown notice explains receipt sharing on submission. |
 | `POST receipt-inbox/:id/detach` `{expectedSequence, claimId, itemId, version}` | same | Detach from the editable expense; keep the original and earlier submitted evidence. Both routes append private lifecycle history and advance the claim version. |
-| `POST claims` `{title}` | employee | Start a draft claim. |
+| `POST claims` `{title, entityId?}` | employee | Start a draft for an assigned legal entity. Omit `entityId` or send null to use the primary business. |
 | `GET claims/:id` | who may see it | Items, receipts, exceptions, every revision, decision and history line. |
 | `POST claims/:id/items` `{version, item?, kind, date, merchant, amount \| distance \| days, description, explanation, billable?: boolean, customer?: string, project?: string, receipt?, allocations: [{category, costCentre, amount?, description?}], attendees?: [{kind: employee\|guest, name, email?}], fields?: {name: value}}` | its employee | Add or replace an expense (draft or returned); an itemized part names itself (room, tax), attendees count against a category's per-person limit, and every category's required fields must be filled before submission. |
 | `POST claims/:id/items/remove` `{version, item}` | its employee | Remove an expense. |
@@ -38,19 +38,28 @@ with `actingFor`.
 | `POST advances/:id/paid` `{version, reference, paidOn}` | finance, not the advance's employee | Record an approved advance paid outside Coaster. |
 | `POST advances/:id/return` `{version, amount, returnedOn, reference}` | finance, not the advance's employee | Record excess returned, never more than is still owed. |
 | `POST claims/:id/advance` `{version, advance}` | the claim's employee | Link one of their paid advances to a draft or returned claim (empty `advance` unlinks); its batch pays the claim total less the advance and posts a negative "Cash advance applied" line. |
-| `POST batches` `{claims: [id]}` | finance | Draft batch of approved claims. |
+| `POST batches` `{claims: [id]}` | finance | Draft batch of approved claims for one legal entity. |
 | `GET batches/:id` | finance, auditor | Claims, people, accounting lines, history. |
 | `POST batches/:id/remove` `{version, claim}` | finance | Take a claim out of a draft batch. |
 | `POST batches/:id/approve` `{version, expectedTotal}` | finance (not for their own claims) | Review and lock the batch. |
 | `GET batches/:id/accounting.csv`, `GET batches/:id/reimbursements.csv` | finance, auditor | The export files. |
 | `POST batches/:id/paid` `{version, reference, paidOn}` | finance | Record the payment made outside Coaster. |
 | `POST settings/business`, `settings/categories`, `settings/members`, `settings/members/invite` | owner | Policy, categories, people and invitations. |
+| `POST settings/entities` `{name}` | signed-in owner | Add a legal entity in the business currency. |
+| `POST settings/entities/:id/members` `{employee, assigned}` | signed-in owner | Grant or remove an employee's ability to start claims for the entity. |
+| `GET spend?by=entity&from=&to=&key=` | spend readers | Group approved and pending spend by legal entity, or drill into the optional group key. |
 | `POST agent-keys` `{label}` → `{token}`; `POST agent-keys/:id/revoke` | the person | Make (shown once) or revoke their agent's key. |
 | `POST delegates` `{delegate, level: submit\|full, grantor?}`; `POST delegates/:id/revoke` | the person (the owner for anyone; the delegate may end their own) | Give or end delegate access; the granting person is emailed each grant. |
 | `POST proposals/:id/accept`, `POST proposals/:id/decline` `{reason}` | the person it was prepared for | Turn a proposal into their own draft claim or draft batch, or decline it. |
 | `GET history?q=&from=&to=` | owner, finance, auditor | Search every history line (who, what, when, app or agent): `CL-0001` gives a claim with its batch's review, export and payment lines, `RB-0001` a batch, anything else matches people and words; dates are business-time days. |
 | `GET audit-pack?from=&to=` | owner, finance, auditor | A ZIP for the period: `manifest.json` (every claim submitted in it with revisions, exceptions, explanations, decisions and payment references), `history.csv` and each receipt's exact bytes under its SHA-256. |
 | `GET import`; `POST import/preview\|commit\|status\|resume\|undo` | owner | The Expensify move-in kit (IMPORTING.md). |
+
+Claims and batches expose `entity_id`, with null for the primary business.
+The primary business group uses the key `primary` in spend. Workspace
+`claimEntities` lists the signed-in employee's additional choices, and
+`legalEntitySettings` gives the owner the entity list and assignments.
+Assignment changes affect new claims. Existing claims keep their entity.
 
 ## Company-agent door
 

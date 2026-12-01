@@ -92,7 +92,7 @@ export async function runAutoSubmit(env: Bindings, at: Date) {
     if (held.length) {
       const rest = uid();
       await commit(db, all({ sql: '1', params: [] }, claimState(claim.id, claim.version, ['draft'])), [
-        insertClaim(db, rest, claim.employee_email, claim.title, claim.currency, null), db.prepare('UPDATE c_claims SET auto_key=? WHERE id=?').bind(claim.auto_key, rest),
+        insertClaim(db, rest, claim.employee_email, claim.title, claim.currency, null, claim.entity_id), db.prepare('UPDATE c_claims SET auto_key=? WHERE id=?').bind(claim.auto_key, rest),
         ...moveItems(db, held.map(h => h.item), claim.id, rest), claimTotal(db, rest), claimTotal(db, claim.id),
         ruleEvent(db, SCHEDULE, 'auto-report-split', { claim: claim.id }, { heldClaim: rest, held: held.map(h => ({ item: h.item.id, merchant: h.item.merchant, reasons: h.reasons })) }),
         ruleEvent(db, SCHEDULE, 'claim-created', { claim: rest }, { title: claim.title, automatic: claim.auto_key, from: claim.id }),

@@ -42,7 +42,10 @@ export async function saveBusiness(db: D1Database, actor: Actor, b: Data) {
   const values = [text(b.name, 'Business name', 200), currency, timezone, optionalAmount(b.perDiem, 'Per diem') ?? 0, threshold, optionalText(b.salesTaxAccount, 'Sales tax account', 40), optionalText(b.salesTaxCode, 'Sales tax code', 40), preapproval, now()] as const;
   // A new US business starts from the IRS mileage table; any other currency adds its own rates.
   const seed = !current && currency === 'USD' && !(await mileageRates(db)).length;
-  await commit(db, rowAuthority(actor, 'settings'), [
+  const businessState = { sql: `NOT EXISTS(SELECT 1 FROM c_business WHERE id=1 AND currency<>? AND EXISTS(SELECT 1 FROM c_claims))
+    AND NOT EXISTS(SELECT 1 FROM c_legal_entities WHERE name=?)`, params: [currency, values[0]] };
+  requireThat(await db.prepare('SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM c_legal_entities WHERE name=?)').bind(values[0]).first(), 'A legal entity already uses that name', 409);
+  await commit(db, all(rowAuthority(actor, 'settings'), businessState), [
     db.prepare('INSERT INTO c_business(id,name,currency,timezone,per_diem_minor,receipt_threshold_minor,sales_tax_account,sales_tax_code,preapproval_threshold_minor,updated_at) VALUES(1,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,currency=excluded.currency,timezone=excluded.timezone,per_diem_minor=excluded.per_diem_minor,receipt_threshold_minor=excluded.receipt_threshold_minor,sales_tax_account=excluded.sales_tax_account,sales_tax_code=excluded.sales_tax_code,preapproval_threshold_minor=excluded.preapproval_threshold_minor,updated_at=excluded.updated_at').bind(...values),
     db.prepare('UPDATE c_business SET fx_enabled=? WHERE id=1').bind(fxEnabled),
     ...(seed ? seedIrsRates(db) : []),

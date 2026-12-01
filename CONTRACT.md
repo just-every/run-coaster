@@ -579,8 +579,8 @@ Judged from the code and tests at commit `c499e79faf6e8c17cc0168ce8a96387f0d1b21
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 13 | 0 | 0 | 13 |
-| Target and push further | 47 | 36 | 21 | 104 |
-| All | 60 | 36 | 21 | 117 |
+| Target and push further | 47 | 37 | 20 | 104 |
+| All | 60 | 37 | 20 | 117 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -661,7 +661,7 @@ Judged from the code and tests at commit `c499e79faf6e8c17cc0168ce8a96387f0d1b21
 | `ADMIN-001` | People, roles, departments and the permission matrix | target | done | `tests/coaster-admin.test.mjs`: **ADMIN-001 the permission matrix: each role as a single-role person succeeds at every permitted cell through its public route and is refused every other with 403 and no write**, including **preserveAdministration** and **preserveSuccessorHandoff** (`tests/journeys/specialized-admin.mjs`, `tests/journeys/specialized-handoff.mjs`): departments, hierarchy, scoped spend/budgets/stipends, escalation chains, hierarchy routing and named successor handoff; `tests/browser.mjs` (**core**, `tests/browser-journey.mjs` **ownerScreens** at 1440/390). | None. Rows and parts of rows with no door yet are carried in their own text and acceptance by CARD-001, PAY-001, PAY-002, FEED-001, FEED-002, ACCT-001 to ACCT-004, ACCT-006, ACCT-007, ADMIN-002, CAPTURE-006, APPROVE-003 and NOTIFY-001. |
 | `ADMIN-002` | HRIS roster sync | target | missing |  | No HRIS connection. |
 | `ADMIN-003` | Single sign-on and provisioning | target | partial | `src/auth.server.ts` | The Base identity-provider dependency is declared; no tested SAML/OIDC sign-in, SCIM provisioning or SSO-required journey. |
-| `ADMIN-004` | Multiple entities | target | missing |  | One business per installation. |
+| `ADMIN-004` | Multiple entities | target | partial | `src/coaster/legal-entities.ts`, `src/ui/legal-entities.tsx` and `tests/coaster-legal-entities.test.mjs`: owners add same-currency entities and assign employees, employees choose an assigned entity at draft creation, spend shows entity totals and drill-down, and manual and scheduled batches keep entities separate. The original business remains the default. | Entity-specific currencies, policy, approval workflows, charts, ledger connections, card assignments and consolidated currency conversion remain open. |
 | `ADMIN-005` | Delegates who prepare and submit for someone else | target | done | `tests/coaster.test.mjs`: **A proposed receipt becomes a corrected, reviewed and paid claim exactly once, with private drafts and immutable evidence**; `tests/journeys/operations-lifecycle.mjs` (**preserveOperationsLifecycle**, via `tests/journeys/operations-claims.mjs`, `tests/journeys/operations-approvals.mjs`, `tests/journeys/operations-questions.mjs` and `tests/journeys/operations-delegates.mjs`): original claim, decision, question and delegate assertion phases. |  |
 | `MOBILE-001` | Phone-width web app | target | done | `src/ui/item-form.tsx`; `src/ui/approvals.tsx`; `tests/browser.mjs` |  |
 | `MOBILE-002` | Native iOS and Android apps | target | missing |  | No native apps. |

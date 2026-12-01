@@ -156,6 +156,7 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
     sql("DELETE FROM c_auto_coding_observations WHERE target_kind='receipt' AND employee_email=?",address),
     sql("DELETE FROM c_auto_coding_rules WHERE scope='personal' AND owner_email=?",address),
     sql('DELETE FROM c_agent_keys WHERE member_email=?', address),
+    sql('DELETE FROM c_legal_entity_members WHERE employee_email=?', address),
     sql('DELETE FROM c_public_keys WHERE member_email=?', address),
     sql('UPDATE c_capture_receipts SET uploaded_by=? WHERE uploaded_by IN (SELECT email FROM c_receipt_mail_aliases WHERE owner_email=?)',subject,address),
     sql('UPDATE c_receipt_mail_messages SET sender=? WHERE owner_email=?',subject,address),

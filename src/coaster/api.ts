@@ -26,6 +26,7 @@ import { deploymentHealth } from '../base/deployment-health';
 import { operatorAuth, runtimeBindings, type Bindings } from '../auth.server';
 import { agent, need, person } from './session';
 import { saveBusiness, saveCategory, saveMember, savePaymentControls } from './settings';
+import { addLegalEntity, assignLegalEntity } from './legal-entities';
 import { accountablePlan, markNonAccountable } from './accountable-plan';
 import { saveMileageRate } from './mileage';
 import { createClaim, removeItem, renameClaim, saveItem, submitClaim, uploadReceipt } from './claims';
@@ -206,6 +207,8 @@ api.post('/api/coaster/delegates/:id/revoke', as(async (a, c) => revokeDelegate(
 api.get('/api/coaster/receipts/:id', as(async (a, c) => receiptFile(db(c), a, param(c, 'id'), c.req.query('inline') === '1', runtimeBindings(c.env).COASTER_RECEIPTS)));
 
 api.post('/api/coaster/settings/business', as(async (a, c) => saveBusiness(db(c), a, await body(c))));
+api.post('/api/coaster/settings/entities', as(async (a, c) => addLegalEntity(db(c), a, await body(c))));
+api.post('/api/coaster/settings/entities/:id/members', as(async (a, c) => assignLegalEntity(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/settings/mileage-rates', as(async (a, c) => saveMileageRate(db(c), a, await body(c))));
 api.post('/api/coaster/settings/categories', as(async (a, c) => saveCategory(db(c), a, await body(c))));
 api.post('/api/coaster/settings/departments', as(async (a, c) => saveDepartment(db(c), a, await body(c))));

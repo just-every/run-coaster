@@ -8,7 +8,7 @@ import { can } from './permissions';
 import { inScope, scopeParams } from './departments';
 
 /** Spend analytics, including native and catalog project coding, counted from the frozen submitted revision. */
-export const GROUPINGS = { employee: 'Employee', category: 'Category', merchant: 'Merchant', 'cost-centre': 'Cost centre', department: 'Department', project: 'Project', month: 'Month', card: 'Card' } as const;
+export const GROUPINGS = { employee: 'Employee', category: 'Category', merchant: 'Merchant', 'cost-centre': 'Cost centre', department: 'Department', project: 'Project', month: 'Month', card: 'Card', entity: 'Legal entity' } as const;
 type By = keyof typeof GROUPINGS;
 const isBy = (v: unknown): v is By => typeof v === 'string' && Object.hasOwn(GROUPINGS, v);
 
@@ -38,13 +38,16 @@ export async function spend(db: D1Database, actor: Actor, query: Record<string, 
   const from = isoDate(q.from, 'From'), to = isoDate(q.to, 'Until');
   requireThat(to >= from, 'The period must end on or after it starts');
   const all = (await spendLines(db, from, to, scope(actor))).filter(l => !q.department || l.department === q.department), by = q.by;
+  const groupKey = (line: Data): [string, string] => by === 'entity'
+    ? [line.entityId ?? 'primary', line.entityName ?? settings.name]
+    : keyOf(by, line);
   if (q.key !== undefined) {
-    const picked = all.filter(l => keyOf(by, l)[0] === q.key);
+    const picked = all.filter(l => groupKey(l)[0] === q.key);
     return { by, from, to, key: q.key, currency: settings.currency, lines: picked.map(l => ({ ...l, receiptLink: l.receipt ? `/api/coaster/receipts/${l.receipt}` : null })), totalMinor: picked.reduce((n, l) => n + l.amountMinor, 0) };
   }
   const groups = new Map<string, Data>();
   for (const l of all) {
-    const [key, label] = keyOf(by, l), g = groups.get(key) ?? { key, label, totalMinor: 0, approvedMinor: 0, pendingMinor: 0, expenses: new Set<string>() };
+    const [key, label] = groupKey(l), g = groups.get(key) ?? { key, label, totalMinor: 0, approvedMinor: 0, pendingMinor: 0, expenses: new Set<string>() };
     g.totalMinor += l.amountMinor; g[l.status === 'pending' ? 'pendingMinor' : 'approvedMinor'] += l.amountMinor; g.expenses.add(l.item);
     groups.set(key, g);
   }

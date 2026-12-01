@@ -12,12 +12,12 @@ import { advanceNumber, advancesUnchanged, appliedTo } from './advances';
 import { batchNotHeld, requireBatchNotHeld, requireNotHeld, heldAmong } from './bank/holds';
 import { isoDate, now, optionalText, requireThat, text, uid, type Actor, type Data } from './types';
 
-export type Batch = { id: string; number: number; status: string; currency: string; total_minor: number; version: number; created_by: string; created_at: string; prepared_by: string | null; reviewed_by: string | null; reviewed_at: string | null; paid_reference: string | null; paid_on: string | null; paid_by: string | null; first_released_by: string | null; first_released_at: string | null; released_by: string | null; released_at: string | null };
+export type Batch = { id: string; number: number; status: string; currency: string; entity_id: string | null; entity_name: string | null; total_minor: number; version: number; created_by: string; created_at: string; prepared_by: string | null; reviewed_by: string | null; reviewed_at: string | null; paid_reference: string | null; paid_on: string | null; paid_by: string | null; first_released_by: string | null; first_released_at: string | null; released_by: string | null; released_at: string | null };
 export const batchNumber = (n: number) => `RB-${String(n).padStart(4, '0')}`;
 
 export async function loadBatch(db: D1Database, id: unknown): Promise<Batch> {
   requireThat(typeof id === 'string' && id.length <= 64, 'Batch not found', 404);
-  const batch = await db.prepare('SELECT * FROM c_batches WHERE id=?').bind(id).first<Batch>();
+  const batch = await db.prepare('SELECT b.*,e.name AS entity_name FROM c_batches b LEFT JOIN c_legal_entities e ON e.id=b.entity_id WHERE b.id=?').bind(id).first<Batch>();
   requireThat(batch, 'Batch not found', 404);
   return batch;
 }
@@ -84,23 +84,26 @@ export async function createBatch(db: D1Database, actor: Actor, b: Data, prepare
     claims.push(claim);
   }
   requireThat(new Set(claims.map(c => c.currency)).size === 1, 'A batch reimburses in one currency');
+  requireThat(new Set(claims.map(c => c.entity_id)).size === 1, 'Choose claims for one legal entity per batch', 409);
   await requireNotHeld(db, claims.map(c => c.employee_email));
   const keys = await reimbursementKeys(db, claims), id = uid(), applied = await appliedTo(db, claims);
-  await commit(db, all(authority(actor, 'finance'), unchanged(claims), advancesUnchanged(applied), reimbursementState(keys)), await openBatch(db, id, claims, keys, applied, actor.email, (action, target, detail) => event(db, actor, action, target, detail), { preparedBy }));
+  const number = await nextBatchNumber(db);
+  await commit(db, all(authority(actor, 'finance'), unchanged(claims), advancesUnchanged(applied), reimbursementState(keys)), await openBatch(db, id, number, claims, keys, applied, actor.email, (action, target, detail) => event(db, actor, action, target, detail), { preparedBy }));
   return loadBatch(db, id);
 }
 
 type Line = (action: string, target: { claim?: string; batch?: string }, detail: Data) => D1PreparedStatement;
 const unchanged = (claims: Claim[]): Sql => ({ sql: "(SELECT COUNT(*) FROM c_claims c JOIN json_each(?) chosen ON c.id=json_extract(chosen.value,'$.id') AND c.version=json_extract(chosen.value,'$.version') WHERE c.status='approved')=?", params: [JSON.stringify(claims.map(c=>({id:c.id,version:c.version}))), claims.length] });
+const nextBatchNumber = async (db: D1Database) => (await db.prepare('SELECT COALESCE(MAX(number),0)+1 AS n FROM c_batches').first<{ n: number }>())!.n;
 
 /** The writes that open a draft batch of these claims, each history line written by `line`. A claim drawing down a cash
  * advance (CLAIM-004) is paid its total less what the advance covers. */
-async function openBatch(db: D1Database, id: string, claims: Claim[], keys: Awaited<ReturnType<typeof reimbursementKeys>>, applied: Awaited<ReturnType<typeof appliedTo>>, by: string, line: Line, detail: Data) {
+async function openBatch(db: D1Database, id: string, number: number, claims: Claim[], keys: Awaited<ReturnType<typeof reimbursementKeys>>, applied: Awaited<ReturnType<typeof appliedTo>>, by: string, line: Line, detail: Data) {
+  const { entity_id: entityId, currency } = claims[0];
   const at = now(), pays = (c: Claim) => c.total_minor - (applied.get(c.id)?.appliedMinor ?? 0), total = claims.reduce((n, c) => n + pays(c), 0);
   const selection = await selectBatchCoding(db,id,claims);
-  const next = await db.prepare('SELECT COALESCE(MAX(number),0)+1 AS n FROM c_batches').first<{ n: number }>(), number = next?.n ?? 1;
   return [
-    db.prepare("INSERT INTO c_batches(id,number,status,currency,total_minor,created_by,created_at,prepared_by) VALUES(?,?,'draft',?,?,?,?,?)").bind(id, number, claims[0].currency, total, by, at, detail.preparedBy ?? null),
+    db.prepare("INSERT INTO c_batches(id,number,status,currency,total_minor,created_by,created_at,prepared_by,entity_id) VALUES(?,?,'draft',?,?,?,?,?,?)").bind(id, number, currency, total, by, at, detail.preparedBy ?? null, entityId),
     ...claims.flatMap(c => [
       db.prepare('INSERT INTO c_batch_coding(batch_id,claim_id,revision,correction_sequence) SELECT ?,?,?,COALESCE(MAX(sequence),0) FROM c_account_corrections WHERE claim_id=?').bind(id,c.id,c.revision,c.id),
       db.prepare('INSERT INTO c_batch_claims(batch_id,claim_id,revision,amount_minor) VALUES(?,?,?,?)').bind(id, c.id, c.revision, pays(c)),
@@ -109,7 +112,7 @@ async function openBatch(db: D1Database, id: string, claims: Claim[], keys: Awai
     ]),
     ...selection,
     ...keys.map(k => db.prepare('INSERT INTO c_reimbursement_keys(key,batch_id,claim_id,item_id) VALUES(?,?,?,?)').bind(k.key, id, k.claim.id, k.item)),
-    line('batch-created', { batch: id }, { claims: claims.length, totalMinor: total, codingSelections: 1, ...detail }),
+    line('batch-created', { batch: id }, { claims: claims.length, totalMinor: total, entityId, codingSelections: 1, ...detail }),
   ];
 }
 
@@ -119,8 +122,8 @@ export const PAY_SCHEDULE = 'pay schedule';
 const PAY_HOUR = 9;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** The hourly run: on the owner's reimbursement weekday at or after 9:00 (business time zone), once that day, every
- * approved claim not yet in a batch goes into one draft batch for finance to review, oldest claim first and at most 200
+/** The hourly run: on the owner's reimbursement weekday at or after 9:00 (business time zone), once that day, approved
+ * claims go into a draft batch per legal entity for finance to review, oldest claim first and at most 200 in total
  * (the rest wait for the next pay day). A claim whose exact expense is already reimbursed stays out, as createBatch would
  * refuse it. The schedule only opens the batch: review and release stay with people. */
 export async function runPaySchedule(db: D1Database, at: Date) {
@@ -135,10 +138,23 @@ export async function runPaySchedule(db: D1Database, at: Date) {
   const held = new Set((await heldAmong(db, results.map(c => c.employee_email))).map(h => h.email));
   const claims: Claim[] = [];
   for (const claim of results.filter(c => !held.has(c.employee_email))) if (await reimbursementKeys(db, [...claims, claim]).then(() => true, () => false)) claims.push(claim);
-  const id = uid(), run = db.prepare('INSERT INTO c_pay_runs(day,ran_at,batch_id) VALUES(?,?,?)').bind(day, at.toISOString(), claims.length ? id : null);
-  if (!claims.length) { await run.run(); return; }
-  const applied = await appliedTo(db, claims), keys=await reimbursementKeys(db,claims);
-  await commit(db, all({ sql: '1', params: [] }, unchanged(claims), advancesUnchanged(applied), reimbursementState(keys)), [run, ...await openBatch(db, id, claims, keys, applied, PAY_SCHEDULE, (action, target, detail) => ruleEvent(db, PAY_SCHEDULE, action, target, detail), { payDay: day })]);
+  const byEntity = new Map<string | null, Claim[]>();
+  for (const claim of claims) {
+    const group = byEntity.get(claim.entity_id) ?? [];
+    group.push(claim);
+    byEntity.set(claim.entity_id, group);
+  }
+  const batches = [...byEntity.values()].map(group => ({ id: uid(), group }));
+  const run = db.prepare('INSERT INTO c_pay_runs(day,ran_at,batch_id) VALUES(?,?,?)').bind(day, at.toISOString(), batches[0]?.id ?? null);
+  const notRun = { sql: 'NOT EXISTS(SELECT 1 FROM c_pay_runs WHERE day=?)', params: [day] };
+  const applied = await appliedTo(db, claims), keys = await reimbursementKeys(db, claims);
+  let number = await nextBatchNumber(db);
+  const writes = [run];
+  for (const { id, group } of batches) {
+    const entityKeys = keys.filter(k => k.claim.entity_id === group[0].entity_id);
+    writes.push(...await openBatch(db, id, number++, group, entityKeys, applied, PAY_SCHEDULE, (action, target, detail) => ruleEvent(db, PAY_SCHEDULE, action, target, detail), { payDay: day }));
+  }
+  await commit(db, all({ sql: '1', params: [] }, notRun, unchanged(claims), advancesUnchanged(applied), reimbursementState(keys)), writes);
 }
 
 export async function removeFromBatch(db: D1Database, actor: Actor, id: string, b: Data) {

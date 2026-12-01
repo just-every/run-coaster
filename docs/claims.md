@@ -65,7 +65,7 @@ The owner can review optional AI costs in Settings before enabling receipt readi
 
 Generated from the Status table in [CONTRACT.md](https://github.com/just-every/run-coaster/blob/main/CONTRACT.md). That source retains the acceptance requirements, current evidence and remaining work for each clause.
 
-**117 clauses: 60 done, 36 partial, 21 missing.**
+**117 clauses: 60 done, 37 partial, 20 missing.**
 
 | Clause | Title | Kind | Status |
 | --- | --- | --- | --- |
@@ -146,7 +146,7 @@ Generated from the Status table in [CONTRACT.md](https://github.com/just-every/r
 | ADMIN-001 | People, roles, departments and the permission matrix | target | done |
 | ADMIN-002 | HRIS roster sync | target | missing |
 | ADMIN-003 | Single sign-on and provisioning | target | partial |
-| ADMIN-004 | Multiple entities | target | missing |
+| ADMIN-004 | Multiple entities | target | partial |
 | ADMIN-005 | Delegates who prepare and submit for someone else | target | done |
 | MOBILE-001 | Phone-width web app | target | done |
 | MOBILE-002 | Native iOS and Android apps | target | missing |

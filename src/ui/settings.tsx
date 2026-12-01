@@ -16,6 +16,7 @@ import { Retention } from './retention';
 import { PolicyAdvice } from './policy-advice';
 import { PolicyRules } from './policy';
 import { Departments } from './departments';
+import { LegalEntities } from './legal-entities';
 import { EscalationChains } from './escalation-chains';
 import { CardReconciliation } from './card-reconciliation';
 import { CodingSettings, CategoryAccountField } from './coding';
@@ -69,6 +70,7 @@ export function Settings({ state, reload }: ViewProps) {
       </Form></div>
     </Section>}
     </div>
+    {b && state.legalEntitySettings && <LegalEntities state={state} saved={saved} />}
     {!auditorOnly && !state.actor.delegate && <Delegates state={state} reload={reload} onNotice={setNotice} />}
     {b && (roles.employee || roles.finance || owner) && <Allowances state={state} reload={reload} onNotice={setNotice} />}
     {(owner || roles.finance) && b && <CaptureWindow />}

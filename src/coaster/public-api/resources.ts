@@ -4,7 +4,7 @@ import { can } from '../permissions';
 import { requireThat, type Actor, type Data } from '../types';
 
 /** Scope-specific projections avoid returning receipts, people, key metadata or audit bodies through claim scope. */
-export const claimSummary = (c:Data) => ({id:c.id,number:c.number,title:c.title,employee_email:c.employee_email,status:c.status,revision:c.revision,version:c.version,total_minor:c.total_minor,currency:c.currency,batch_id:c.batch_id,created_at:c.created_at,updated_at:c.updated_at});
+export const claimSummary = (c:Data) => ({id:c.id,number:c.number,title:c.title,employee_email:c.employee_email,status:c.status,revision:c.revision,version:c.version,total_minor:c.total_minor,currency:c.currency,entity_id:c.entity_id,batch_id:c.batch_id,created_at:c.created_at,updated_at:c.updated_at});
 export async function visibleClaims(db:D1Database,a:Actor) { return (await workspace(db,a)).claims.map(claimSummary); }
 export async function oneClaim(db:D1Database,a:Actor,id:string) { const c=await loadClaim(db,id);visible(a,c);return claimSummary(c); }
 export async function draftActor(db:D1Database,a:Actor,id:string):Promise<Actor> {
@@ -32,7 +32,7 @@ export async function cards(db:D1Database,a:Actor) {
 }
 export async function batches(db:D1Database,a:Actor) {
   requireThat(can(a,'readAll'),'Batch read access required',403);
-  return (await db.prepare('SELECT id,number,status,currency,total_minor,version,created_at,reviewed_at FROM c_batches ORDER BY number DESC').all()).results;
+  return (await db.prepare('SELECT id,number,status,currency,entity_id,total_minor,version,created_at,reviewed_at FROM c_batches ORDER BY number DESC').all()).results;
 }
 export async function payments(db:D1Database,a:Actor) {
   requireThat(can(a,'readAll'),'Batch read access required',403);

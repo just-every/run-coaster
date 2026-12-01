@@ -8,6 +8,7 @@ import { itemFields, flatten } from './coding/automatic/model';
 import { checkedCoding } from './coding/validation';
 import { findExceptions, missingFields, repeatedInClaim, type ClaimItem } from './exceptions';
 import { requireBusiness } from './settings';
+import { entityForClaim } from './legal-entities';
 import { localDay, routeFor } from './delegation';
 import { linkableRequest } from './requests';
 import { approvesByRule, currentRule, ruleApproval, ruleStill } from './auto-approval';
@@ -24,14 +25,14 @@ import { noCardDuplicates } from './card-duplicates';
 import { keepsStatementFacts, reimbursableMinor, REIMBURSABLE_SUM } from './card-expenses';
 import { Fault, now, optionalText, requireThat, text, uid, type Actor, type Data } from './types';
 
-export type Claim = { id: string; number: number; employee_email: string; approver_email: string | null; title: string; status: string; revision: number; version: number; total_minor: number; currency: string; prepared_by: string | null; batch_id: string | null; created_at: string; updated_at: string; on_behalf_of: string | null; held_from: string | null; held_by: string | null; held_at: string | null; hold_reason: string | null; assigned_emails?: string[]; workflow_readers?: string[] };
+export type Claim = { id: string; number: number; employee_email: string; approver_email: string | null; title: string; status: string; revision: number; version: number; total_minor: number; currency: string; entity_id: string | null; entity_name?: string | null; prepared_by: string | null; batch_id: string | null; created_at: string; updated_at: string; on_behalf_of: string | null; held_from: string | null; held_by: string | null; held_at: string | null; hold_reason: string | null; assigned_emails?: string[]; workflow_readers?: string[] };
 
 export const claimNumber = (n: number) => `CL-${String(n).padStart(4, '0')}`;
 export const RECEIPT_LIMIT = 1_500_000;
 
 export async function loadClaim(db: D1Database, id: unknown): Promise<Claim> {
   requireThat(typeof id === 'string' && id.length <= 64, 'Claim not found', 404);
-  const claim = await db.prepare('SELECT * FROM c_claims WHERE id=?').bind(id).first<Claim>();
+  const claim = await db.prepare('SELECT c.*,e.name AS entity_name FROM c_claims c LEFT JOIN c_legal_entities e ON e.id=c.entity_id WHERE c.id=?').bind(id).first<Claim>();
   requireThat(claim, 'Claim not found', 404);
   return { ...claim, ...await workflowAccess(db, 'claim', claim.id, claim.revision) };
 }
@@ -58,9 +59,9 @@ function editable(actor: Actor, claim: Claim, b: Data) {
 /** Recount a claim's reimbursable total from its expenses (company-card expenses are not reimbursed) and move its version on. */
 export const claimTotal = (db: D1Database, id: string) => db.prepare(`UPDATE c_claims SET total_minor=(SELECT ${REIMBURSABLE_SUM} FROM c_items WHERE claim_id=?),version=version+1,updated_at=? WHERE id=?`).bind(id, now(), id);
 
-export function insertClaim(db: D1Database, id: string, employee: string, title: string, currency: string, preparedBy: string | null) {
+export function insertClaim(db: D1Database, id: string, employee: string, title: string, currency: string, preparedBy: string | null, entityId: string | null = null) {
   const at = now();
-  return db.prepare('INSERT INTO c_claims(id,number,employee_email,title,status,currency,prepared_by,created_at,updated_at) VALUES(?,(SELECT COALESCE(MAX(number),0)+1 FROM c_claims),?,?,\'draft\',?,?,?,?)').bind(id, employee, title, currency, preparedBy, at, at);
+  return db.prepare("INSERT INTO c_claims(id,number,employee_email,title,status,currency,prepared_by,created_at,updated_at,entity_id) VALUES(?,(SELECT COALESCE(MAX(number),0)+1 FROM c_claims),?,?,'draft',?,?,?,?,?)").bind(id, employee, title, currency, preparedBy, at, at, entityId);
 }
 
 export function insertItem(db: D1Database, claimId: string, itemId: string, position: number, item: ItemInput, receiptId: string | null) {
@@ -74,7 +75,11 @@ export async function createClaim(db: D1Database, actor: Actor, b: Data) {
   need(actor, 'employee');
   requireThat(actor.kind === 'person', 'Agents prepare proposals instead of claims', 403);
   const business = await requireBusiness(db), id = uid(), title = text(b.title, 'Claim title', 200);
-  await commit(db, authority(actor, 'employee'), [insertClaim(db, id, actor.email, title, business.currency, null), event(db, actor, 'claim-created', { claim: id }, { title })]);
+  const entity = await entityForClaim(db, actor, b.entityId);
+  await commit(db, all(authority(actor, 'employee'), ...entity.guards, { sql: 'EXISTS(SELECT 1 FROM c_business WHERE id=1 AND currency=?)', params: [business.currency] }), [
+    insertClaim(db, id, actor.email, title, business.currency, null, entity.id),
+    event(db, actor, 'claim-created', { claim: id }, { title, entityId: entity.id }),
+  ]);
   return loadClaim(db, id);
 }
 
@@ -249,7 +254,7 @@ async function submission(db: D1Database, claim: Claim, by: string, auth: Sql, h
   const byAgent=!workflow&&!configured.chain&&individual.approvals.length===items.length&&individual.approvals.some(a=>a.source==='agent');
   const approved=byRule||byAgent;
   const revision = claim.revision + 1, total = reimbursableMinor(items), at = now();
-  const snapshot = { receiptSignals: await receiptSignals(db, claim.id, bucket), policyReview: evidenced.review, ...(individual.approvals.length?{expenseApprovals:individual.approvals}:{}), ...(workflow ? { workflow: workflow.plan } : {}), policyVersion: active.version, title: claim.title, approver: routed?.email ?? approver, onBehalfOf: routed?.on_behalf_of ?? onBehalfOf, ...(configured.chain ? { approvalChain: configured.chain } : {}), currency: claim.currency, total_minor: total, exceptions, items: items.map(({ receipt_sha256, receipt_name, receipt_media, receipt_size, ...item }) => ({ ...item, receipt: item.receipt_id ? { id: item.receipt_id, name: receipt_name, sha256: receipt_sha256, size: receipt_size, media_type: receipt_media } : null })) };
+  const snapshot = { receiptSignals: await receiptSignals(db, claim.id, bucket), policyReview: evidenced.review, ...(individual.approvals.length?{expenseApprovals:individual.approvals}:{}), ...(workflow ? { workflow: workflow.plan } : {}), policyVersion: active.version, title: claim.title, approver: routed?.email ?? approver, onBehalfOf: routed?.on_behalf_of ?? onBehalfOf, ...(configured.chain ? { approvalChain: configured.chain } : {}), currency: claim.currency, entityId: claim.entity_id, total_minor: total, exceptions, items: items.map(({ receipt_sha256, receipt_name, receipt_media, receipt_size, ...item }) => ({ ...item, receipt: item.receipt_id ? { id: item.receipt_id, name: receipt_name, sha256: receipt_sha256, size: receipt_size, media_type: receipt_media } : null })) };
   await commit(db, all(auth, coding.guard, evidenced.guard, individual.guard, ...cardGuards, ...(workflow?.guards ?? []), ...(resolved?.guards ?? []), ...configured.guards, policyStill(active.version, business.timezone), claimState(claim.id, claim.version, ['draft', 'returned']), { sql: 'EXISTS(SELECT 1 FROM c_members WHERE email=? AND is_manager=1 AND active=1)', params: [approver] }, ...(rule ? [ruleStill(rule)] : [])), [
     db.prepare('INSERT INTO c_revisions(claim_id,revision,submitted_by,submitted_at,total_minor,snapshot) VALUES(?,?,?,?,?,?)').bind(claim.id, revision, by, at, total, JSON.stringify(snapshot)),
     ...(workflow && resolved ? insertTasks(db, 'claim', claim.id, revision, 0, 0, resolved.tasks) : []),

@@ -96,6 +96,8 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
       <div className="metadata"><Badge status={claim.status} />{claim.revision > 0 && <span className="muted">Revision {claim.revision}</span>}</div>
       <ul className="facts">
         <li><Icon name="person" /><span>{names[claim.employee_email] ?? claim.employee_email}</span></li>
+        {(claim.entity_name || state.claimEntities.length > 0 || state.legalEntitySettings?.entities.length > 0) &&
+          <li><Icon name="tag" /><span>Legal entity: {claim.entity_name ?? state.business.name}</span></li>}
         <li><Icon name="users" /><span className="approver">Approver: {claim.approver_email ? names[claim.approver_email] ?? claim.approver_email : 'set at submission'}{claim.on_behalf_of ? ` on behalf of ${names[claim.on_behalf_of] ?? claim.on_behalf_of}` : ''}{claim.assigned_emails?.length > 1 ? ` · Also waiting for ${claim.assigned_emails.filter((e: string) => e !== claim.approver_email).map((e: string) => names[e] ?? e).join(', ')}` : ''}</span></li>
         {categories.length > 0 && <li><Icon name="tag" /><span>{categories.join(', ')}</span></li>}
         {lastDecision && <li><Icon name="send" /><span>{lastDecision.decision === 'approved' ? (lastDecision.workflow_final === 0 ? 'Review approved' : 'Approved') : lastDecision.decision === 'returned' ? 'Returned' : 'Rejected'} by {names[lastDecision.actor_email] ?? lastDecision.actor_email}{lastDecision.on_behalf_of ? ` on behalf of ${names[lastDecision.on_behalf_of] ?? lastDecision.on_behalf_of}` : ''} {day(lastDecision.at)}</span></li>}

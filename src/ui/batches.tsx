@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { batchNumber, batchStage, batchWords, call, claimNumber, day, exceptionWords, money, moment, plural, shortDay, today, type D } from './api';
-import { Badge, Empty, Field, Form, Initials, PageHead, Section, Tiles, Warning } from './parts';
+import { Badge, Choice, Empty, Field, Form, Initials, PageHead, Section, Tiles, Warning } from './parts';
 import { Icon } from './icons';
 import { AgentStrip, PrepareNativeWork } from './proposals';
 import { describe } from './history';
@@ -20,13 +20,21 @@ const sum = (rows: D[]) => rows.reduce((n, r) => n + r.total_minor, 0);
 
 /** Finance turns approved claims into a reviewed batch, releases it, exports it, and records the payment made outside Coaster. */
 export function Batches({ state, reload, id, query }: ViewProps) {
-  const ready = state.claims.filter((c: D) => c.status === 'approved'), shown = ready.filter((c: D) => matches(c, query));
+  const ready: D[] = state.claims.filter((c: D) => c.status === 'approved');
+  const primaryName = state.business.name;
+  const entityKey = (claim: D) => claim.entity_id ?? 'primary';
+  const entities = new Map(ready.map(c => [entityKey(c), c.entity_name ?? primaryName]));
+  const [selectedEntity, setSelectedEntity] = useState('primary');
+  const entity = entities.has(selectedEntity) ? selectedEntity : entities.keys().next().value;
+  const forEntity = ready.filter(c => entityKey(c) === entity);
+  const shown = forEntity.filter(c => matches(c, query));
   const [chosen, setChosen] = useState<string[]>([]);
+  const selected = forEntity.filter(c => chosen.includes(c.id));
   const proposals = state.proposals.filter((p: D) => p.kind === 'batch' && p.status === 'proposed');
-  const total = ready.filter((c: D) => chosen.includes(c.id)).reduce((n: number, c: D) => n + c.total_minor, 0);
+  const total = sum(selected);
   const currency = state.business?.currency ?? 'USD';
   const drafts = state.batches.filter((b: D) => b.status === 'draft'), reviewed = state.batches.filter((b: D) => b.status === 'approved'), paid = state.batches.filter((b: D) => b.status === 'reimbursed');
-  const panel = id ? <BatchPanel key={id} id={id} reload={reload} names={state.names} templates={state.exportTemplates} owner={state.actor.roles.owner && !state.actor.delegate} />
+  const panel = id ? <BatchPanel key={id} id={id} reload={reload} names={state.names} templates={state.exportTemplates} primaryName={primaryName} owner={state.actor.roles.owner && !state.actor.delegate} />
     : <aside className="side side-empty"><Empty large title="Choose a batch">Review its totals, download the accounting and reimbursement files, and record the payment.</Empty></aside>;
   return <Work panel={panel} wide selected={!!id} className="batches-work">
     <PageHead title="Batches" line={`${plural(ready.length, 'approved claim')} ready to batch, ${plural(drafts.length, 'batch', 'batches')} to review, ${reviewed.length} to release or pay`} />
@@ -39,13 +47,16 @@ export function Batches({ state, reload, id, query }: ViewProps) {
     <PrepareNativeWork state={state} reload={reload} close />
     <div className="cards">
       <Section title={`Approved and ready · ${ready.length}`} label="Ready to batch">
-        {ready.length ? <Form label={`Create batch · ${money(total, currency)}`} onSubmit={async () => { const batch = await call('batches', { claims: chosen }); setChosen([]); await reload(); go('batches', batch.id); }}>
+        {entities.size > 1 && <Choice label="Legal entity" value={entity} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setSelectedEntity(e.target.value); setChosen([]); }}>
+          {[...entities].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </Choice>}
+        {ready.length ? <Form label={`Create batch · ${money(total, currency)}`} onSubmit={async () => { const batch = await call('batches', { claims: selected.map(c => c.id) }); setChosen([]); await reload(); go('batches', batch.id); }}>
           <div className="table-wrap field-wide"><table className="data" aria-label="Approved claims">
             <colgroup><col style={{ width: '34%' }} /><col style={{ width: '36%' }} /><col style={{ width: '16%' }} /><col style={{ width: '14%' }} /></colgroup>
             <thead><tr><th>Person</th><th>Claim</th><th className="figure">Amount</th><th>Approved</th></tr></thead>
             <tbody>{shown.map((c: D) => <tr key={c.id} className={chosen.includes(c.id) ? 'selected row-done' : undefined}>
               <td data-cell="person"><label className="row-check"><input type="checkbox" checked={chosen.includes(c.id)} onChange={e => setChosen(e.target.checked ? [...chosen, c.id] : chosen.filter(x => x !== c.id))} /><Initials name={c.employee_name} /><span>{c.employee_name}<span className="visually-hidden"> · {claimNumber(c.number)} · {c.title}</span></span></label></td>
-              <td data-cell="title"><span className="block">{c.title}</span><span className="sub">{claimNumber(c.number)} · approved by {c.approver_name}</span></td>
+              <td data-cell="title"><span className="block">{c.title}</span><span className="sub">{claimNumber(c.number)} · approved by {c.approver_name}{c.entity_name && ` · ${c.entity_name}`}</span></td>
               <td data-cell="amount" className="figure amount">{money(c.total_minor, c.currency)}</td>
               <td data-cell="updated" className="soft nowrap">{shortDay(c.updated_at)}</td>
             </tr>)}</tbody>
@@ -57,7 +68,7 @@ export function Batches({ state, reload, id, query }: ViewProps) {
           <colgroup><col style={{ width: '24%' }} /><col style={{ width: '26%' }} /><col style={{ width: '20%' }} /><col style={{ width: '30%' }} /></colgroup>
           <thead><tr><th>Batch</th><th>Created</th><th className="figure">Total</th><th>Status</th></tr></thead>
           <tbody>{state.batches.map((b: D) => <tr key={b.id} className={b.id === id ? `selected row-${batchStatus(b) === 'draft' ? 'wait' : 'done'}` : undefined}>
-            <td data-cell="person"><a className="title-link" href={`#/batches/${b.id}`} aria-current={b.id === id ? 'true' : undefined}>{batchNumber(b.number)}</a></td>
+            <td data-cell="person"><a className="title-link" href={`#/batches/${b.id}`} aria-current={b.id === id ? 'true' : undefined}>{batchNumber(b.number)}</a>{b.entity_name && <span className="sub">{b.entity_name}</span>}</td>
             <td data-cell="updated" className="soft nowrap">{shortDay(b.created_at)}</td>
             <td data-cell="amount" className="figure amount">{money(b.total_minor, b.currency)}</td>
             <td data-cell="status"><Badge status={batchStatus(b)} tone={tone(b)} words={batchWords[batchStage(b)]} /></td>
@@ -73,7 +84,7 @@ export function Batches({ state, reload, id, query }: ViewProps) {
   </Work>;
 }
 
-function BatchPanel({ id, reload, names, templates, owner }: { id: string; reload: () => Promise<D>; names: Record<string, string>; templates: D[]; owner: boolean }) {
+function BatchPanel({ id, reload, names, templates, primaryName, owner }: { id: string; reload: () => Promise<D>; names: Record<string, string>; templates: D[]; primaryName: string; owner: boolean }) {
   const [detail, setDetail] = useState<D>(), [error, setError] = useState('');
   const [payroll, setPayroll] = useState<D>(), [payrollError, setPayrollError] = useState('');
   const load = useCallback(async () => {
@@ -94,7 +105,7 @@ function BatchPanel({ id, reload, names, templates, owner }: { id: string; reloa
   return <Side className="side detail batch-detail" label={`Batch ${batchNumber(batch.number)}`}>
     <div className="panel-head"><h2>{batchNumber(batch.number)} · {money(batch.total_minor, c)}</h2>{close}</div>
     <p className="panel-amount">{plural(claims.length, 'claim')} · {plural(people.length, 'person', 'people')}{detail.attribution ? ` · prepared by ${detail.attribution.label}, accepted by ${detail.attribution.decidedBy.name}${detail.attribution.decidedBy.onBehalfOf ? ` on behalf of ${detail.attribution.decidedBy.onBehalfOf.name}` : ''}` : batch.prepared_by ? ` · prepared by ${batch.prepared_by}` : ''}</p>
-    <p className="panel-date">Created {day(batch.created_at)}</p>
+    <p className="panel-date">{batch.entity_name ?? primaryName} · Created {day(batch.created_at)}</p>
     <div className="metadata panel-block"><Badge status={batchStatus(batch)} tone={tone(batch)} words={batchWords[batchStage(batch)]} /></div>
     {reconciled
       ? <p className="reconciled" role="status"><Icon name="check" /><span>Reconciled: {plural(lines.length, 'accounting line')} and {plural(people.length, 'reimbursement')} {lines.length === 1 && people.length === 1 ? 'both add' : 'each add'} up to {money(batch.total_minor, c)}.</span></p>

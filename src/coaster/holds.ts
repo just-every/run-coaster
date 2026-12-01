@@ -50,7 +50,7 @@ export async function approveWithHold(db: D1Database, actor: Actor, claim: Claim
   const onBehalfOf = actor.delegate ? actor.email : claim.on_behalf_of, by = actor.delegate?.email ?? actor.email;
   const split = { fromRevision: claim.revision, held: hold, heldClaim: heldId, reason };
   const writes: D1PreparedStatement[] = [
-    insertClaim(db, heldId, claim.employee_email, `${claim.title} (held)`, claim.currency, null),
+    insertClaim(db, heldId, claim.employee_email, `${claim.title} (held)`, claim.currency, null, claim.entity_id),
     db.prepare("UPDATE c_claims SET status='returned',approver_email=?,on_behalf_of=?,held_from=?,held_by=?,held_at=?,hold_reason=? WHERE id=?").bind(claim.approver_email, onBehalfOf, claim.id, by, at, reason, heldId),
   ];
   writes.push(
