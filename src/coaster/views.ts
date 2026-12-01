@@ -86,29 +86,35 @@ export async function claimDetail(db: D1Database, actor: Actor, id: string) {
     db.prepare('SELECT id,name,media_type,size,sha256,source,uploaded_by,uploaded_at,capture_receipt_id FROM c_receipts WHERE claim_id=? ORDER BY uploaded_at, id').bind(claim.id),
   ]);
   const history = (revisions.results as Data[]).map(r => ({ ...r, snapshot: JSON.parse(r.snapshot) }));
-  const submittedReceipts = new Set(history.flatMap(r => (r.snapshot.items as Data[]).map(i => i.receipt?.id ?? i.receipt_id)));
-  const hiddenReceipts = new Set((receipts.results as Data[]).filter(r => r.capture_receipt_id && actor.email !== claim.employee_email && !submittedReceipts.has(r.id)).map(r => r.id));
-  const shownReceipts = (receipts.results as Data[]).filter(r => !hiddenReceipts.has(r.id)).map(({ capture_receipt_id, ...r }) => r);
-  const shownItems = items.map(item => hiddenReceipts.has(item.receipt_id)
-    ? { ...item, receipt_id: null, receipt_sha256: null, receipt_name: null, receipt_media: null, receipt_size: null, card_match_basis: null, receipt_resolution: null }
-    : actor.email!==claim.employee_email&&['draft','returned'].includes(claim.status)
-      ? {...item,receipt_resolution:history.at(-1)?.snapshot.items.find((i:Data)=>i.id===item.id)?.receipt_resolution??null}
-      : item);
-  const settings = await business(db), known = await categories(db);
+  const submitted = history.at(-1)?.snapshot;
+  const mine = actor.email === claim.employee_email;
   const editable = ['draft', 'returned'].includes(claim.status);
-  const configured = settings ? await policyConfiguration(db, settings, known, editable ? undefined : history.at(-1)?.snapshot.policyVersion) : { categories: known, rules: [] };
-  const byId = new Map(configured.categories.map(c => [c.id, c]));
-  const exceptions = editable && settings
-    ? await findExceptions(db, claim, items, settings, known)
-    : history.at(-1)?.snapshot.exceptions ?? [];
+  const submittedReceipts = new Set(history.flatMap(r => (r.snapshot.items as Data[]).map(i => i.receipt?.id ?? i.receipt_id)));
+  const hiddenReceipts = new Set((receipts.results as Data[]).filter(r => r.capture_receipt_id && !mine && !submittedReceipts.has(r.id)).map(r => r.id));
+  const shownReceipts = (receipts.results as Data[]).filter(r => !hiddenReceipts.has(r.id)).map(({ capture_receipt_id, ...r }) => r);
+  const shownItems = items.map(item => {
+    if (!mine && editable) {
+      const previous = submitted?.items.find((i: Data) => i.id === item.id);
+      item = { ...item, attendees: previous?.attendees ?? [], receipt_resolution: previous?.receipt_resolution ?? null };
+    }
+    if (hiddenReceipts.has(item.receipt_id)) return { ...item, receipt_id: null, receipt_sha256: null, receipt_name: null, receipt_media: null, receipt_size: null, card_match_basis: null, receipt_resolution: null };
+    return item;
+  });
+  const settings = await business(db), known = await categories(db);
+  const showCurrentPolicy = mine && editable;
+  const configured = settings && await policyConfiguration(db, settings, known, showCurrentPolicy ? undefined : submitted?.policyVersion);
+  const byId = new Map((configured?.categories ?? known).map(c => [c.id, c]));
+  const exceptions = showCurrentPolicy && settings && configured
+    ? await findExceptions(db, claim, items, settings, known, configured)
+    : submitted?.exceptions ?? [];
   // Estimate against actual for each spend request this claim's expenses link to, seen by anyone who sees the claim.
   const linked = [...new Set(items.map(i => i.request_id).filter(Boolean))];
   const requests = await Promise.all(linked.map(async id => ({ ...(await loadRequest(db, id)), claim_minor: items.filter(i => i.request_id === id).reduce((n, i) => n + i.amount_minor, 0) })));
   return {
     claim, requests, codingCorrections: await correctionsFor(db,id), accountCoding: await accountCoding(db, actor, claim), advance: await claimAdvance(db, claim.id), comments: await claimComments(db, claim.id),
     items: shownItems.map(item => {
-      const per_person = perPersonShares(item, byId, configured.rules);
-      return { ...item, per_person, needs_attendees: editable && actor.email === claim.employee_email && actor.roles.employee && needsMealAttendees(item, per_person) };
+      const per_person = perPersonShares(item, byId, configured?.rules);
+      return { ...item, per_person, needs_attendees: editable && mine && actor.roles.employee && needsMealAttendees(item, per_person) };
     }), exceptions, receipts: shownReceipts,
     revisions: history, decisions: (decisions.results as Data[]).map(d => ({ ...d, exceptions: JSON.parse(d.exceptions) })),
     events: await annotateLines(db, (events.results as Data[]).map(e => ({ ...e, detail: JSON.parse(e.detail) }) as Line)),

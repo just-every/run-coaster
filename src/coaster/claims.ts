@@ -166,7 +166,7 @@ export async function confirmMealAttendees(db: D1Database, actor: Actor, id: str
   await commit(db, all(authority(actor, 'employee'), claimState(id, claim.version, ['draft', 'returned']), policyStill(policy.version, settings.timezone)), [
     db.prepare('UPDATE c_items SET attendees=? WHERE claim_id=? AND id=?').bind(JSON.stringify(attendees), id, item.id),
     claimTotal(db, id),
-    event(db, actor, 'expense-changed', { claim: id }, { item: item.id, merchant: item.merchant, amountMinor: item.amount_minor, receipt: item.receipt_id }),
+    event(db, actor, 'expense-changed', { claim: id }, { item: item.id, merchant: item.merchant, amountMinor: item.amount_minor }),
   ]);
   return loadClaim(db, id);
 }

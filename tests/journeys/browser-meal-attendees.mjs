@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import { chromium, expect } from '@playwright/test'
-import { readFile, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { assertAccessible } from '../browser-accessibility.mjs'
+import { records, rows } from '../browser-archive.mjs'
 import { api, PEOPLE, session, setUp } from '../browser-journey.mjs'
 import { command, fresh, freePort, start } from '../browser-runtime.mjs'
 
 // CLAIM-007: a matched card meal asks for attendees, then the approver sees the saved answer.
 export async function runMealAttendeesJourney() {
   const root = await fresh()
-  let server, browser
+  let server, browser, restored
   try {
     const port = await freePort()
     await command(root, ['setup', '--owner-email', 'owner@harbourfinch.example', '--port', String(port)])
@@ -18,7 +20,9 @@ export async function runMealAttendeesJourney() {
     const owner = await session(browser, root, origin, 'owner', 1440)
     await setUp(owner, origin)
     const admin = (path, body) => api(owner.context, origin, path, body)
-    await admin('settings/business', { name: 'Harbour & Finch Studio', currency: 'USD', timezone: 'America/Denver', receiptThreshold: '25' })
+    await admin('settings/members', { email: 'owner@harbourfinch.example', name: 'Harbour & Finch owner', employee: true })
+    const credential = await admin('public-api/keys', { label: 'Meal expense read', scopes: ['expenses:read'] })
+    await admin('settings/business', { name: 'Harbour & Finch Studio', currency: 'USD', timezone: 'America/Denver', receiptThreshold: '150' })
     const meals = (await admin('state')).categories.find(c => c.name === 'Meals')
     const issuer = 'Synthetic Card'
     await admin('statements/cards', { issuer, last4: '1008', employee: PEOPLE.employee })
@@ -26,10 +30,10 @@ export async function runMealAttendeesJourney() {
     await admin('settings/card-matching', { version: rule.version, enabled: true, windowDays: 7, tipPercent: 20, fxPercent: 5 })
 
     for (const [width, date] of [[1440, '2026-10-07'], [390, '2026-11-07']]) {
-      // Exercise an owner category limit and a finance attendee rule on separate reports.
-      const limit = width === 1440 ? '75' : ''
+      // Exercise an owner category limit on a draft and a finance rule on a returned claim.
+      const returned = width === 390
+      const limit = returned ? '' : '75'
       await admin('settings/categories', { id: meals.id, name: meals.name, accountCode: meals.account_code, taxCode: meals.tax_code, limit: '120', perPersonLimit: limit })
-      if (!limit) await admin('policy', { rules: [{ kind: 'attendee-limit', category: meals.id, limit: '75', hard: true }] })
       const merchant = 'Union Station Grill', total = '101.95'
       const statement = {
         format: 'csv', name: `dinner-${width}.csv`, issuer, category: meals.id, costCentre: 'Client events',
@@ -55,6 +59,13 @@ export async function runMealAttendeesJourney() {
       const unmatched = await detail()
       const answer = { version: unmatched.claim.version, item: unmatched.items[0].id, attendees }
       assert.equal((await post(context, answer)).status(), 409, 'an unmatched charge cannot take an answer')
+      if (returned) {
+        const submitted = await api(context, origin, `${claim}/submit`, { version: unmatched.claim.version })
+        await api(manager.context, origin, `${claim}/decision`, {
+          version: submitted.version, revision: submitted.revision, decision: 'returned', reason: 'Please attach the dinner receipt and confirm who attended',
+        })
+        await admin('policy', { rules: [{ kind: 'attendee-limit', category: meals.id, limit: '75', hard: true }] })
+      }
 
       await page.goto(`${origin}/app#/claims`)
       const inbox = page.getByRole('region', { name: 'Receipt inbox', exact: true })
@@ -82,6 +93,10 @@ export async function runMealAttendeesJourney() {
       assert.equal((await post(manager.context, current)).status(), 403, 'the approver cannot answer for the employee')
       assert.equal((await post(context, { ...current, attendees: [] })).status(), 400, 'an empty answer cannot close the question')
       assert.equal((await post(context, { ...current, attendees: [{ ...attendees[0], email: 'outside@another-company.example' }] })).status(), 400)
+      const duplicate = { ...attendees[0], name: 'Sam T.', email: PEOPLE.employee.toUpperCase() }
+      const repeated = await post(context, { ...current, attendees: [attendees[0], duplicate] })
+      assert.equal(repeated.status(), 400, 'a repeated colleague cannot reduce the share')
+      assert.deepEqual((await detail()).items[0], before.items[0], 'refused answers leave the question open and the item unchanged')
 
       await prompt.fill(`Sam Taylor <${PEOPLE.employee}>\nDana Kim\nLee Park`)
       await confirm.click()
@@ -100,21 +115,55 @@ export async function runMealAttendeesJourney() {
       assert.deepEqual(saved.exceptions, [])
       assert.equal((await post(context, { ...current, version: saved.claim.version })).status(), 409, 'a second answer cannot overwrite the first')
 
-      await page.getByRole('button', { name: 'Submit for approval', exact: true }).click()
+      if (returned) {
+        const visible = await api(manager.context, origin, claim)
+        assert.deepEqual(visible.items[0].attendees, [], 'the returned claim still shows the submitted attendee list to the approver')
+        assert.deepEqual(visible.items[0].per_person, [], 'the returned claim still shows the submitted policy to the approver')
+        assert.equal(visible.items[0].receipt_id, null)
+        assert.ok(!JSON.stringify(visible).includes(saved.items[0].receipt_id), 'the unsubmitted receipt ID stays private, including in claim history')
+        const publicExpense = await owner.context.request.get(`${origin}/api/coaster/public-api/v1/expenses/${current.item}`, {
+          headers: { authorization: `Bearer ${credential.token}` },
+        })
+        assert.equal(publicExpense.status(), 200)
+        const { attendees: visibleAttendees, receipt_id: visibleReceipt } = await publicExpense.json()
+        assert.deepEqual([visibleAttendees, visibleReceipt], [[], null], 'the owner API omits the unsubmitted answer and receipt ID')
+      }
+      await page.getByRole('button', { name: returned ? 'Resubmit for approval' : 'Submit for approval', exact: true }).click()
       await expect(page.locator('.detail .badge', { hasText: 'Submitted' })).toBeVisible()
       await manager.page.goto(`${origin}/app#/approvals/${id}`)
       await expect(manager.page.getByText(people, { exact: true })).toBeVisible()
       await expect(manager.page.getByText(share, { exact: true })).toBeVisible()
       await expect(manager.page.getByRole('button', { name: 'Confirm attendees', exact: true })).toHaveCount(0)
       const approval = await api(manager.context, origin, claim)
-      assert.deepEqual(approval.revisions[0].snapshot.items[0].attendees, attendees)
+      assert.deepEqual(approval.revisions.at(-1).snapshot.items[0].attendees, attendees)
+      if (returned) assert.deepEqual(approval.revisions[0].snapshot.items[0].attendees, [], 'resubmission preserves the original revision')
       await context.close()
       await manager.context.close()
     }
-    console.log('CLAIM-007 matched meal attendee confirmation and approver handoff passed at 1440px and 390px')
+    await browser.close()
+    browser = undefined
+    await server.close()
+    server = undefined
+    await command(root, ['export', '--output', 'exports/meals.rer'])
+    restored = await fresh()
+    const restorePort = await freePort()
+    await command(restored, ['setup', '--owner-email', 'owner@harbourfinch.example', '--port', String(restorePort)])
+    await mkdir(join(restored, 'exports'), { recursive: true })
+    await copyFile(join(root, 'exports/meals.rer'), join(restored, 'exports/meals.rer'))
+    await command(restored, ['import', '--input', 'exports/meals.rer', '--yes'])
+    await command(restored, ['export', '--output', 'exports/restored.rer'])
+    const before = rows(await records(join(root, 'exports/meals.rer')))
+    const after = rows(await records(join(restored, 'exports/restored.rer')))
+    for (const [table, count] of [['c_items', 2], ['c_revisions', 3], ['c_receipts', 2]]) {
+      const exported = before.filter(entry => entry.table === table)
+      assert.equal(exported.length, count, `the source archive includes all ${table} rows`)
+      assert.deepEqual(after.filter(entry => entry.table === table), exported, `${table} round-trips with the attendee answers and matching evidence`)
+    }
+    console.log('CLAIM-007 matched meal attendee confirmation, approver handoff and archive round trip passed at 1440px and 390px')
   } finally {
     await browser?.close()
     await server?.close()
     await rm(root, { recursive: true, force: true })
+    if (restored) await rm(restored, { recursive: true, force: true })
   }
 }

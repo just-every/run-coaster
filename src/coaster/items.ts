@@ -89,10 +89,15 @@ export function itemInput(b: Data, business: Business, known: Category[]): ItemI
 export function parseAttendees(value: unknown): Attendee[] {
   if (value === undefined || value === null || value === '') return [];
   requireThat(Array.isArray(value) && value.length <= 50, 'List at most 50 attendees');
+  const colleagues = new Set<string>();
   return value.map((a: Data, i): Attendee => {
     requireThat(a && (a.kind === 'employee' || a.kind === 'guest'), `Say whether attendee ${i + 1} is a colleague or a guest`);
     const name = text(a.name, `Name of attendee ${i + 1}`, 120);
-    return a.kind === 'employee' ? { name, kind: 'employee', email: email(a.email, `Email of attendee ${i + 1}`) } : { name, kind: 'guest' };
+    if (a.kind === 'guest') return { name, kind: 'guest' };
+    const address = email(a.email, `Email of attendee ${i + 1}`);
+    requireThat(!colleagues.has(address), 'List each colleague only once');
+    colleagues.add(address);
+    return { name, kind: 'employee', email: address };
   });
 }
 

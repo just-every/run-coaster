@@ -1,4 +1,5 @@
 import { claimItems, loadClaim, visible } from '../claims';
+import type { ClaimItem } from '../exceptions';
 import { claimDetail, workspace } from '../views';
 import { can } from '../permissions';
 import { requireThat, type Actor, type Data } from '../types';
@@ -15,7 +16,10 @@ export async function draftActor(db:D1Database,a:Actor,id:string):Promise<Actor>
 }
 export async function expenses(db:D1Database,a:Actor,claimId:string) {
   const c=await loadClaim(db,claimId);visible(a,c);
-  return (await claimItems(db,c.id)).map(({receipt_sha256,receipt_name,receipt_media,receipt_size,card_match_basis,receipt_resolution,...item})=>item);
+  const items: ClaimItem[] = c.status === 'returned' && c.employee_email !== a.email
+    ? (await claimDetail(db, a, c.id)).items
+    : await claimItems(db, c.id);
+  return items.map(({receipt_sha256,receipt_name,receipt_media,receipt_size,card_match_basis,receipt_resolution,per_person,needs_attendees,...item})=>item);
 }
 export async function oneExpense(db:D1Database,a:Actor,id:string) {
   const row=await db.prepare('SELECT claim_id FROM c_items WHERE id=?').bind(id).first<{claim_id:string}>();

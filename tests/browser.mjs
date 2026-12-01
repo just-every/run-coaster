@@ -20,16 +20,13 @@ import { captureFiles } from './fixtures/capture-files.mjs'
 import { assertRestoredReceiptBytes, records, rejectInconsistentArchives, rows } from './browser-archive.mjs'
 
 // Every phase remains reachable through this public browser test entry point.
-const mealAttendees = async () => (await import('./journeys/browser-meal-attendees.mjs')).runMealAttendeesJourney()
 const phases = {
   'individual-liability': async () => {
     await import('./browser-individual-liability.mjs')
     await (await import('./individual-liability-archive.mjs')).individualArchive()
   },
-  matching: async () => {
-    if ((process.env.MATCH_REFUSALS ?? '0/1').startsWith('0/')) await mealAttendees()
-    await (await import('./journeys/browser-matching.mjs')).runMatchingJourney()
-  },
+  matching: async () => (await import('./journeys/browser-matching.mjs')).runMatchingJourney(),
+  'meal-attendees': async () => (await import('./journeys/browser-meal-attendees.mjs')).runMealAttendeesJourney(),
   capture: async () => {
     const evidence=resolve(process.env.COASTER_EVIDENCE??'.cache/receipt-custody-proof')
     await (await import('./journeys/browser-receipt-custody.mjs')).runReceiptCustodyJourney({evidence})
@@ -63,7 +60,6 @@ const phases = {
   },
 }
 const selected = process.env.COASTER_BROWSER_JOURNEY
-if (selected === 'meal-attendees') { await mealAttendees(); process.exit(0) }
 assert.ok(!selected || selected === 'core' || Object.hasOwn(phases,selected),'unknown browser journey')
 if(selected && selected !== 'core') { await phases[selected](); process.exit(0) }
 
