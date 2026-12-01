@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "21be7d172319d8ee7655755c10f9028fddd6dd45bd95b4e2d22709e9968172e7",
+      "sha256": "562563cb2658436c54526c6b5fdc1ac9dc4aa6f32affff5182a19ae3a4f0c018",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "82cd052c7a94364973e0ec3ea24718c77203649dd8ccba1d1ec42827a7c1af36",
+      "sha256": "e11f4117d0670c5285f2e376e5674defdd12ffba7b5eb76cf82e5c0d3e2fe2ae",
       "executable": false
     },
     "DEMO.md": {
@@ -828,7 +828,7 @@
       "executable": false
     },
     "PROGRAM-FEEDS.md": {
-      "sha256": "e4abfa2c0288b628b50b14c876819f595c3705db96b5131c6687765fb3c817c4",
+      "sha256": "e9eacc4267e7e3dd1ac01bc97270670f4a686fc848886d285d5dc6330fd1f58e",
       "executable": false
     },
     "public/app/base.css": {
@@ -1772,7 +1772,7 @@
       "executable": false
     },
     "src/coaster/feeds/health.ts": {
-      "sha256": "c3d3cd5f31474a363ab8e9d563deebad3cf43cbaa62684e265852e7ccbe4583a",
+      "sha256": "691b673ad2626d2596cabc1f9120c9f3cdc2e8bd1481033e38b279fea7909d07",
       "executable": false
     },
     "src/coaster/feeds/index.ts": {
@@ -5324,7 +5324,7 @@
       "executable": false
     },
     "tests/coaster-feed-health.test.mjs": {
-      "sha256": "edb23f8f6c162b1d091a12eac3bc0b3b09ff9a722fa13578ce4a60b9e9ff7330",
+      "sha256": "e3f873221ad34b8dd0e872bc09d550b50c71c3ac51414b082b82152c6aa8e22d",
       "executable": false
     },
     "tests/coaster-feed.test.mjs": {
@@ -5412,7 +5412,7 @@
       "executable": false
     },
     "tests/feed-health-archive.mjs": {
-      "sha256": "be43544f17df7ef892cf64d7ec4a5c5f2d19df89ecd6f76445bff992a6e92845",
+      "sha256": "0c7e7201781936616731d0f1ed45ecefec6c46d1feb29cf9296ed052f6a019b4",
       "executable": false
     },
     "tests/fixtures/bank.mjs": {
@@ -7516,7 +7516,7 @@
       "executable": false
     },
     "tests/journeys/browser-feed-health.mjs": {
-      "sha256": "cf8403b53d8af441c30bc6bbbc1266315a5ccc3d33a1f1cd5b638d77b73d9863",
+      "sha256": "f0f7272f108cb0ff1259cfee390b3b39b9b2f8ae646bc373766272f870a43e54",
       "executable": false
     },
     "tests/journeys/browser-matching.mjs": {

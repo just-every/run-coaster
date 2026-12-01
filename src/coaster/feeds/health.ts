@@ -20,15 +20,26 @@ export function calendarInput(body: Data) {
 }
 
 export async function coverageDates(db: D1Database, f: Feed, from: string, to: string, at: Date) {
-  const deliveries = (await db.prepare('SELECT id,name,coverage_date,received_at FROM c_program_deliveries WHERE feed_id=? AND coverage_date>=? AND coverage_date<=? AND received_at<=? ORDER BY received_at,id').bind(f.id, from, to, at.toISOString()).all<Data>()).results;
+  const asOf = at.toISOString();
+  const deliveries = (await db.prepare('SELECT id,name,coverage_date,received_at FROM c_program_deliveries WHERE feed_id=? AND coverage_date>=? AND coverage_date<=? AND received_at<=? ORDER BY received_at,id').bind(f.id, from, to, asOf).all<Data>()).results;
   const rows: Data[] = [];
   const stopped = f.disconnected_at ? Date.parse(f.disconnected_at) : Infinity;
   const calendar = hasCalendar(f);
+  // Restore disables live execution while preserving the original disconnection date.
+  // An archived feed with no disconnection date has only its recorded misses.
+  const archived = calendar && !f.enabled && !f.disconnected_at;
+  const missed = archived
+    ? new Set((await db.prepare("SELECT delivery_date FROM c_program_health WHERE feed_id=? AND kind='missed' AND delivery_date BETWEEN ? AND ? AND at<=?").bind(f.id, from, to, asOf).all<{delivery_date: string}>()).results.map(row => row.delivery_date))
+    : null;
   for (let date = from; date <= to; date = nextDay(date)) {
     if (!isDeliveryDay(f, date)) continue;
     const file = deliveries.find(d => d.coverage_date === date);
     const due = calendar ? deadline(f, date) : null;
-    const status = !calendar || date < f.expected_from! ? 'unverified' : file ? 'covered' : due! > stopped ? 'inactive' : due! <= at.getTime() ? 'uncovered' : 'pending';
+    const status = !calendar || date < f.expected_from! ? 'unverified'
+      : file ? 'covered'
+      : missed ? (missed.has(date) ? 'uncovered' : 'inactive')
+      : due! > stopped ? 'inactive'
+      : due! <= at.getTime() ? 'uncovered' : 'pending';
     rows.push({ date, status, deadline: due === null ? null : new Date(due).toISOString(), file: file?.name ?? null, delivery: file?.id ?? null });
   }
   return rows;

@@ -178,5 +178,11 @@ test('US business-day schedules skip a holiday weekend and a late file covers th
     assert.deepEqual((await state(connected.id)).health.missedDates,[])
     assert.deepEqual(await coverage(),[['2031-09-02','covered','2031-09-02T14:00:00.000Z']])
     assert.match(await h.get(path+'&format=csv',finance),/"2031-09-02","covered"/)
+    await h.db.prepare('UPDATE c_program_feeds SET enabled=0,credentials_sealed=NULL,lease_id=NULL,lease_until=0,next_run_at=0 WHERE id=?').bind(connected.id).run()
+    const archived=await h.get('reports/feed-coverage?from=2031-08-30&to=2031-09-03',finance)
+    assert.deepEqual(archived.rows.filter(row=>row[1]===connected.id).map(row=>[row[2],row[3]]),[
+      ['2031-09-02','covered'],['2031-09-03','inactive'],
+    ],'disabling execution for restore preserves coverage and ends future expectations')
+    assert.equal((await state(connected.id)).health.nextExpected,null)
   } finally {await h?.close();await issuer.close()}
 })

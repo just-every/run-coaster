@@ -107,11 +107,11 @@ export async function runFeedHealthJourney() {
     await form.getByRole('button',{name:'Schedule report',exact:true}).click()
     await reports.getByText(/Feed coverage · Last US business day/).waitFor()
     await shot('covered-report-and-schedule',reports)
-    await owner.context.close();owner=undefined;await browser.close();browser=undefined;await server.close();server=undefined
+    await owner.context.close();owner=undefined;await server.close();server=undefined
     await command(root,['export','--output','exports/feed-health.rer'])
     const archive=join(evidence,'feed-health.rer');await copyFile(join(root,'exports/feed-health.rer'),archive)
     const requestsBeforeRestore=issuer.requests.length
-    await restoreFeedHealth(archive,evidence)
+    await restoreFeedHealth(archive,evidence,browser)
     assert.equal(issuer.requests.length,requestsBeforeRestore,'restored feeds make no provider connection')
     assert.ok(issuer.requests.some(r=>r.operation==='read'),'browser health states came from an actual SFTP delivery')
     console.log('Feed calendar, missed and late delivery, coverage report and schedule shown at 1440 and 390; public CLI restore passed')
