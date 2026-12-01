@@ -800,7 +800,7 @@
       "executable": false
     },
     "migrations/core/0094_pantry.sql": {
-      "sha256": "dd3ac7b47680279736fcc94284c506b9a1603c8465a1bea509fc7229f967f8d0",
+      "sha256": "987411e056642c8b87987ae81aaf3d692e932132d38fcc0c6e76033636a6f949",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1228,7 +1228,7 @@
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "bc19f91bc3ee901e80e0e92a882e2e226ebbf4d37b274bed4324b0def15767a7",
+      "sha256": "c337687d8d0233ee4af37b9c5230a628d89d0f6c767045ee6954c3aaa4d8b274",
       "executable": false
     },
     "scripts/installer/program-feed-archive.mjs": {
@@ -1432,7 +1432,7 @@
       "executable": false
     },
     "src/coaster/accounting/pantry/index.ts": {
-      "sha256": "a8e6a35fa22012b7aec36a5f1ce8eac5b10c60505fd7e77937751dd52ffe9ad9",
+      "sha256": "7a2aa17828bf6fcbdeff034c433ed6193f63c0e51ed95076f214b77655897fd9",
       "executable": false
     },
     "src/coaster/accounting/pantry/network.ts": {

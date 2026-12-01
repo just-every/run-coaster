@@ -2,8 +2,14 @@ CREATE TABLE c_pantry_connection (
   id INTEGER PRIMARY KEY CHECK(id=1),
   origin TEXT NOT NULL,
   currency TEXT NOT NULL,
-  token_sealed TEXT,
   version INTEGER NOT NULL
+);
+
+-- Credentials stay with the installation. The connection identity, mappings and
+-- posting progress remain available after an archive is restored.
+CREATE TABLE c_pantry_credentials (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  token_sealed TEXT NOT NULL
 );
 
 CREATE TABLE c_pantry_mappings (

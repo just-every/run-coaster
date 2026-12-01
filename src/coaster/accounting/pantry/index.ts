@@ -8,7 +8,8 @@ import { Fault, requireThat, text, type Actor, type Data } from '../../types';
 import { pantryOrigin, pantryRequest } from './network';
 
 export type Connection = { origin: string; currency: string; token_sealed: string | null; version: number };
-export const connection = (db: D1Database) => db.prepare('SELECT origin,currency,token_sealed,version FROM c_pantry_connection WHERE id=1').first<Connection>();
+export const connection = (db: D1Database) => db.prepare(`SELECT c.origin,c.currency,c.version,k.token_sealed
+  FROM c_pantry_connection c LEFT JOIN c_pantry_credentials k ON k.id=c.id WHERE c.id=1`).first<Connection>();
 export const connectionState = (version: number): Sql => ({
   sql: 'COALESCE((SELECT version FROM c_pantry_connection WHERE id=1),0)=?', params: [version],
 });
@@ -53,8 +54,10 @@ export async function connectPantry(env: Bindings, actor: Actor, b: Data) {
   await accountChoices(origin, token);
   const sealed = await seal(env.SESSION_SECRET, tokenContext(origin), token);
   await commit(db, all(auth, connectionState(b.version), sameCredential, businessCurrency), [
-    db.prepare(`INSERT INTO c_pantry_connection(id,origin,currency,token_sealed,version) VALUES(1,?,?,?,1)
-      ON CONFLICT(id) DO UPDATE SET currency=excluded.currency,token_sealed=excluded.token_sealed,version=version+1`).bind(origin, currency, sealed),
+    db.prepare(`INSERT INTO c_pantry_connection(id,origin,currency,version) VALUES(1,?,?,1)
+      ON CONFLICT(id) DO UPDATE SET currency=excluded.currency,version=version+1`).bind(origin, currency),
+    db.prepare(`INSERT INTO c_pantry_credentials(id,token_sealed) VALUES(1,?)
+      ON CONFLICT(id) DO UPDATE SET token_sealed=excluded.token_sealed`).bind(sealed),
     event(db, actor, 'pantry-connected', {}, { origin, currency }),
   ]);
   return pantryStatus(db, actor);
@@ -64,7 +67,8 @@ export async function disconnectPantry(db: D1Database, actor: Actor, b: Data) {
   const auth = nativeAuthority(actor, 'connections'), linked = await connection(db);
   requireThat(linked?.token_sealed && b.version === linked.version && b.consent === true, 'Review the current connection and confirm disconnect', 409);
   await commit(db, all(auth, connectionState(linked.version)), [
-    db.prepare('UPDATE c_pantry_connection SET token_sealed=NULL,version=version+1 WHERE id=1'),
+    db.prepare('DELETE FROM c_pantry_credentials WHERE id=1'),
+    db.prepare('UPDATE c_pantry_connection SET version=version+1 WHERE id=1'),
     event(db, actor, 'pantry-disconnected', {}, { origin: linked.origin }),
   ]);
   return pantryStatus(db, actor);
@@ -74,7 +78,8 @@ async function accountChoices(origin: string, token: string) {
   const state = await pantryRequest(origin, token, 'state') as { accounts?: Record<string, unknown>[] } | null;
   requireThat(Array.isArray(state?.accounts), 'This URL did not return the Pantry accounts catalog', 502);
   return state.accounts.flatMap(a => {
-    if (typeof a?.id !== 'string' || [false, 0].includes((a.active ?? a.is_active) as boolean | number)) return [];
+    const active = a?.active ?? a?.is_active;
+    if (typeof a?.id !== 'string' || active === false || active === 0) return [];
     return [{ id: a.id, name: typeof a.name === 'string' ? a.name : a.id, code: typeof a.code === 'string' ? a.code : '',
       type: typeof a.type === 'string' ? a.type.toLowerCase() : '' }];
   });
