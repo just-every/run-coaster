@@ -49,10 +49,11 @@ export function Pantry({ state }: { state: D }) {
             <Field label="Coaster expense or tax account code" name="source" maxLength={100} hint="Use the account code on the category or sales tax setting." />
             <Field label="Pantry debit account" name="accountId" options={choices(accounts)} />
           </Form>
-          {status.cards.length > 0 && <Form label="Save card mapping" onSubmit={saveMapping('card')}>
+          {status.cards.length > 0 && accounts.some(account => account.type === 'liability') && <Form label="Save card mapping" onSubmit={saveMapping('card')}>
             <Field label="Company card" name="source" options={status.cards.map((card: D) => ({ value: card.id, label: cardLabel(card) }))} />
-            <Field label="Pantry card liability account" name="accountId" options={choices(accounts.filter(account => !account.type || account.type === 'liability'))} />
+            <Field label="Pantry card liability account" name="accountId" options={choices(accounts.filter(account => account.type === 'liability'))} />
           </Form>}
+          {status.cards.length > 0 && !accounts.some(account => account.type === 'liability') && <p>Add an active liability account in Pantry, then reload the accounts.</p>}
         </>}
       </>}
       {status.mappings.length > 0 && <ul className="ruled-list" aria-label="Pantry account mappings">

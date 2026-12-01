@@ -1,14 +1,13 @@
 import type { Bindings } from '../../../auth.server';
 import { claimState } from '../../claims';
 import { ruleEvent } from '../../events';
-import { unseal } from '../../public-api/crypto';
 import { claimReceiptBytes } from '../../receipts/claim-storage';
 import { base64 } from '../../receipts/reading/media';
 import { all, commit, sha256Hex, type Sql } from '../../session';
 import { decimal, Fault, requireThat, type Data } from '../../types';
 import { correctionsFor, effectiveCode } from '../expense-corrections';
-import { connection, connectionState, tokenContext, type Connection } from './index';
-import { pantryOrigin, pantryRequest, recordId, writeRecord } from './network';
+import { connection, connectionState, connectionToken, type Connection } from './index';
+import { pantryRequest, recordId, writeRecord } from './network';
 
 const approved = ['approved', 'batched', 'reimbursed'];
 type Candidate = {
@@ -203,11 +202,12 @@ export async function runPantryPosting(env: Bindings, at: Date) {
   if (!linked?.token_sealed) return;
   let token: string;
   try {
-    pantryOrigin(env, linked.origin);
-    token = await unseal(env.SESSION_SECRET, tokenContext(linked.origin), linked.token_sealed);
-  } catch { return; }
+    token = await connectionToken(env, linked);
+  } catch (error) {
+    if (error instanceof Fault) return;
+    throw error;
+  }
   const credentialHash = await sha256Hex(token);
-  if (linked.credential_hash && linked.credential_hash !== credentialHash) return;
   const when = at.toISOString();
   const reversals = (await db.prepare(`SELECT * FROM c_pantry_postings
     WHERE unapproved_at IS NOT NULL AND journal_body IS NOT NULL AND reversal_id IS NULL

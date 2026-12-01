@@ -57,3 +57,10 @@ The installation test reads the native Pantry journal and document back after
 discarding each successful write response once. It leaves a synthetic journal
 and document in the disposable book. The Coaster flow test also runs with a
 Pantry HTTP contract fixture when no installation is configured.
+
+Run the RER archive journey with the Pantry HTTP fixture and the installed
+Coaster dependencies:
+
+```sh
+COASTER_PANTRY_ARCHIVE=1 node --test --test-name-pattern='COA-012 Pantry' tests/coaster-pantry.test.mjs
+```

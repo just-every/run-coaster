@@ -7,9 +7,11 @@ export function pantryOrigin(env: Bindings, value: unknown) {
   const raw = text(value, 'Pantry URL', 500);
   let url: URL;
   try { url = new URL(raw); } catch { throw new Fault(400, 'Enter the origin of your Pantry installation'); }
-  const local = env.AUTH_LOCAL === 'true' && isLoopbackHost(new URL(env.AUTH_ORIGIN).hostname) && isLoopbackHost(url.hostname);
-  requireThat((raw === url.origin || raw === url.origin + '/') && url.origin !== env.AUTH_ORIGIN
-    && (url.protocol === 'https:' || local && url.protocol === 'http:'), 'Enter a Pantry HTTPS origin, or a separate loopback origin in local development');
+  const loopback = isLoopbackHost(url.hostname);
+  const local = env.AUTH_LOCAL === 'true' && isLoopbackHost(new URL(env.AUTH_ORIGIN).hostname);
+  requireThat((raw === url.origin || raw === url.origin + '/') && url.origin !== new URL(env.AUTH_ORIGIN).origin
+    && (loopback ? local && ['http:', 'https:'].includes(url.protocol) : url.protocol === 'https:'),
+  'Enter a Pantry HTTPS origin, or a separate loopback origin in local development');
   return url.origin;
 }
 

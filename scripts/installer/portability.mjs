@@ -11,6 +11,7 @@ import { validateBankArchive } from './bank-archive.mjs';
 import { validateCodingArchive } from './coding-archive.mjs';
 import { validateAccountingCorrectionsArchive } from './accounting-corrections-archive.mjs';
 import { validateStatementArchive } from './statement-archive.mjs';
+import { validatePantryArchive } from './pantry-archive.mjs';
 
 const refuse = code => { throw new PortabilityError('coaster_' + code, 409); };
 const check = (ok, code) => { if (!ok) refuse(code); };
@@ -107,6 +108,7 @@ export async function validateCoasterArchive(read, manifest) {
   await validateBankArchive(read);
   await validateAccountCorrectionsArchive(read);
   await validateAccountingCorrectionsArchive(read);
+  await validatePantryArchive(read, manifest, { claims, receipts, revisions, cards, charges: [...charges, ...undone], events });
   return true;
 }
 

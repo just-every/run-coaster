@@ -51,14 +51,15 @@ export async function connectPantry(env: Bindings, actor: Actor, b: Data) {
   requireThat(!linked || linked.currency === currency, 'Reconnect the Pantry company in its original currency', 409);
   const hash = await sha256Hex(token);
   const existingHash = linked?.credential_hash ?? (linked?.token_sealed
-    ? await sha256Hex(await unseal(env.SESSION_SECRET, tokenContext(origin), linked.token_sealed)) : null);
+    ? await sha256Hex(await connectionToken(env, linked)) : null);
   requireThat(!existingHash || hash === existingHash, 'Reconnect with the original Pantry credential for this company', 409);
   const sameCredential: Sql = { sql: 'NOT EXISTS(SELECT 1 FROM c_pantry_postings WHERE credential_hash<>?)', params: [hash] };
-  requireThat(await db.prepare(`SELECT 1 WHERE (${auth.sql}) AND (${sameCredential.sql})`).bind(...auth.params, ...sameCredential.params).first(),
+  const gate = all(auth, connectionState(b.version), sameCredential, businessCurrency);
+  requireThat(await db.prepare(`SELECT 1 WHERE ${gate.sql}`).bind(...gate.params).first(),
     'Connection authority changed or Pantry posting history requires its original credential', 409);
   await accountChoices(origin, token);
   const sealed = await seal(env.SESSION_SECRET, tokenContext(origin), token);
-  await commit(db, all(auth, connectionState(b.version), sameCredential, businessCurrency), [
+  await commit(db, gate, [
     // A legacy, disconnected mapping with no reserved journal has no verified destination.
     ...(linked && !existingHash ? [db.prepare('DELETE FROM c_pantry_mappings')] : []),
     db.prepare(`INSERT INTO c_pantry_connection(id,origin,currency,version,credential_hash) VALUES(1,?,?,1,?)
@@ -87,21 +88,33 @@ async function accountChoices(origin: string, token: string) {
   return state.accounts.flatMap(a => {
     const active = a?.active ?? a?.is_active;
     if (typeof a?.id !== 'string' || active === false || active === 0) return [];
+    const type = a.type ?? a.account_type;
     return [{ id: a.id, name: typeof a.name === 'string' ? a.name : a.id, code: typeof a.code === 'string' ? a.code : '',
-      type: typeof a.type === 'string' ? a.type.toLowerCase() : '' }];
+      type: typeof type === 'string' ? type.toLowerCase() : '' }];
   });
 }
 
-async function connectedAccounts(env: Bindings, linked: Connection, auth: Sql) {
+export async function connectionToken(env: Bindings, linked: Connection) {
   requireThat(linked.token_sealed, 'Connect Pantry first', 409);
+  pantryOrigin(env, linked.origin);
   let token: string;
   try { token = await unseal(env.SESSION_SECRET, tokenContext(linked.origin), linked.token_sealed); }
   catch { throw new Fault(409, 'Reconnect Pantry in this Coaster installation'); }
-  requireThat(!linked.credential_hash || await sha256Hex(token) === linked.credential_hash,
+  const hash = await sha256Hex(token);
+  const destinationMatches = linked.credential_hash ? hash === linked.credential_hash
+    : !await env.DB.prepare('SELECT 1 FROM c_pantry_postings WHERE credential_hash<>? LIMIT 1').bind(hash).first();
+  requireThat(destinationMatches,
     'Reconnect with the original Pantry credential for this company', 409);
+  return token;
+}
+
+async function connectedAccounts(env: Bindings, linked: Connection, auth: Sql) {
+  const token = await connectionToken(env, linked);
   const gate = all(auth, connectionState(linked.version));
   requireThat(await env.DB.prepare(`SELECT 1 WHERE ${gate.sql}`).bind(...gate.params).first(), 'Pantry settings or your access changed; reload', 409);
-  return accountChoices(pantryOrigin(env, linked.origin), token);
+  const accounts = await accountChoices(linked.origin, token);
+  requireThat(await env.DB.prepare(`SELECT 1 WHERE ${gate.sql}`).bind(...gate.params).first(), 'Pantry settings or your access changed; reload', 409);
+  return accounts;
 }
 
 export async function pantryAccounts(env: Bindings, actor: Actor) {
@@ -118,7 +131,7 @@ export async function mapPantry(env: Bindings, actor: Actor, b: Data) {
   const account = text(b.accountId, 'Pantry account ID', 200);
   const choice = (await connectedAccounts(env, linked, auth)).find(a => a.id === account);
   requireThat(choice, 'Choose an active account from the connected Pantry company');
-  requireThat(b.kind !== 'card' || !choice.type || choice.type === 'liability', 'Choose a Pantry liability account for this card');
+  requireThat(b.kind !== 'card' || choice.type === 'liability', 'Choose a Pantry liability account for this card');
   const guards = b.kind === 'card' ? [{ sql: 'EXISTS(SELECT 1 FROM c_cards WHERE id=?)', params: [source] }] : [];
   await commit(db, all(auth, connectionState(linked.version), ...guards), [
     db.prepare('INSERT INTO c_pantry_mappings(kind,source,account_id) VALUES(?,?,?) ON CONFLICT(kind,source) DO UPDATE SET account_id=excluded.account_id').bind(b.kind, source, account),
