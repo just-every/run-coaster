@@ -5204,7 +5204,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "53a2da06a816bab138f821d9ed9a4298043c0587914c6eb3e522f8eac1f2d9ee",
+      "sha256": "dcb99111977391eb9df84bdd9506711bab0eb5ccce99fa1735f0f525913158f7",
       "executable": false
     },
     "tests/browser-payroll.mjs": {
