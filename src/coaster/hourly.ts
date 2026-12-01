@@ -1,6 +1,7 @@
 import { runProgramFeeds } from './feeds';
 import { deliverWebhooks } from './public-api/webhooks';
 import { runQboDaily } from './accounting/qbo';
+import { runPantryPosting } from './accounting/pantry/posting';
 import { runtimeBindings, type Bindings } from '../auth.server';
 import { deliverReports } from './report-schedules';
 import { runReminders } from './reminders';
@@ -31,4 +32,5 @@ export async function runHourly(original: Bindings, at: Date) {
   await runPaySchedule(env.DB, at);
   await deliverWebhooks(env, at);
   await runQboDaily(env, at);
+  await runPantryPosting(env, at);
 }

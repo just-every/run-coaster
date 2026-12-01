@@ -82,6 +82,7 @@ import { saveDepartment } from './departments';
 import { saveEscalationChain } from './escalation-chains';
 import { codingCatalog, codingOptions, saveDimension, saveCodingValue, saveCodingRequirements } from './coding/catalog';
 import { importCoding } from './coding/import';
+import { pantryStatus, connectPantry, disconnectPantry, mapPantry } from './accounting/pantry';
 import { qboStatus, startQbo, finishQbo, refreshQbo, saveQboSchedule, disconnectQbo } from './accounting/qbo';
 
 type C = Context<{ Bindings: Bindings }>;
@@ -328,6 +329,10 @@ api.post('/api/coaster/coding/values', as(async (a, c) => saveCodingValue(db(c),
 api.post('/api/coaster/coding/requirements', as(async (a, c) => saveCodingRequirements(db(c), a, await body(c))));
 api.post('/api/coaster/coding/import', as(async (a, c) => importCoding(db(c), a, await body(c))));
 
+api.get('/api/coaster/accounting/pantry', as(async (a, c) => pantryStatus(db(c), a)));
+api.post('/api/coaster/accounting/pantry/connect', as(async (a, c) => connectPantry(runtimeBindings(c.env), a, await body(c, 4096))));
+api.post('/api/coaster/accounting/pantry/disconnect', as(async (a, c) => disconnectPantry(db(c), a, await body(c, 4096))));
+api.post('/api/coaster/accounting/pantry/mappings', as(async (a, c) => mapPantry(db(c), a, await body(c, 4096))));
 api.get('/api/coaster/accounting/qbo', as(async (a, c) => qboStatus(runtimeBindings(c.env), a)));
 api.post('/api/coaster/accounting/qbo/connect', as(async (a, c) => startQbo(runtimeBindings(c.env), a, await body(c))));
 api.get('/api/coaster/accounting/qbo/callback', as(async (a, c) => {

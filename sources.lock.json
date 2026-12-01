@@ -799,6 +799,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0094_pantry.sql": {
+      "sha256": "3426fb583991ba974228a0cfce6dfbfea012ba5891e92395fe3cceddbd382d9e",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "cdb625fba564e87de4cc0242f29bcf427620e30e3e7958ad366d94c1ed8b1eae",
       "executable": false
@@ -1220,7 +1224,7 @@
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "96e746aac244a65c6e260f5611843bb538e7a1fd380f55d5b5fb79258ecaf900",
+      "sha256": "bc19f91bc3ee901e80e0e92a882e2e226ebbf4d37b274bed4324b0def15767a7",
       "executable": false
     },
     "scripts/installer/program-feed-archive.mjs": {
@@ -1423,6 +1427,18 @@
       "sha256": "b79df7b5ffa771cecc9d71b7dba2ae1dc0a85b567ebbf1c79ee92cf6fd4ded22",
       "executable": false
     },
+    "src/coaster/accounting/pantry/index.ts": {
+      "sha256": "c765dc86a9dc15723b86c238b3cb85b5258f1d22ba5df80039a69e38d06da732",
+      "executable": false
+    },
+    "src/coaster/accounting/pantry/network.ts": {
+      "sha256": "ed7578183c0d149b3be5969adb7473622399f3b7070700d34349656c6b2dc530",
+      "executable": false
+    },
+    "src/coaster/accounting/pantry/posting.ts": {
+      "sha256": "379d752c14bc2f76c18948d5b87c4a41e78a186f71a061d4cc5e0aece2f0964b",
+      "executable": false
+    },
     "src/coaster/accounting/qbo/catalog.ts": {
       "sha256": "cd7fe208232e3637404f1a89b4807b43f9a3b5a2bc65b37c3dbcf72910fce676",
       "executable": false
@@ -1512,7 +1528,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "96dc7d3645c102361d1a629ce7e8c7d19a489297a695a3a775beff1627490d67",
+      "sha256": "fcc8a86ebb577cfeb594059ae96fc43587a253e220e517fb5931ffe528e89cb0",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -1812,7 +1828,7 @@
       "executable": false
     },
     "src/coaster/hourly.ts": {
-      "sha256": "9cf51687154b05613cb966be21bd4f77f47392b3916100dcef816e4b899b9740",
+      "sha256": "b2f42e689d0660fd6bac87929ae88cfa79c2f02923d71832a381c18e08fcda7b",
       "executable": false
     },
     "src/coaster/imports/cards.ts": {
@@ -5339,6 +5355,10 @@
       "sha256": "6857f74380734385381a14560a42043852130864cdda6ec81e937bbae0d30605",
       "executable": false
     },
+    "tests/coaster-pantry.test.mjs": {
+      "sha256": "c6a96aa84f002132bc0f0b46a0c0dcb57b35f222d796e53e210ab6d4a7fee4f1",
+      "executable": false
+    },
     "tests/coaster-payroll.test.mjs": {
       "sha256": "7f1ad569069d8ed8210f4b74fd9f2e8b0b09c76c90c27e682d4c85298cadc1b5",
       "executable": false
@@ -7460,7 +7480,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "fd7e1bab3e7f195609ecaded57c4776d448896354b3b6d786bacad8aa6fd2d85",
+      "sha256": "d06c94799c39dba3ab5a970a698722845d30dd8a1eaab558209c0287347e0395",
       "executable": false
     },
     "tests/identity-provider.mjs": {
