@@ -2,6 +2,7 @@ import { accountCoding } from './accounting/coding-corrections';
 import { currentWorkflow } from './workflow-configuration';
 import { claimReceiptBytes } from './receipts/claim-storage';
 import { policyConfiguration } from './policy-configuration';
+import { emailPreferences } from './expense-email-preferences';
 import { business } from './settings';
 import { canSee, claimItems, loadClaim, visible, type Claim } from './claims';
 import { categories } from './items';
@@ -47,7 +48,8 @@ export async function workspace(db: D1Database, actor: Actor) {
   const waiting = (c: Claim & { submitted_at?: string }) => settings && c.status === 'submitted' && c.submitted_at ? businessDaysBetween(localDate(c.submitted_at, settings.timezone), today!) : null;
   return {
     actor: { email: actor.email, name: actor.name, roles: actor.roles, delegate: actor.delegate ?? null },
-    business: await business(db),
+    business: settings,
+    expenseEmails: settings && actor.kind === 'person' && !actor.delegate ? await emailPreferences(db, actor.email, settings) : null,
     categories: await categories(db),
     coding: await codingCatalog(db),
     policyFields: policy?.rules.filter(r => r.kind === 'required-field').map(r => ({ category: r.category, field: r.field })) ?? [],

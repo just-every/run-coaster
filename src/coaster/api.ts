@@ -30,6 +30,7 @@ import { accountablePlan, markNonAccountable } from './accountable-plan';
 import { saveMileageRate } from './mileage';
 import { createClaim, removeItem, renameClaim, saveItem, submitClaim, uploadReceipt } from './claims';
 import { decide, reassign } from './decisions';
+import { saveEmailPreferences } from './expense-email-preferences';
 import { bulkApprove } from './bulk-approvals';
 import { retractClaim, unapproveClaim } from './reversals';
 import { releaseHold } from './holds';
@@ -278,6 +279,7 @@ api.post('/api/coaster/settings/members/erase', as(async (a, c) => eraseMember(d
 api.post('/api/coaster/retention/:id/confirm', as(async (a, c) => confirmExpiry(db(c), a, param(c, 'id'))));
 api.post('/api/coaster/legal-holds', as(async (a, c) => placeHold(db(c), a, await body(c))));
 api.post('/api/coaster/legal-holds/:id/release', as(async (a, c) => releaseLegalHold(db(c), a, param(c, 'id'))));
+api.post('/api/coaster/settings/expense-emails', as(async (a, c) => saveEmailPreferences(db(c), a, await body(c))));
 api.post('/api/coaster/settings/reminders', as(async (a, c) => saveReminderSettings(db(c), a, await body(c))));
 api.post('/api/coaster/settings/audit-sample', as(async (a, c) => saveAuditSample(db(c), a, await body(c))));
 api.post('/api/coaster/audit-samples/finding', as(async (a, c) => recordFinding(db(c), a, await body(c))));

@@ -28,6 +28,8 @@ import { ReceiptReadingSettings } from './receipt-reading';
 import { ReceiptEmailSettings } from './receipt-email';
 import type { ViewProps } from './claims';
 
+const emailFrequency = [{ value: 'off', label: 'Off' }, { value: 'immediate', label: 'Immediate email' }, { value: 'digest', label: 'Daily digest' }];
+
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const US_ZONES = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']].map(([value, label]) => ({ value, label: `${label} (${value})` }));
@@ -69,6 +71,17 @@ export function Settings({ state, reload }: ViewProps) {
       </Form></div>
     </Section>}
     </div>
+    {state.expenseEmails && <Section title="My expense emails">
+      <Form key={state.actor.email} label="Save expense emails" onSubmit={async v => { await call('settings/expense-emails', { ...v, version: state.expenseEmails.version }); await saved('Expense email preferences saved.'); }}>
+        <Field label="Claims submitted for my review" name="submissions" options={emailFrequency} defaultValue={state.expenseEmails.submissions} />
+        <Field label="Decisions on my claims" name="decisions" options={emailFrequency} defaultValue={state.expenseEmails.decisions} />
+        <Field label="My expense reminders" name="reminders" options={emailFrequency} defaultValue={state.expenseEmails.reminders} />
+        <Field label="My time zone" name="timezone" defaultValue={state.expenseEmails.timezone} hint="For example America/Los_Angeles or Europe/London" />
+        <Field label="Start quiet hours" name="quietFrom" type="number" min={0} max={23} defaultValue={state.expenseEmails.quietFrom} />
+        <Field label="End quiet hours" name="quietUntil" type="number" min={0} max={23} defaultValue={state.expenseEmails.quietUntil} hint="Use the same start and end hour to allow email all day." />
+        <Field label="Daily digest hour" name="digestHour" type="number" min={0} max={23} defaultValue={state.expenseEmails.digestHour} hint="The hourly job sends one digest at or after this local hour, outside quiet hours." />
+      </Form>
+    </Section>}
     {!auditorOnly && !state.actor.delegate && <Delegates state={state} reload={reload} onNotice={setNotice} />}
     {b && (roles.employee || roles.finance || owner) && <Allowances state={state} reload={reload} onNotice={setNotice} />}
     {(owner || roles.finance) && b && <CaptureWindow />}
