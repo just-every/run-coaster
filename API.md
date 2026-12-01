@@ -380,6 +380,15 @@ original-byte status reads. Exported Integration Server report CSVs use this
 same file door; the native import API has no credential custody or outbound Integration Server call.
 The separate explicitly consented host command is documented in IMPORTING.md.
 
+For New Expensify's Current view export, send `csv`, `filename` and
+`mapping: {format: "current-view", date?, currency?, employees?}` to the same
+owner-only preview and commit endpoints. `date` defaults to `YYYY-MM-DD`.
+`currency` explicitly confirms the business currency when the CSV omits ISO
+currency codes. `employees` maps exact `From` display names to email addresses
+and `summary.employeeNames` lists the names to map. Commit echoes the top-level
+preview fingerprint and the same mapping, including choices that would leave
+history unchanged. The transaction IDs are shared with the report-template format.
+
 ## Policy review and compliant-spend envelopes (AGENT-005)
 
 `POST settings/approval-envelope` accepts `{version, enabled, limit?, consent}`

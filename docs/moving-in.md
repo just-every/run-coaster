@@ -2,7 +2,21 @@ Coaster's move-in kit brings your past Expensify reports and their expenses in a
 
 Only the owner moves in, from **Move in**.
 
-## Export from Expensify
+## Current view expense CSV
+
+In New Expensify's English web app, open **Spend → Expenses**. Turn grouping
+off and use **Display → Edit columns** to include **Transaction ID**, **Date**,
+**From**, **Merchant** and **Amount**. Select the expenses from the workspace
+you're moving, then choose **Export → Current view**.
+[Expensify export instructions](https://help.expensify.com/articles/new-expensify/reports-and-expenses/How-to-Export-Expenses)
+
+On **Move in**, choose **Current view expense CSV**, upload the downloaded
+file, select its date format and confirm the currency if the amounts omit it.
+Preview, assign an email to each display name listed, then preview again and
+import. Review any row errors before importing. The expenses appear in
+**Imported history**. You can undo the job from **Imports**.
+
+## Report template CSV
 
 Coaster reads an Expensify custom export template built from the field names in Expensify's documented [report export template](https://integrations.expensify.com/Integration-Server/doc/export_report_template.html). In Expensify Classic, create a custom export template with this header row and one row per expense:
 

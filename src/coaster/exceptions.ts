@@ -77,7 +77,13 @@ export async function findExceptions(db: D1Database, claim: { id: string; employ
     const sameHere = items.some(other => other.id !== item.id && other.spent_on === item.spent_on && other.amount_minor === item.amount_minor && normal(other.merchant) === normal(item.merchant) && !(item.receipt_sha256 && other.receipt_sha256 === item.receipt_sha256));
     if (sameHere) { found.push({ item: item.id, code: 'possible-duplicate', message: 'Same date, merchant and amount as another expense in this claim' }); continue; }
     const twin = await db.prepare("SELECT c.number FROM c_items i JOIN c_claims c ON c.id=i.claim_id WHERE c.employee_email=? AND i.spent_on=? AND i.amount_minor=? AND lower(trim(i.merchant))=? AND i.id<>? AND c.id<>? AND c.status<>'rejected' ORDER BY c.number LIMIT 1").bind(claim.employee_email, item.spent_on, item.amount_minor, normal(item.merchant), item.id, claim.id).first<{ number: number }>();
-    const history = twin ? null : await db.prepare("SELECT COALESCE(json_extract(value,'$.label'),'report '||json_extract(value,'$.report')) AS label FROM c_history WHERE kind='expense' AND json_extract(value,'$.employee')=? AND json_extract(value,'$.date')=? AND json_extract(value,'$.amountMinor')=? AND lower(trim(json_extract(value,'$.merchant')))=? LIMIT 1").bind(claim.employee_email, item.spent_on, item.amount_minor, normal(item.merchant)).first<{ label: string }>();
+    const history = twin ? null : (await db.prepare(`
+      SELECT COALESCE(json_extract(value,'$.label'),'report '||json_extract(value,'$.report')) AS label,
+             json_extract(value,'$.merchant') AS merchant
+      FROM c_history WHERE destination='main' AND kind='expense' AND json_extract(value,'$.employee')=?
+        AND json_extract(value,'$.date')=? AND json_extract(value,'$.amountMinor')=?
+    `).bind(claim.employee_email, item.spent_on, item.amount_minor).all<{ label: string; merchant: string | null }>())
+      .results.find(row => row.merchant !== null && normal(row.merchant) === normal(item.merchant));
     if (twin) found.push({ item: item.id, code: 'possible-duplicate', message: `Same date, merchant and amount as claim CL-${String(twin.number).padStart(4, '0')}` });
     else if (history) found.push({ item: item.id, code: 'possible-duplicate', message: `Same date, merchant and amount as imported ${history.label}` });
   }

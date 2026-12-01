@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7f0df2b02a00b22207d7c1acfa150b17e6e29dfb9f920654c68c56fecc900cbc",
+      "sha256": "2de5ca67ccc40834339d1a2b0c630b4f95aa2e6fae78c5dc3176c99e3027758a",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "35c34b2f001667a25e180deb4877ff6f9f466859e8f1153e83f7076e207a4590",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2b3ce3de12e6a019213420b227a56576a5f2ca50bf66d4e236a72baadf34eabe",
+      "sha256": "c619799f546356c3ad9f6b25ea9b6a18dfef299a5404e2570983f507fb42b280",
       "executable": false
     },
     "DEMO.md": {
@@ -380,7 +380,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "4de95608bb6464757665e74fa898a08f762f6334a1fb9e95beeb25112fc07a3b",
+      "sha256": "81412f15fba60ba9ced7e20bc42190b86aa15f8d9efd22cd28309da131811a9e",
       "executable": false
     },
     "docs/overview.md": {
@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "a452e4c957a4fd19f2a427c7968cd4c0f672e05d2c9ec2cf00825bab21f6bcbc",
+      "sha256": "90cf3523fc7386b752c5ad4e9938ce412c1e9bc7fb027863da2648d8d48d442d",
       "executable": false
     },
     "LICENSE": {
@@ -1740,7 +1740,7 @@
       "executable": false
     },
     "src/coaster/exceptions.ts": {
-      "sha256": "2c8755ccf22b701676f9ce8e8a494ca9d8f317fe48b1e251ff1442abfa894d08",
+      "sha256": "85ac841a066fea61520ea996a50682a88a0935f1b8c5cdfeeccc01eb65a5c7db",
       "executable": false
     },
     "src/coaster/expense-approvals.ts": {
@@ -1856,7 +1856,11 @@
       "executable": false
     },
     "src/coaster/imports/cutover.ts": {
-      "sha256": "93c10d9e2516454637673de21cf68e6de87e1276df0a70259613745b76a2e21c",
+      "sha256": "70fe1d089594cd8bab4f9ae2e68a61225961e49f9458196445b5a7fcfe2daeeb",
+      "executable": false
+    },
+    "src/coaster/imports/expensify-current-view.ts": {
+      "sha256": "547e71bb7769826b16f512f309e11e94a9fe99ea97f9bc87891916205edd3a18",
       "executable": false
     },
     "src/coaster/imports/expensify.ts": {
@@ -1864,7 +1868,7 @@
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "70ac84d48e830a14cad261d72646b508d7738a36243148af735295d22c233eb4",
+      "sha256": "69849e11125fcb650bb2857740b6427317873e904fe36f430e4fe39b6c919005",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
@@ -5000,7 +5004,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "85dbab05cb12a2953f1153adb3232acd18b5fab71731d521e39c25cc3625ff9b",
+      "sha256": "4fb73464fab4b75ba251d21603a15835ce210bbd45d6ba367a17a9d6ecf0d6d0",
       "executable": false
     },
     "src/ui/parts.tsx": {
@@ -5321,6 +5325,10 @@
     },
     "tests/coaster-correction-compatibility.test.mjs": {
       "sha256": "bdf87886d19c424921ad071b9205e5f2bcd6ac9fa425a68d077bce194a801215",
+      "executable": false
+    },
+    "tests/coaster-expensify-current-view.test.mjs": {
+      "sha256": "a43fe317c145d86d923c7b8d7bac11ee19518dff93fb0e94514708a1da2c2ca6",
       "executable": false
     },
     "tests/coaster-feed-health.test.mjs": {
@@ -6939,6 +6947,10 @@
       "sha256": "5b766595d2e53dd04b8f6083a2c1ae070a93e4292f197df1019b01dcc33f2543",
       "executable": false
     },
+    "tests/fixtures/expensify-current-view.csv": {
+      "sha256": "238acce135ea0bd7e891f8e4f6447ab57a1809c2afed3317d8e07f0e40d1cc96",
+      "executable": false
+    },
     "tests/fixtures/expensify-cutover.csv": {
       "sha256": "0dfdc5f3ec3da96ca931db102d472a6577e19a74ffb4e186faad1006ba88958f",
       "executable": false
@@ -7656,7 +7668,7 @@
       "executable": false
     },
     "tests/journeys/screens-installation-concur.mjs": {
-      "sha256": "e36c579c516920cde4bd88003b5b94e44ee0d2f1ef32b535a7b8cdf66bacbf5c",
+      "sha256": "c81f2785dcc4ab4fa5fc4776f7d2be2071d6777a43db7234aa24dbc5cc07687c",
       "executable": false
     },
     "tests/journeys/screens-installation-cutover.mjs": {
