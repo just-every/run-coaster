@@ -64,7 +64,7 @@ export function MoveIn({ state, reload }: ViewProps) {
             </Choice>
             <label className="field field-wide"><span className="field-label">Expensify CSV</span><input type="file" accept=".csv,text/csv" disabled={busy} onChange={e => {
               const f = e.target.files?.[0];
-              setPreview(undefined); setFile(undefined); setEmployees({});
+              setPreview(undefined); setFile(undefined); setEmployees({}); setConfirmedCurrency(false);
               if (f) void run(async () => {
                 if (f.size > 2_000_000) throw new Error('Choose an Expensify CSV of at most 2 MB');
                 const bytes = await f.arrayBuffer();

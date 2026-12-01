@@ -1,0 +1,17 @@
+Transaction ID,Date,From,Merchant,Amount,Long Report ID,Status,Category,Category GL code,Tag,Description,Receipt
+8193746512038475101,2026-10-05,Lucía Vega,"Café ""Étoile"", Montréal",46.28 USD,6028417395810623148,Approved,Meals,6300,Sales:North,"Lunch with Élise, finance lead",https://www.expensify.com/receipts/synthetic-101.jpg
+8193746512038475102,2026-10-05,Lucía Vega,Air Canada,"$1,245.50",6028417395810623148,Approved,Airfare,6200,Sales:North,Round trip for fall supplier review,
+8193746512038475103,2026-10-06,Lucía Vega,Hotel Bonaventure,USD 189.00,6028417395810623148,Approved,Lodging,6210,Sales:North,,https://www.expensify.com/receipts/synthetic-103.pdf
+8193746512038475104,2026-10-06,Lucía Vega,Montréal Transit,11.25,6028417395810623148,Approved,Ground transport,6220,,Airport to downtown,
+8193746512038475105,2026-10-07,Lucía Vega,Café Olimpico,8.40 USD,6028417395810623148,Approved,Meals,6300,,,
+8193746512038475106,2026-10-08,noah@harbourfinch.example,Stationery Lab,73.16 USD,6028417395810623149,Paid,Office,6500,Operations,"Paper, folders and pens",
+8193746512038475107,2026-10-09,noah@harbourfinch.example,Stationery Lab,-17.42 USD,6028417395810623149,Paid,Office,6500,Operations,Returned folders,
+8193746512038475108,2026-10-10,noah@harbourfinch.example,Trainline,39.90 USD,6028417395810623149,Paid,Ground transport,6220,,Rail to supplier visit,
+8193746512038475109,2026-10-10,noah@harbourfinch.example,Union Garage,12.00 USD,6028417395810623149,Paid,Parking,6230,,,
+8193746512038475110,2026-10-11,Lucía Vega,Le Saint-Bock,24.50 USD,6028417395810623150,Open,Meals,6300,,"Supplier dinner
+Two attendees",
+8193746512038475111,2026-10-12,Lucía Vega,Boulangerie Guillaume,5.75 USD,6028417395810623150,Open,Meals,6300,,,
+8193746512038475112,2026-10-12,noah@harbourfinch.example,Avenue Print,32 USD,,,Office,6500,,Name badges,
+8193746512038475113,2026-10-13,noah@harbourfinch.example,City Parking,0.00 USD,,,Parking,6230,,Parking validation,
+8193746512038475114,2026-10-14,noah@harbourfinch.example,Metro Cab,18.60 USD,,,,,,Ride to client office,
+8193746512038475101,2026-10-05,Lucía Vega,"Café ""Étoile"", Montréal",46.28 USD,6028417395810623148,Approved,Meals,6300,Sales:North,"Lunch with Élise, finance lead",https://www.expensify.com/receipts/synthetic-101.jpg

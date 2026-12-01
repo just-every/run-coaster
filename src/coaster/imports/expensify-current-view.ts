@@ -1,4 +1,4 @@
-import { canonicalJson, sha256, type Diagnostic, type ImportMapping, type SourceBundle, type SourceRecord } from '../../modules/import-kit/src/d1/index';
+import { canonicalJson, sha256, type Diagnostic, type ImportMapping, type ImportPlan, type SourceBundle, type SourceRecord } from '../../modules/import-kit/src/d1/index';
 import { requireThat } from '../types';
 import { parseCsv } from './csv';
 import { day, DATE_FORMATS, minor, NAMESPACE } from './expensify';
@@ -115,4 +115,20 @@ export function expensifyCurrentView(raw: unknown, filename: unknown, config: Cu
     reports: 0, expenses: values.size, receipts: 0, totalMinor, statuses: [], employeeNames: [...employeeNames],
     errors, warnings: diagnostics.filter(d => d.severity === 'warning').map(d => d.message),
   } };
+}
+
+/** Check existing source claims before creating a job. The kit rechecks them when applying. */
+export async function currentViewConflicts(db: D1Database, plan: ImportPlan) {
+  const { results } = await db.prepare(`
+    SELECT identity, source_hash, effects_hash, mapping_version FROM ik_sources
+    WHERE identity IN (SELECT value FROM json_each(?))
+  `).bind(JSON.stringify(plan.entries.map(entry => entry.identity)))
+    .all<{ identity: string; source_hash: string; effects_hash: string; mapping_version: string }>();
+  const prior = new Map(results.map(row => [row.identity, row]));
+  return plan.entries.flatMap(entry => {
+    const row = prior.get(entry.identity);
+    if (!row || (row.source_hash === entry.source.payloadHash && row.mapping_version === plan.mappingVersion &&
+      row.effects_hash === sha256(canonicalJson(entry.effects)))) return [];
+    return [`Row ${entry.source.location.row}: Transaction ID ${entry.source.sourceId} was already imported with different data or from a different export format`];
+  });
 }

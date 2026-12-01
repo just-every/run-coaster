@@ -3,7 +3,7 @@ import { authority, need } from '../session';
 import { requireBusiness } from '../settings';
 import { Fault, requireThat, type Actor, type Data } from '../types';
 import { expensifySource, NAMESPACE } from './expensify';
-import { expensifyCurrentView } from './expensify-current-view';
+import { currentViewConflicts, expensifyCurrentView } from './expensify-current-view';
 import { HISTORY_SOURCES, cardSource, type CardSource } from './cards';
 import { historyTargetsFor } from './target';
 import { configurationSource } from './configuration';
@@ -43,6 +43,7 @@ export async function importAction(db: D1Database, actor: Actor, op: string, b: 
       : namespace==='concur' ? b.configuration!==undefined ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone) : await concurSource(b.csv,b.filename,b.mapping,b.receipts,business.currency,fx) : b.configuration !== undefined ? (requireThat(namespace === 'expensify' || ['certify','chromeriver','abacus'].includes(namespace), 'Choose an Expensify or Emburse configuration'), namespace === 'expensify' ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone,'expensify') : await configurationSource(db,namespace,b.configuration,b.mapping?.crosswalk)) : namespace === NAMESPACE ? expensifySource(b.csv, b.filename, b.mapping, business.currency, b.receipts) : await cardSource(namespace as CardSource, b.csv, b.filename, b.mapping, b.receipts, business.currency,fx);
     if (namespace === 'concur' || namespace === 'expensify') await refuseErasedConcurSource(db, source);
     const ctx = context(db, actor, mapping.version, namespace, business.timezone), plan = await planD1Import(source, mapping, ctx);
+    if (currentView && !summary.errors.length) summary.errors.push(...await currentViewConflicts(db, plan));
     const review = { fingerprint: plan.fingerprint, mappingVersion: mapping.version, counts: plan.counts, summary };
     if (op === 'preview') return review;
     requireThat(!summary.errors.length && plan.counts.rejected === 0, 'Resolve the file errors before importing', 409);
