@@ -5228,7 +5228,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "7e2b2a66d902a786ea28965a0dc13906e893b161b37b8933725f08bdd5409da5",
+      "sha256": "110349dea420ed2e5cd7a01062d2a6c8b404a1ceedbd424e4f095e421872e998",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
@@ -7673,6 +7673,10 @@
     },
     "tests/journeys/screens-installation-receipts.mjs": {
       "sha256": "c435b1b2fcdb81351f1b4d47c04ea017149a3a089f6b3d01a71110494c41cfa6",
+      "executable": false
+    },
+    "tests/journeys/screens-installation-sage.mjs": {
+      "sha256": "c59106ed25d37f6a1931197616c3be694842cefff0e7aa1f749991577389b1d6",
       "executable": false
     },
     "tests/journeys/screens-reading.mjs": {
