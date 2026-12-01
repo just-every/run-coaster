@@ -51,7 +51,7 @@ export function EmailApproval({ token }: { token: string }) {
             return <li key={index}><Warning>{exception.message}</Warning>{item && <p>{item.merchant}{item.explanation && ` · ${item.explanation}`}</p>}</li>;
           })}</ul> : <p>No policy exceptions on this revision.</p>}
         </section>
-        <Decision claim={review.claim} items={[]} exceptions={review.exceptions} back="approvals"
+        <Decision claim={review.claim} items={[]} exceptions={review.exceptions} backHref="/app#/approvals"
           submit={input => call('approvals/email', input, token)} onDone={async () => { setRecorded(true); }} />
       </> : <p role="status">Opening the submitted revision…</p>}
     </section>

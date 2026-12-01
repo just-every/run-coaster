@@ -158,7 +158,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
         <Field label="Reason" name="reason" required={false} placeholder="For example, adding the hotel receipt" />
       </Form>
     </section>}
-    {deciding && <Decision claim={claim} items={items} exceptions={exceptions} onDone={done} back={back} />}
+    {deciding && <Decision claim={claim} items={items} exceptions={exceptions} onDone={done} backHref={`#/${back}`} />}
     {heldWorkflow && claim.status === 'returned' && claim.revision === 0 && <section className="panel-block"><h3>Held for correction</h3><p className="muted">The employee must resubmit these expenses through the approval workflow.</p></section>}
     {!heldWorkflow && claim.held_from && claim.status === 'returned' && claim.revision === 0 && claim.approver_email === me && !mine && <section className="panel-block" aria-label="Release hold">
       <h3>Release hold</h3>
@@ -201,7 +201,7 @@ const choices: Record<string, string> = { approved: 'Approve', returned: 'Return
 
 /** The approver's decision, asked as the pick asks it: one question, three choices, one button that does the chosen
     thing. Deciding later changes nothing. */
-export function Decision({ claim, items, exceptions, onDone, back, submit }: { claim: D; items: D[]; exceptions: D[]; onDone: () => Promise<void>; back: string; submit?: (input: D) => Promise<unknown> }) {
+export function Decision({ claim, items, exceptions, onDone, backHref, submit }: { claim: D; items: D[]; exceptions: D[]; onDone: () => Promise<void>; backHref: string; submit?: (input: D) => Promise<unknown> }) {
   const [hold, setHold] = useState<string[]>([]), [override, setOverride] = useState('');
   // Over the spend request threshold with no approved request linked: approving needs a recorded reason (CLAIM-005).
   const ungated = exceptions.some((x: D) => x.code === 'needs-pre-approval' && !hold.includes(x.item));
@@ -228,7 +228,7 @@ export function Decision({ claim, items, exceptions, onDone, back, submit }: { c
     {choice === 'approved' && ungated && <label className="field"><span className="field-label">Reason to approve without a spend request</span><textarea value={override} onChange={e => setOverride(e.target.value)} placeholder="Or return the claim so an approved request is linked" maxLength={1000} /></label>}
     {exceptions.length > 0 && <label className="check"><input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} /> I reviewed the {plural(exceptions.length, 'policy exception')} and the employee’s explanations</label>}
     <button className="button go" disabled={busy} onClick={decide}>{choice === 'approved' && hold.length ? `Approve the rest and hold ${plural(hold.length, 'expense')}` : choices[choice]}</button>
-    <a className="button wide" href={`#/${back}`}>Decide later</a>
+    <a className="button wide" href={backHref}>Decide later</a>
     {error && <p className="form-error" role="alert">{error}</p>}
   </section>;
 }

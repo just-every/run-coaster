@@ -11,13 +11,13 @@ const utf8 = new TextEncoder();
 const encode = (value: string) => btoa(value).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 const decode = (value: string) => atob(value.replaceAll('-', '+').replaceAll('_', '/'));
 const signingKey = (env: Bindings) => crypto.subtle.importKey('raw', utf8.encode(env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
-const signedContent = (reviewer: string, payload: string) => utf8.encode(`coaster-email-approval-v1\0${reviewer}\0${payload}`);
+const signedContent = (env: Bindings, reviewer: string, payload: string) => utf8.encode(`coaster-email-approval-v1\0${env.AUTH_ORIGIN}\0${reviewer}\0${payload}`);
 
 export async function emailApprovalLink(env: Bindings, claim: string, reviewer: string, assignment: Assignment, at: Date) {
   const { revision, version, slot } = assignment;
   const expiresAt = at.getTime() + lifetime;
   const payload = encode(JSON.stringify([claim, revision, version, slot, expiresAt]));
-  const signature = await crypto.subtle.sign('HMAC', await signingKey(env), signedContent(reviewer, payload));
+  const signature = await crypto.subtle.sign('HMAC', await signingKey(env), signedContent(env, reviewer, payload));
   const token = `${payload}.${encode(String.fromCharCode(...new Uint8Array(signature)))}`;
   // The fragment keeps the link credential out of document requests and sign-in redirects.
   return `${env.AUTH_ORIGIN}/app?review=email#/email-approval/${token}`;
@@ -28,7 +28,7 @@ async function review(env: Bindings, actor: Actor, token: string) {
   requireThat(/^[A-Za-z0-9_-]{1,250}\.[A-Za-z0-9_-]{43}$/.test(token), 'This approval link is invalid', 403);
   const [payload, signature] = token.split('.');
   const proof = Uint8Array.from(decode(signature), c => c.charCodeAt(0));
-  requireThat(await crypto.subtle.verify('HMAC', await signingKey(env), proof, signedContent(actor.email, payload)), 'This approval link is invalid for your account', 403);
+  requireThat(await crypto.subtle.verify('HMAC', await signingKey(env), proof, signedContent(env, actor.email, payload)), 'This approval link is invalid for your account', 403);
   const [id, revision, version, slot, expiresAt] = JSON.parse(decode(payload)) as [string, number, number, number | null, number];
   requireThat(expiresAt > Date.now(), 'This approval link has expired', 410);
 

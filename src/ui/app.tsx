@@ -33,18 +33,29 @@ function destinations(state: D): Destination[] {
 
 /** The signed-in workspace: one shell, at most five destinations, each the work it names. */
 export function App() {
-  const [state, setState] = useState<D>(), [error, setError] = useState(''), [place, setPlace] = useState<Place>({ view: 'claims' });
-  const [query, setQuery] = useState(''), [creating, setCreating] = useState(false);
-  const reload = useCallback(async () => { const next = await call('state'); setState(next); setError(''); return next; }, []);
+  const [place, setPlace] = useState<Place>();
   useEffect(() => {
     const update = () => setPlace(readHash());
     update(); window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+  if (place?.view === 'email-approval') return <EmailApproval key={place.id} token={place.id ?? ''} />;
+  return place ? <Workspace place={place} /> : <OpeningWorkspace />;
+}
+
+function OpeningWorkspace({ error }: { error?: string }) {
+  return <div className="app"><Rail /><div className="workspace"><Work><section className="panel section">{error ? <p role="alert">{error} · <a href="/signin">Sign in</a></p> : <p className="muted">Opening your claims…</p>}</section></Work></div></div>;
+}
+
+function Workspace({ place }: { place: Place }) {
+  const [state, setState] = useState<D>(), [error, setError] = useState('');
+  const [query, setQuery] = useState(''), [creating, setCreating] = useState(false);
+  const reload = useCallback(async () => { const next = await call('state'); setState(next); setError(''); return next; }, []);
+  useEffect(() => {
     // A delegate whose access ended goes back to their own work.
     reload().catch(e => { if (!acting()) return setError(e.message); actFor(''); reload().catch(again => setError(again.message)); });
-    return () => window.removeEventListener('hashchange', update);
   }, [reload]);
-  if (place.view === 'email-approval') return <EmailApproval key={place.id} token={place.id ?? ''} />;
-  if (!state) return <div className="app"><Rail /><div className="workspace"><Work><section className="panel section">{error ? <p role="alert">{error} · <a href="/signin">Sign in</a></p> : <p className="muted">Opening your claims…</p>}</section></Work></div></div>;
+  if (!state) return <OpeningWorkspace error={error} />;
   const nav = destinations(state), current = nav.some(d => d.view === place.view) ? place.view : 'not-found';
   const search = (text: string) => { setQuery(text); if (text && current !== 'claims' && current !== 'approvals') go('claims'); };
   const startClaim = state.actor.roles.employee && state.business ? () => { setCreating(true); go('claims'); } : undefined;

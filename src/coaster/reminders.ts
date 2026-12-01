@@ -94,10 +94,10 @@ async function remind(env: Bindings, mail: ReturnType<typeof operatorMail>, item
   if (!step || sentStep >= step) return;
   const claimed = await db.prepare('INSERT INTO c_reminders(key,step,person,sent_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING key').bind(item.key, step, item.person, at.toISOString()).first();
   if (!claimed) return;
-  const link = item.approval ? await emailApprovalLink(env, item.claim, item.person, item.approval, at) : `${env.AUTH_ORIGIN}/app#/claims/${item.claim}`;
-  const words = `${item.action} “${item.title}”: it has waited ${age} business ${age === 1 ? 'day' : 'days'}.`;
+  const link = mail && item.approval ? await emailApprovalLink(env, item.claim, item.person, item.approval, at) : `${env.AUTH_ORIGIN}/app#/claims/${item.claim}`;
   const label = item.approval ? `Review revision ${item.approval.revision} in Coaster` : 'Open it in Coaster';
+  const words = `${item.action} “${item.title}”: it has waited ${age} business ${age === 1 ? 'day' : 'days'}. ${label}: `;
   const validity = item.approval ? ' This link expires in 7 days and can record one decision.' : '';
-  const sent = mail ? await mail.send({ deliveryId: `reminder-${item.key}-${step}`, from: env.MAIL_FROM ?? '', to: [item.person], subject: `Reminder: ${item.action}`, text: `${words} ${label}: ${link}${validity}`, html: `<p>${words.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)} <a href="${link}">${label}</a>.${validity}</p>`, headers: {} }) : null;
+  const sent = mail ? await mail.send({ deliveryId: `reminder-${item.key}-${step}`, from: env.MAIL_FROM ?? '', to: [item.person], subject: `Reminder: ${item.action}`, text: `${words}${link}${validity}`, html: `<p>${words.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)}<a href="${link}">${item.approval ? 'Open review' : link}</a>${validity}</p>`, headers: {} }) : null;
   await ruleEvent(db, 'reminder', 'reminder-sent', { claim: item.claim }, { item: item.key.startsWith('receipt-question:')?'private-employee-task':item.key, step, to: item.person, businessDays: age, ...(item.postedOn ? { postedOn: item.postedOn, channel: 'email' } : {}), mail: sent?.status ?? 'mail not set up' }).run();
 }
