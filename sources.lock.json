@@ -276,7 +276,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "2bd613e27aff7e415ceab543adad9b03bd32d5b6e2983e67943f4ad1c8573d76",
+      "sha256": "3d86ca50356ceb77c8d0786f4a673dac09774964b9871c094f29f25bf4c64799",
       "executable": false
     },
     ".gitignore": {
@@ -320,7 +320,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2c239935c19b9ae3b74a724fd7d55ff66c136cbb5a4e44c972356273d03b166e",
+      "sha256": "e8745a712b95ef1eab711f8c6816ebd3ad68360dd1e8433a408ab2bbebd2d5fd",
       "executable": false
     },
     "CONTRACT.md": {
@@ -812,7 +812,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "99ebdce401cfb39a0ea30ccd3445f24aa7e6eb1970bff9efb6d27314a99683e9",
+      "sha256": "ab0bef1a389f8f041aa743a668fb34fd19933109d13ac4249c8d497a4835af59",
       "executable": false
     },
     "packaging.json": {
@@ -820,7 +820,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "f3c3dc421f850bc2d3baa5cf9f0aa9f9ac1e20fe3c5415196784c34e4254ca92",
+      "sha256": "c750075b757f1317ec49a9ac4d8f65369eeec40f146d1ef8226fa268015ace29",
       "executable": false
     },
     "PROGRAM-FEEDS.md": {
@@ -972,7 +972,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "a82e33d5203443a4f67e7607c9fd22c73f42ed4bdfdecff53a879ffc74a203fc",
+      "sha256": "a0936ca31777aa2cc57a8dd5434a45379a3dbed581725528b7c2d3ccf7c181ad",
       "executable": false
     },
     "rer-project.json": {
@@ -5224,7 +5224,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "bd07e8fa9c39950f6c5ad79b6d45aeafc1da75453bdd096214452f7d57e35662",
+      "sha256": "f09239d4a593986887d3a0ffc82c4d48c079b1ff52c9aeceff1abe1baaadbd77",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
@@ -7504,7 +7504,7 @@
       "executable": false
     },
     "tests/journeys/browser-branding.mjs": {
-      "sha256": "c6409e41f3b8319c9b75f29dbb6bcaaaafdeda58cc29bb5f3b3c94842bbcd4d1",
+      "sha256": "53e602b68f7d74a7723997ace606ade2bdc1116804cad5068fd8c5ecb552415e",
       "executable": false
     },
     "tests/journeys/browser-cash-attachment.mjs": {

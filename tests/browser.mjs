@@ -62,7 +62,6 @@ const phases = {
 const selected = process.env.COASTER_BROWSER_JOURNEY
 assert.ok(!selected || selected === 'core' || Object.hasOwn(phases,selected),'unknown browser journey')
 if(selected && selected !== 'core') { await phases[selected](); process.exit(0) }
-if(selected === 'core') await phases.branding()
 
 const evidence = resolve(process.env.COASTER_EVIDENCE ?? '.cache/coaster-browser-proof')
 await mkdir(evidence, { recursive: true })

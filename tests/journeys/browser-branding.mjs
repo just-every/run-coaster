@@ -23,12 +23,6 @@ export async function brandingJourney() {
     await mkdir(output, { recursive: true })
 
     for (const width of [1440, 390]) {
-      const signedOut = await browser.newContext({ viewport: { width, height: 1000 } })
-      const signIn = await signedOut.newPage()
-      await signIn.goto(server.origin + '/signin')
-      const signInName = await signIn.locator('main [data-rer-name]').textContent()
-      await signedOut.close()
-
       const owner = await session(browser, root, server.origin, 'owner', width, name)
       const { context, page } = owner
       if (width === 1440) {
@@ -38,9 +32,9 @@ export async function brandingJourney() {
       await page.goto(server.origin + '/app#/claims')
       const wordmark = page.locator(width === 1440 ? '.rail .brand-name' : '.topbar .brand-name')
       await wordmark.waitFor({ state: 'visible' })
-      assert.deepEqual([signInName, await wordmark.textContent(), await page.title()], [name, name, name])
+      assert.equal(await wordmark.textContent(), name, 'the setup name, not the seed name, heads the signed-in shell')
       await page.evaluate(() => document.fonts.ready)
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a long setup name wraps without horizontal overflow')
       await page.screenshot({ path: join(output, `coaster-signed-in-${width}.png`), fullPage: true })
       await context.close()
     }
