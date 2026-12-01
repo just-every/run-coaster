@@ -276,7 +276,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "2bd613e27aff7e415ceab543adad9b03bd32d5b6e2983e67943f4ad1c8573d76",
+      "sha256": "75e6326ee2bdb68cd02311dc0877ec75268853e31d2364ec8d1971207b3da235",
       "executable": false
     },
     ".gitignore": {
@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c78ad6f04cfd00ae18e1509f432953c8619db6e60b4b5f77b6e16743d5798790",
+      "sha256": "6e4b2a04fd662ea2a55bde92cdfc3c9fbd18bced908d2a7abbed3b8e326750de",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "8d4c6d8f8692b04e5a4a3d24864aadd2628ae3cce2b324c233b378ff68e7cd4c",
+      "sha256": "e7fdf724f935d1ae91a0600faec8958cddcad6fcaad7387a93679392d4d21476",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e5ef8d38abde8c7c397231377a019c8aa116bebae1d46b6bd5e7f74f853bc710",
+      "sha256": "2d6139e39c0584df995471c0b619560d7188ded9976d0c03d03f5fdbdd15b12c",
       "executable": false
     },
     "DEMO.md": {
@@ -1220,7 +1220,7 @@
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "38b5e84d15f0205ff41ff8a550544d4b3e62acd6d03e5accf22c54f8b7dbf905",
+      "sha256": "c583fa7eee022ccd823f001e153855ffb710e7793419a512bceef24b3ceb73a9",
       "executable": false
     },
     "scripts/installer/program-feed-archive.mjs": {
@@ -1559,8 +1559,12 @@
       "sha256": "bd433a173a19d58a292e81acf563c651acda219dd5d5ef19f930274e23b6b810",
       "executable": false
     },
+    "src/coaster/bank/return-codes.json": {
+      "sha256": "1a042f843c1b0d4cc2e62e9298a0647acd30067a92a0d56032d7f28f8e4f3d3e",
+      "executable": false
+    },
     "src/coaster/batches.ts": {
-      "sha256": "2ea2743bcd09b3802a15c5e77b52c27aed7046b83e4f74b0ef9ca689b1628976",
+      "sha256": "251f9a06e65ff63c6350c4ecaa4f85bbcb620943d8054b378cb333b5fc2b6b5d",
       "executable": false
     },
     "src/coaster/budgets.ts": {
@@ -1724,7 +1728,7 @@
       "executable": false
     },
     "src/coaster/erasure.ts": {
-      "sha256": "470977d2d50160dd3cea9366fc2aa6819afd82841254e3cf7367ce2bb9c20d1d",
+      "sha256": "21981707ddc237dd6af73a1743eb098e14b131d219aa9091aa426fa630ecddc7",
       "executable": false
     },
     "src/coaster/escalation-chains.ts": {
@@ -2184,7 +2188,7 @@
       "executable": false
     },
     "src/coaster/reports.ts": {
-      "sha256": "5c92f5e20c027f2e7c164f32cf858005a4c81045344c92e1e6cd7ef30da432d4",
+      "sha256": "05ff05950c09e0d16477d9bc1048973b8517a4a6e70e8ce283b23e97ce4a97b3",
       "executable": false
     },
     "src/coaster/requests.ts": {
@@ -2192,7 +2196,7 @@
       "executable": false
     },
     "src/coaster/retention.ts": {
-      "sha256": "d58953eac97b55378d48872e810448c4f271d3201d42da0f5d9fbd76b50681f8",
+      "sha256": "15727da81032cbd9944651937c50ef46fac8c2a078c996565aacb77f7a123d56",
       "executable": false
     },
     "src/coaster/reversals.ts": {
@@ -5204,7 +5208,7 @@
       "executable": false
     },
     "tests/browser-payment-recovery.mjs": {
-      "sha256": "7152d015c438427977895345c336a4e5beca77b751b70dbb3f67329a6451dc52",
+      "sha256": "4f160842a99dc2f14f9556e72708c90622309cb5b9739c3094517fd833b898e9",
       "executable": false
     },
     "tests/browser-payroll.mjs": {
@@ -5344,11 +5348,11 @@
       "executable": false
     },
     "tests/coaster-payment-recovery.test.mjs": {
-      "sha256": "a085e8569eaedb33bb4a3510795c756ef3fdeabcd95e9b241de00f93d6625851",
+      "sha256": "aed0a183ee2f7bda4b3d35af6c21e62fa380449bb1e1280c3ec595285e4fd173",
       "executable": false
     },
     "tests/coaster-payroll.test.mjs": {
-      "sha256": "7f1ad569069d8ed8210f4b74fd9f2e8b0b09c76c90c27e682d4c85298cadc1b5",
+      "sha256": "735aa8910d5f373daeb7b0559b54464efcda0d8e0b5ae8bddf4ad3c7c85d8986",
       "executable": false
     },
     "tests/coaster-pdf.test.mjs": {

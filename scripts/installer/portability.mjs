@@ -11,6 +11,7 @@ import { validateBankArchive } from './bank-archive.mjs';
 import { validateCodingArchive } from './coding-archive.mjs';
 import { validateAccountingCorrectionsArchive } from './accounting-corrections-archive.mjs';
 import { validateStatementArchive } from './statement-archive.mjs';
+import bankReturnCodes from '../../src/coaster/bank/return-codes.json' with { type: 'json' };
 
 const refuse = code => { throw new PortabilityError('coaster_' + code, 409); };
 const check = (ok, code) => { if (!ok) refuse(code); };
@@ -20,20 +21,21 @@ const bytes = cell => cell && typeof cell === 'object' && typeof cell.blob === '
 function validateReimbursementRecovery(events, batches, batchClaims, claims, payrollHandoffs) {
   const recoveries = events.filter(e => ['reimbursement-returned', 'reimbursement-replaced'].includes(e.action));
   if (!recoveries.length) return;
-  const paidBatches = new Map(batches.filter(b => b.status === 'reimbursed' && b.paid_reference && b.paid_on).map(b => [b.id, b]));
+  const validDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  const paidBatches = new Map(batches.filter(b => b.status === 'reimbursed' && b.paid_reference && validDay(b.paid_on)).map(b => [b.id, b]));
   const payroll = new Set(payrollHandoffs.map(h => h.batch_id));
   const byClaim = new Map(claims.map(c => [c.id, c]));
   const payable = new Map(batchClaims.filter(c => c.amount_minor > 0).map(c => [c.claim_id, c]));
-  const validDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
   const states = new Map();
   for (const event of recoveries.sort((a, b) => a.seq - b.seq)) {
     const batch = paidBatches.get(event.batch_id), row = payable.get(event.claim_id), claim = byClaim.get(event.claim_id);
     const detail = JSON.parse(event.detail);
     check(batch && row?.batch_id === batch.id && claim?.batch_id === batch.id && claim.status === 'reimbursed' && !payroll.has(batch.id)
-      && detail?.amountMinor === row.amount_minor && detail.originalReference === batch.paid_reference, 'reimbursement_recovery');
+      && detail?.amountMinor === row.amount_minor && detail.originalReference === batch.paid_reference
+      && detail.claim === `CL-${String(claim.number).padStart(4, '0')}`, 'reimbursement_recovery');
     const state = states.get(claim.id) ?? {};
     if (event.action === 'reimbursement-returned') {
-      check(!state.returned && /^R\d{2}$/.test(detail.code) && typeof detail.reason === 'string' && detail.reason.trim()
+      check(!state.returned && bankReturnCodes.some(code => code.value === detail.code && code.label === detail.reason)
         && validDay(detail.returnedOn) && detail.returnedOn >= batch.paid_on, 'reimbursement_return');
       state.returned = [detail.code, detail.reason, detail.returnedOn];
     } else {

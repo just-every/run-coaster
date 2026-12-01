@@ -1,4 +1,4 @@
-import { all, authority, commit, need, sha256Hex, type Sql } from './session';
+import { all, authority, commit, need, sha256Hex } from './session';
 import { event, ruleEvent } from './events';
 import { business, requireBusiness } from './settings';
 import { localDate } from './reports';
@@ -98,18 +98,15 @@ export async function confirmExpiry(db: D1Database, actor: Actor, id: string) {
   const guard = ownerOnly(actor);
   const proposal = await db.prepare("SELECT * FROM c_expiry_proposals WHERE id=? AND status='proposed'").bind(id).first<Data>();
   requireThat(proposal, 'Expiry proposal not found or already confirmed', 404);
-  const at = now(), holds = await liveHolds(db), expired: Data[] = [], skipped: Data[] = [], writes: D1PreparedStatement[] = [], stillPaid: Sql[] = [];
+  const at = now(), holds = await liveHolds(db), expired: Data[] = [], skipped: Data[] = [], writes: D1PreparedStatement[] = [];
+  const paidClaims: { id: string; version: number }[] = [];
   for (const unit of JSON.parse(proposal.claims) as { batch: string | null; claims: { id: string; number: number; updated_at: string }[] }[]) {
     const ids = unit.claims.map(c => c.id), list = JSON.stringify(ids);
-    const current = (await db.prepare(`SELECT id,number,employee_email,status,updated_at,total_minor,${reimbursementDue('c_claims.id')} AS payment_returned FROM c_claims WHERE id IN (SELECT value FROM json_each(?)) ORDER BY number`).bind(list).all<Data>()).results;
+    const current = (await db.prepare(`SELECT id,number,employee_email,status,version,updated_at,total_minor,${reimbursementDue('c_claims.id')} AS payment_returned FROM c_claims WHERE id IN (SELECT value FROM json_each(?)) ORDER BY number`).bind(list).all<Data>()).results;
     const unchanged = current.length === ids.length && unit.claims.every(c => current.some(x => x.id === c.id && x.updated_at === c.updated_at && !x.payment_returned));
     const hold = unchanged ? await holdOn(db, current as Unit['claims'], holds) : null;
     if (!unchanged || hold) { skipped.push(...unit.claims.map(c => ({ claim: claimNumber(c.number), reason: hold ? `legal hold: ${hold.reason}` : 'changed since it was proposed' }))); continue; }
-    if (unit.batch) stillPaid.push({
-      sql: `NOT EXISTS(SELECT 1 FROM json_each(?) old LEFT JOIN c_claims c ON c.id=json_extract(old.value,'$.id')
-        WHERE c.updated_at IS NOT json_extract(old.value,'$.updated_at') OR ${reimbursementDue('c.id')})`,
-      params: [JSON.stringify(unit.claims)],
-    });
+    if (unit.batch) paidClaims.push(...current.map(c => ({ id: c.id, version: c.version })));
     const items = (await db.prepare('SELECT i.claim_id,i.spent_on,r.sha256 FROM c_items i LEFT JOIN c_receipts r ON r.id=i.receipt_id WHERE i.claim_id IN (SELECT value FROM json_each(?))').bind(list).all<Data>()).results;
     const keys = (await db.prepare('SELECT k.key,c.number FROM c_reimbursement_keys k JOIN c_claims c ON c.id=k.claim_id WHERE k.claim_id IN (SELECT value FROM json_each(?))').bind(list).all<{ key: string; number: number }>()).results;
     const targets = unit.batch ? [...ids, unit.batch] : ids, inClaims = 'IN (SELECT value FROM json_each(?))';
@@ -138,7 +135,12 @@ export async function confirmExpiry(db: D1Database, actor: Actor, id: string) {
     }
   }
   const receipt = { proposal: id, confirmedBy: actor.email, confirmedAt: at, retentionYears: proposal.retention_years, expired, skipped };
-  await commit(db, all(guard, { sql: "EXISTS(SELECT 1 FROM c_expiry_proposals WHERE id=? AND status='proposed')", params: [id] }, ...stillPaid), [
+  const stillPaid = {
+    sql: `NOT EXISTS(SELECT 1 FROM json_each(?) old LEFT JOIN c_claims c ON c.id=json_extract(old.value,'$.id')
+      WHERE c.version IS NOT json_extract(old.value,'$.version') OR ${reimbursementDue('c.id')})`,
+    params: [JSON.stringify(paidClaims)],
+  };
+  await commit(db, all(guard, { sql: "EXISTS(SELECT 1 FROM c_expiry_proposals WHERE id=? AND status='proposed')", params: [id] }, stillPaid), [
     ...writes, db.prepare('DELETE FROM c_expiring'),
     db.prepare("UPDATE c_expiry_proposals SET status='confirmed',confirmed_by=?,confirmed_at=?,receipt=? WHERE id=?").bind(actor.email, at, JSON.stringify(receipt), id),
     event(db, actor, 'expiry-confirmed', {}, { proposal: id, expired: expired.length, skipped: skipped.length }),

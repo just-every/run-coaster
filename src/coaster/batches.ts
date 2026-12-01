@@ -10,6 +10,7 @@ import { isCardExpense, isReimbursable } from './card-expenses';
 import { normalDescriptor } from './cards/statement';
 import { advanceNumber, advancesUnchanged, appliedTo } from './advances';
 import { batchNotHeld, requireBatchNotHeld, requireNotHeld, heldAmong } from './bank/holds';
+import bankReturnCodes from './bank/return-codes.json';
 import { isoDate, now, optionalText, requireThat, text, uid, type Actor, type Data } from './types';
 
 export type Batch = { id: string; number: number; status: string; currency: string; total_minor: number; version: number; created_by: string; created_at: string; prepared_by: string | null; reviewed_by: string | null; reviewed_at: string | null; paid_reference: string | null; paid_on: string | null; paid_by: string | null; first_released_by: string | null; first_released_at: string | null; released_by: string | null; released_at: string | null };
@@ -232,14 +233,7 @@ export async function markReimbursed(db: D1Database, actor: Actor, id: string, b
   return loadBatch(db, id);
 }
 
-export const bankReturnCodes = [
-  { value: 'R02', label: 'The bank account is closed' },
-  { value: 'R03', label: 'The bank could not find the account' },
-  { value: 'R04', label: 'The bank account number is invalid' },
-  { value: 'R16', label: 'The bank account is frozen or restricted' },
-  { value: 'R20', label: 'The account cannot receive ACH payments' },
-  { value: 'R23', label: 'The recipient refused the payment' },
-];
+export { bankReturnCodes };
 
 /** A return reopens only the amount the batch paid on this claim. The original claim and expense keys stay settled. */
 export function paymentRecovery(events: Data[], amountMinor?: number) {
@@ -273,12 +267,12 @@ export async function recordPaymentRecovery(db: D1Database, actor: Actor, id: st
   requireThat(await canRecoverPayment(db, batch), 'Only payments recorded outside payroll can be recovered here', 409);
 
   const employee = text(b.employee, 'Employee', 254);
-  const { results: claims } = await db.prepare(`SELECT bc.claim_id,bc.amount_minor,c.number,
+  const { results: claims } = await db.prepare(`SELECT bc.claim_id,bc.amount_minor,c.number,c.version,
     (SELECT json_extract(e.detail,'$.returnedOn') FROM c_events e WHERE e.claim_id=bc.claim_id AND e.batch_id=bc.batch_id AND e.action='reimbursement-returned') AS returned_on,
     EXISTS(SELECT 1 FROM c_events e WHERE e.claim_id=bc.claim_id AND e.batch_id=bc.batch_id AND e.action='reimbursement-replaced') AS replaced
     FROM c_batch_claims bc JOIN c_claims c ON c.id=bc.claim_id
     WHERE bc.batch_id=? AND c.employee_email=? AND bc.amount_minor>0 ORDER BY c.number`).bind(id, employee)
-    .all<{ claim_id: string; amount_minor: number; number: number; returned_on: string | null; replaced: number }>();
+    .all<{ claim_id: string; amount_minor: number; number: number; version: number; returned_on: string | null; replaced: number }>();
   requireThat(claims.length, 'This employee has no payment in the batch', 404);
 
   let detail: Data;
@@ -300,8 +294,10 @@ export async function recordPaymentRecovery(db: D1Database, actor: Actor, id: st
   // The batch version fences both events and the claim updates, including simultaneous submissions from different tabs.
   const at = now(), claimIds = JSON.stringify(claims.map(c => c.claim_id));
   const samePayee: Sql = {
-    sql: "(SELECT COUNT(*) FROM c_claims WHERE id IN (SELECT value FROM json_each(?)) AND employee_email=? AND status='reimbursed' AND batch_id=?)=?",
-    params: [claimIds, employee, id, claims.length],
+    sql: `(SELECT COUNT(*) FROM c_claims c JOIN json_each(?) expected
+      ON c.id=json_extract(expected.value,'$.claim_id') AND c.version=json_extract(expected.value,'$.version')
+      WHERE c.employee_email=? AND c.status='reimbursed' AND c.batch_id=?)=?`,
+    params: [JSON.stringify(claims.map(({ claim_id, version }) => ({ claim_id, version }))), employee, id, claims.length],
   };
   await commit(db, all(authority(actor, 'finance'), batchState(id, batch.version, 'reimbursed'), samePayee), [
     db.prepare('UPDATE c_batches SET version=version+1 WHERE id=?').bind(id),
