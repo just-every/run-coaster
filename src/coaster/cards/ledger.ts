@@ -2,8 +2,14 @@ import { correctionsFor, effectiveCode, type Correction } from '../accounting/ex
 import type { Analysis, StatementRecord } from './reconcile-analysis';
 
 export type LedgerLine = { kind: 'opening' | 'purchase' | 'unmatched' | 'credit' | 'payment' | 'fee' | 'interest'; debit: string; credit: string; amountMinor: number; ref: string; memo: string; postedOn: string };
+type SavedLedgerEntry = { seq: number; kind: LedgerLine['kind']; debit_account: string; credit_account: string; amount_minor: number; ref: string; memo: string; posted_on: string };
 export const liabilityAccount = (card: { issuer: string; last4: string }) => `Card liability · ${card.issuer} ····${card.last4}`;
 const UNMATCHED = 'Unmatched card spend', CREDITS = 'Card credits and refunds', CLEARING = 'Card payment clearing', FEES = 'Card fees and interest', OPENING = 'Card opening balance';
+
+export async function statementLedgerEntries(db: D1Database, statement: string) {
+  const { results } = await db.prepare('SELECT seq,kind,debit_account,credit_account,amount_minor,ref,memo,posted_on FROM c_card_ledger WHERE statement_id=? ORDER BY seq').bind(statement).all<SavedLedgerEntry>();
+  return results;
+}
 
 /** The double entries a closed statement writes to the native card liability account: each purchase against the expense
  * account of the category it is coded to now, each credit and the statement payment against the liability, and the

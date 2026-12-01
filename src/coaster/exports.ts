@@ -4,6 +4,8 @@ import { event } from './events';
 import { batchLines, batchNumber, csv, loadBatch, type Batch } from './batches';
 import { business } from './settings';
 import { nextDay, startOf } from './audit';
+import { statementLedgerEntries } from './cards/ledger';
+import { loadReconciliation } from './cards/reconcile';
 import { xlsx } from './xlsx';
 import { decimal, isoDate, now, requireThat, text, uid, type Actor, type Data } from './types';
 
@@ -87,7 +89,7 @@ const localDate = (iso: string, timezone: string) => new Intl.DateTimeFormat('en
 
 /** The file for these batches: CSV or XLSX through a column template, or IIF for the accounting lines. */
 async function render(db: D1Database, batches: Batch[], kind: Kind, format: string, template: string | undefined, origin: string) {
-  requireThat(['csv', 'xlsx', 'iif'].includes(format), 'Unknown export format', 404);
+  requireThat(format === 'csv' || format === 'xlsx' || format === 'iif', 'Unknown export format', 404);
   requireThat(format !== 'iif' || kind === 'accounting', 'IIF carries the accounting lines only', 404);
   const rows = (await Promise.all(batches.map(b => batchRows(db, b, kind, origin)))).flat();
   if (format === 'iif') {
@@ -97,13 +99,32 @@ async function render(db: D1Database, batches: Batch[], kind: Kind, format: stri
   const columns = await columnsFor(db, kind, template);
   // Amounts are decimal currency units in CSV and numbers in XLSX; every other field is text.
   const cells = rows.map(r => columns.map(c => MONEY.has(c.field) && r[c.field] !== '' ? (format === 'xlsx' ? Number(r[c.field]) / 100 : decimal(Number(r[c.field]))) : String(r[c.field] ?? '')));
-  const table = [columns.map(c => c.header), ...cells];
+  return { rows: rows.length, ...spreadsheet([columns.map(c => c.header), ...cells], format) };
+}
+
+function spreadsheet(table: (string | number)[][], format: 'csv' | 'xlsx') {
   return format === 'xlsx'
-    ? { rows: rows.length, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: xlsx(table, new Date()) as BodyInit }
-    : { rows: rows.length, type: 'text/csv; charset=utf-8', body: csv(table) as BodyInit };
+    ? { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: xlsx(table, new Date()) as BodyInit }
+    : { type: 'text/csv; charset=utf-8', body: csv(table) as BodyInit };
 }
 
 const download = (body: BodyInit, type: string, filename: string) => new Response(body, { headers: { 'content-type': type, 'content-disposition': `attachment; filename="${filename}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+
+/** Export the journal as it was posted at close, in ledger sequence. */
+export async function statementJournalFile(db: D1Database, actor: Actor, id: string, format: string) {
+  exportReader(actor);
+  requireThat(format === 'csv' || format === 'xlsx', 'Unknown export format', 404);
+  const statement = await loadReconciliation(db, id);
+  requireThat(statement.closed_at, 'Close the card statement before exporting its journal', 409);
+  const entries = await statementLedgerEntries(db, id);
+  const rows = entries.map(e => {
+    const value = format === 'xlsx' ? e.amount_minor / 100 : decimal(e.amount_minor);
+    return [e.seq, e.posted_on, e.kind, e.debit_account, value, e.credit_account, value, e.ref, e.memo];
+  });
+  const file = spreadsheet([['seq', 'posted_on', 'kind', 'debit_account', 'debit', 'credit_account', 'credit', 'ref', 'memo'], ...rows], format);
+  await commit(db, rowAuthority(actor, 'exportFiles'), [event(db, actor, 'card-statement-journal-exported', {}, { statement: id, format, rows: rows.length, statementMinor: statement.statement_minor })]);
+  return download(file.body, file.type, `coaster-card-journal-${statement.period_end}-${id}.${format}`);
+}
 
 /** Finance and auditors download a reviewed batch's files; the download is a history line. */
 export async function batchFile(db: D1Database, actor: Actor, id: string, kind: string, format: string, template: string | undefined, origin: string) {

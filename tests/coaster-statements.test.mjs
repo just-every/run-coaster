@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { agency, harness } from './harness.mjs'
+import { unzip } from './journeys/operations-support.mjs'
 
 const SAM = 'sam@harbourfinch.example', ALEX = 'alex@harbourfinch.example', ISSUER = 'Synthetic Card'
 const fixture = name => readFile(`tests/fixtures/statements/${name}`, 'utf8')
@@ -15,7 +16,8 @@ test('FEED-005 a statement with one missing charge and one refund is reconciled 
   await preserveCardCustody1()
   await preserveCardCustody2()
   await (() => withAgency(async (h, t) => {
-  const CARD = '2222', audrey = await h.person('audrey@harbourfinch.example', { auditor: true }), sent = h.outbound.length
+  const CARD = '2222', audrey = await h.person('audrey@harbourfinch.example', { auditor: true })
+  const cardAdmin = await h.person('cards@harbourfinch.example', { cardAdmin: true }), sent = h.outbound.length
   await h.post('statements/cards', { issuer: ISSUER, last4: CARD, employee: SAM }, h.owner)
   const earlier = { format: 'qfx', name: 'early-september.qfx', issuer: ISSUER, category: t.c.office, content: await fixture('reconcile-earlier.qfx') }
   await h.post('statements/commit', { ...earlier, fingerprint: (await h.post('statements/preview', earlier, t.morgan)).fingerprint }, t.morgan)
@@ -39,11 +41,14 @@ test('FEED-005 a statement with one missing charge and one refund is reconciled 
 
   // Coaster totals posted charges, payments and credits against the statement balance and lists what differs.
   const rec = await h.post(`statements/${file.id}/reconcile`, open, t.morgan)
+  const journal = `statements/reconciliations/${rec.id}/journal`
   assert.deepEqual([rec.status, rec.openingMinor, rec.statementMinor, rec.purchasesMinor, rec.heldMinor, rec.creditsMinor, rec.paymentsMinor, rec.feesMinor, rec.coasterMinor, rec.differenceMinor], ['open', 60000, 35265, 25565, 19165, 1200, 50000, 900, 30065, 5200])
   assert.deepEqual(rec.differences.map(d => [d.kind, d.descriptor, d.amountMinor, d.effectMinor, d.resolution]), [['missing-charge', 'Bunnings Warehouse', 6400, 6400, null], ['credit', 'Officeworks refund', 1200, -1200, null]])
   assert.deepEqual((await h.get('statements/reconciliations', audrey)).statements.map(s => s.id), [rec.id]); await h.get('statements/reconciliations', t.sam, 403)
   // Closing with differences open is refused and writes nothing.
   await h.post(`statements/reconciliations/${rec.id}/close`, {}, t.morgan, 409)
+  await h.get(`${journal}.csv`, t.morgan, 409)
+  await h.get(`${journal}.xlsx`, audrey, 409)
   assert.equal((await h.get(`statements/reconciliations/${rec.id}`, t.morgan)).ledger, null)
   assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM c_card_ledger').first()).n, 0)
 
@@ -75,7 +80,21 @@ test('FEED-005 a statement with one missing charge and one refund is reconciled 
   // Every step is a numbered, uneditable history line under the person who took it.
   const lines = (await h.get('history?q=card-statement', h.owner)).lines.filter(l => l.action.startsWith('card-statement-')).toSorted((a, b) => a.seq - b.seq)
   assert.deepEqual(lines.map(l => [l.action, l.actor_email]), [['card-statement-opened', 'morgan@harbourfinch.example'], ['card-statement-difference-resolved', 'morgan@harbourfinch.example'], ['card-statement-difference-resolved', 'morgan@harbourfinch.example'], ['card-statement-closed', 'morgan@harbourfinch.example']])
-  assert.equal(h.outbound.length, sent, 'reconciliation made no outbound request')
+
+  // ACCT-005 downloads the saved journal for this closed period through the normal export permissions.
+  await h.get(`${journal}.csv`, t.sam, 403)
+  await h.get(`statements/reconciliations/${rec.id}`, cardAdmin)
+  await h.get(`${journal}.xlsx`, cardAdmin, 403)
+  await h.get('statements/reconciliations/missing/journal.csv', t.morgan, 404)
+  await h.get(`${journal}.iif`, t.morgan, 404)
+  assert.equal((await h.send(`/api/coaster/${journal}.xlsx`, undefined, '', { authorization: `Bearer ${key.token}` })).status, 401)
+  await assertJournalDownloads(h, journal, closed, t.morgan, audrey)
+  const exports = (await h.get('history?q=card-statement-journal-exported')).lines.toSorted((a, b) => a.seq - b.seq)
+  assert.deepEqual(exports.map(l => [l.actor_email, l.channel, l.detail]), [
+    ['morgan@harbourfinch.example', 'app', { statement: rec.id, format: 'csv', rows: 8, statementMinor: 35265 }],
+    ['audrey@harbourfinch.example', 'app', { statement: rec.id, format: 'xlsx', rows: 8, statementMinor: 35265 }],
+  ])
+  assert.equal(h.outbound.length, sent, 'reconciliation and journal exports made no outbound request')
 
   // The statement report submits on the owner's schedule like any automatic report; nothing is reimbursable on it.
   await h.post('settings/business', { name: 'Harbour & Finch Studio', currency: 'AUD', timezone: 'Australia/Sydney', perDiem: '75.00', receiptThreshold: '500.00' })
@@ -85,3 +104,36 @@ test('FEED-005 a statement with one missing charge and one refund is reconciled 
   assert.deepEqual(submitted.map(c => [c.title, c.status, c.total_minor]).sort(), [['Card statement · Synthetic Card ····2222 · 2026-09-09', 'submitted', 0], ['Card statement · Synthetic Card ····2222 · 2026-09-30', 'submitted', 0]])
 }))()
 })
+
+async function assertJournalDownloads(h, journal, closed, finance, auditor) {
+  const download = async (format, cookie, type) => {
+    const response = await h.mf.dispatchFetch(`${h.origin}/api/coaster/${journal}.${format}`, { headers: { cookie } })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), type)
+    assert.equal(response.headers.get('content-disposition'), `attachment; filename="coaster-card-journal-2026-09-30-${closed.id}.${format}"`)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    return response
+  }
+  const source = await download('csv', finance, 'text/csv; charset=utf-8')
+  const csvRows = (await source.text()).trim().split('\r\n').map(row => row.slice(1, -1).split('\",\"'))
+  const book = await download('xlsx', auditor, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  const sheet = unzip(Buffer.from(await book.arrayBuffer()))['xl/worksheets/sheet1.xml'].toString()
+  const sheetRows = [...sheet.matchAll(/<row r="\d+">(.*?)<\/row>/g)].map(([, row]) =>
+    [...row.matchAll(/<c r="[A-I]\d+"(?: t="inlineStr"><is><t xml:space="preserve">([^<]*)<\/t><\/is>|><v>([^<]+)<\/v>)<\/c>/g)]
+      .map(([, label, value]) => value === undefined ? label : Number(value)))
+  const header = ['seq', 'posted_on', 'kind', 'debit_account', 'debit', 'credit_account', 'credit', 'ref', 'memo']
+  assert.deepEqual(csvRows[0], header)
+  assert.deepEqual(sheetRows[0], header)
+  const entries = closed.ledger.entries
+  assert.deepEqual(csvRows.slice(1), entries.map(e => [String(e.seq), e.posted_on, e.kind, e.debit_account, (e.amount_minor / 100).toFixed(2), e.credit_account, (e.amount_minor / 100).toFixed(2), e.ref, e.memo]))
+  assert.deepEqual(sheetRows.slice(1), entries.map(e => [e.seq, e.posted_on, e.kind, e.debit_account, e.amount_minor / 100, e.credit_account, e.amount_minor / 100, e.ref, e.memo]))
+  for (const rows of [csvRows.slice(1), sheetRows.slice(1)]) {
+    const liability = 'Card liability · Synthetic Card ····2222'
+    const totals = rows.reduce((sum, [, , , debitAccount, debit, creditAccount, credit]) => {
+      const dr = Math.round(Number(debit) * 100), cr = Math.round(Number(credit) * 100)
+      assert.equal(dr, cr, 'each journal entry balances')
+      return { debit: sum.debit + dr, credit: sum.credit + cr, owed: sum.owed + (creditAccount === liability ? cr : 0) - (debitAccount === liability ? dr : 0) }
+    }, { debit: 0, credit: 0, owed: 0 })
+    assert.deepEqual(totals, { debit: 137665, credit: 137665, owed: closed.statementMinor })
+  }
+}

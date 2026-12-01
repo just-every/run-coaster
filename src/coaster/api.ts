@@ -55,7 +55,7 @@ import { actingAs, grantDelegate, revokeDelegate } from './delegates';
 import { createRequest, decideRequest, reassignRequest } from './requests';
 import { advancesFor, decideAdvance, linkAdvance, payAdvance, recordReturn, requestAdvance } from './advances';
 import { approveBatch, createBatch, markReimbursed, releaseBatch, removeFromBatch } from './batches';
-import { batchFile, periodFile, saveExportTemplate } from './exports';
+import { batchFile, periodFile, saveExportTemplate, statementJournalFile } from './exports';
 import { agentContext, agentProposal, acceptProposal, createAgentKey, declineProposal, proposal, proposeBatch, proposeClaim, revokeAgentKey } from './agents';
 import { batchDetail, claimDetail, receiptFile, workspace } from './views';
 import { correctCoding } from './accounting/expense-corrections';
@@ -308,6 +308,7 @@ api.post('/api/coaster/statements/:id/undo', as(async (a, c) => undoStatement(db
 // FEED-005 statement reconciliation: finance opens a card's statement period, settles each listed difference, and closes it into the card ledger.
 api.get('/api/coaster/statements/reconciliations', as(async (a, c) => reconciliations(db(c), a)));
 api.get('/api/coaster/statements/reconciliations/:id', as(async (a, c) => reconciliation(db(c), a, param(c, 'id'))));
+api.get('/api/coaster/statements/reconciliations/:id/:file{journal\\.(csv|xlsx)}', as(async (a, c) => statementJournalFile(db(c), a, param(c, 'id'), file(c)[1])));
 api.post('/api/coaster/statements/:id/reconcile', as(async (a, c) => openReconciliation(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/statements/reconciliations/:id/resolve', as(async (a, c) => resolveDifference(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/statements/reconciliations/:id/close', as(async (a, c) => closeReconciliation(db(c), a, param(c, 'id'))));

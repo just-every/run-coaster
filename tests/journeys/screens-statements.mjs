@@ -26,6 +26,7 @@ export async function statementScreens(browser, root, origin, owner, evidence) {
       const period = section.getByRole('region', { name: 'Statement period 2026-09-30 ····2222', exact: true })
       await period.getByText('Statement does not balance · The statement lines do not add up to its balance', { exact: true }).waitFor()
       assert.equal(await period.getByRole('button', { name: 'Close statement period', exact: true }).count(), 0)
+      assert.equal(await period.getByRole('link', { name: /Download journal/ }).count(), 0)
       await period.scrollIntoViewIfNeeded(); await screenshot(page, evidence, 'statement-unbalanced', width)
       await period.locator('summary').filter({ hasText: 'Correct opening balance' }).click()
       await period.getByLabel('Corrected opening balance', { exact: true }).fill('600.00')
@@ -50,6 +51,14 @@ export async function statementScreens(browser, root, origin, owner, evidence) {
       await period.getByRole('button', { name: 'Close statement period', exact: true }).click()
       await period.getByText(/The card liability account matches the statement balance: AUD 352.65/).waitFor()
       assert.equal(await period.getByRole('button').count(), 0, 'the closed period offers no write action')
+      for (const format of ['CSV', 'XLSX']) {
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          period.getByRole('link', { name: `Download journal ${format}`, exact: true }).click(),
+        ])
+        assert.match(download.suggestedFilename(), new RegExp(`^coaster-card-journal-2026-09-30-[\\da-f-]+\\.${format.toLowerCase()}$`))
+        assert.equal(await download.failure(), null)
+      }
       await period.locator('summary').filter({ hasText: 'Card liability ledger entries' }).click()
       await period.getByText('Debit: Card liability', { exact: false }).first().waitFor()
       await period.scrollIntoViewIfNeeded(); await screenshot(page, evidence, 'statement-closed', width)

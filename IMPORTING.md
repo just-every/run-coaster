@@ -380,6 +380,11 @@ card liability ledger once; the answer's `ledger` shows the card account equal t
 admins, auditors, bookkeepers and card admins read (`GET /api/coaster/statements/reconciliations`). A card's charges from one file go on one draft report named for the card and
 the statement period. Fixtures: `tests/fixtures/statements/reconcile-september.ofx` and `reconcile-earlier.qfx`.
 
+Under **Settings → Card statements**, open a closed period and choose **Download journal CSV** or **Download journal XLSX**.
+Each row is a saved ledger entry with its sequence, posting date, kind, debit and credit accounts and amounts, reference and memo.
+The amounts are decimal currency units in CSV and numbers in XLSX. To check the closing balance, add net card liability credits to
+the opening balance. The first period's journal includes any opening balance as its own entry, so start that journal from zero.
+
 ## Complete Expensify export set (MOVE-001)
 
 Import **Expensify policy JSON** on Move in, then the report-template CSV and

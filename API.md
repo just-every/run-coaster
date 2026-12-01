@@ -43,6 +43,7 @@ with `actingFor`.
 | `POST batches/:id/remove` `{version, claim}` | finance | Take a claim out of a draft batch. |
 | `POST batches/:id/approve` `{version, expectedTotal}` | finance (not for their own claims) | Review and lock the batch. |
 | `GET batches/:id/accounting.csv`, `GET batches/:id/reimbursements.csv` | finance, auditor | The export files. |
+| `GET statements/reconciliations/:id/journal.csv`, `GET statements/reconciliations/:id/journal.xlsx` | owner, admin, finance, auditor, bookkeeper | Download the closed period's saved journal in ledger order. An open period returns 409. Each successful download appends a `card-statement-journal-exported` history line. |
 | `POST batches/:id/paid` `{version, reference, paidOn}` | finance | Record the payment made outside Coaster. |
 | `POST settings/business`, `settings/categories`, `settings/members`, `settings/members/invite` | owner | Policy, categories, people and invitations. |
 | `POST agent-keys` `{label}` → `{token}`; `POST agent-keys/:id/revoke` | the person | Make (shown once) or revoke their agent's key. |

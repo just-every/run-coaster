@@ -4,7 +4,7 @@ import { event } from '../events';
 import { claimTotal } from '../claims';
 import { amount, now, optionalText, requireThat, uid, type Actor, type Data } from '../types';
 import { analyse, type Analysis, type StatementRecord } from './reconcile-analysis';
-import { cardAccountMinor, ledgerLines } from './ledger';
+import { cardAccountMinor, ledgerLines, statementLedgerEntries } from './ledger';
 import { chargeStatements, placements } from './charges';
 import { categoryFor } from './plan';
 import { chargeDate } from './statement';
@@ -21,7 +21,7 @@ function owed(value: unknown, label: string) {
   const minor = amount(raw.trim().replace(/^-/, ''), label);
   return raw.trim().startsWith('-') ? -minor : minor;
 }
-async function load(db: D1Database, id: string) {
+export async function loadReconciliation(db: D1Database, id: string) {
   const s = await db.prepare(`SELECT ${COLUMNS} FROM c_card_statements WHERE id=?`).bind(id).first<StatementRecord>();
   requireThat(s, 'Card statement not found', 404);
   return s;
@@ -30,7 +30,7 @@ const lastClosed = (db: D1Database, cardId: string) => db.prepare('SELECT id,per
 
 async function view(db: D1Database, s: StatementRecord, a?: Analysis) {
   const analysis = a ?? await analyse(db, s), closed = s.closed_at !== null;
-  const ledger = closed ? (await db.prepare('SELECT seq,kind,debit_account,credit_account,amount_minor,ref,memo,posted_on FROM c_card_ledger WHERE statement_id=? ORDER BY seq').bind(s.id).all()).results : [];
+  const ledger = closed ? await statementLedgerEntries(db, s.id) : [];
   const cardAccount = closed ? await cardAccountMinor(db, analysis.card, s.closed_at!) : null;
   return {
     id: s.id, file: s.file_id, card: { id: analysis.card.id, issuer: analysis.card.issuer, last4: analysis.card.last4 }, period: { start: s.period_start, end: s.period_end },
@@ -48,7 +48,7 @@ export async function reconciliations(db: D1Database, actor: Actor) {
 }
 export async function reconciliation(db: D1Database, actor: Actor, id: string) {
   readers(actor);
-  return view(db, await load(db, id));
+  return view(db, await loadReconciliation(db, id));
 }
 
 /** Finance opens a statement period for one card of an imported statement file, or restates its balances while it is open.
@@ -92,7 +92,7 @@ export async function openReconciliation(db: D1Database, actor: Actor, fileId: s
  * cardholder's statement report or explained in writing; a credit is acknowledged, optionally against the charge it refunds. */
 export async function resolveDifference(db: D1Database, actor: Actor, id: string, b: Data) {
   finance(actor);
-  const s = await load(db, id);
+  const s = await loadReconciliation(db, id);
   requireThat(!s.closed_at, 'This card statement is closed', 409);
   requireThat(Number.isInteger(b.line) && b.line >= 0, 'Name the statement line to resolve');
   const a = await analyse(db, s), difference = a.differences.find(d => d.line === b.line);
@@ -132,7 +132,7 @@ export async function resolveDifference(db: D1Database, actor: Actor, id: string
  * statement's. It writes the statement's ledger entries once, and the card account then equals the statement balance. */
 export async function closeReconciliation(db: D1Database, actor: Actor, id: string) {
   finance(actor);
-  const s = await load(db, id);
+  const s = await loadReconciliation(db, id);
   requireThat(!s.closed_at, 'This card statement is already closed', 409);
   const a = await analyse(db, s);
   requireThat(!a.unresolved && a.totals.differenceMinor === 0, `Resolve the ${a.unresolved || 'remaining'} listed difference${a.unresolved === 1 ? '' : 's'} before closing; the period is ${a.totals.differenceMinor} minor units from its statement balance`, 409);

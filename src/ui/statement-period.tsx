@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { amountText, call, day, money, moment, type D } from './api';
+import { amountText, apiHref, call, day, money, moment, type D } from './api';
+import { Icon } from './icons';
 import { Field, Form } from './parts';
 
 const names: Record<string, string> = { 'missing-charge': 'Missing charge', credit: 'Refund or credit', unclassified: 'Unclassified line', footing: 'Statement does not balance' };
 export function StatementPeriod({ period: p, state, canClose, onChanged }: { period: D; state: D; canClose: boolean; onChanged: (message: string) => Promise<void> }) {
   const [confirm, setConfirm] = useState(false), currency = state.business.currency;
+  const { owner, admin, finance, auditor, bookkeeper } = state.actor.roles;
   const totals: [string, number][] = [['Opening balance', p.openingMinor], ['Purchases on statement', p.purchasesMinor], ['Charges held in Coaster', p.heldMinor], ['Explained purchases', p.explainedMinor], ['Refunds and credits', p.creditsMinor], ['Acknowledged credits', p.creditsAccountedMinor], ['Payments', p.paymentsMinor], ['Fees', p.feesMinor], ['Interest', p.interestMinor], ['Coaster accounted balance', p.coasterMinor], ['Statement closing balance', p.statementMinor], ['Difference', p.differenceMinor]];
   return <section aria-label={`Statement period ${p.period.end} ····${p.card.last4}`} className="sub-form">
     <h3>{p.card.issuer} ····{p.card.last4} · period ending {day(p.period.end)}</h3>
@@ -19,6 +21,9 @@ export function StatementPeriod({ period: p, state, canClose, onChanged }: { per
     </div></li>)}</ul>
     {p.status === 'closed' ? <>
       <p role="status">Closed {moment(p.closedAt)}. The card liability account {p.ledger.matches ? 'matches' : 'does not match'} the statement balance: {money(p.ledger.cardAccountMinor, currency)}. This period cannot be reopened.</p>
+      {(owner || admin || finance || auditor || bookkeeper) && <div className="downloads">{['csv', 'xlsx'].map(format =>
+        <a key={format} className="button" href={apiHref(`statements/reconciliations/${p.id}/journal.${format}`)} download><Icon name="download" />Download journal {format.toUpperCase()}</a>)}
+      </div>}
       <details className="disclosure"><summary>Card liability ledger entries</summary><div className="disclosure-body"><ol className="ruled-list">{p.ledger.entries.map((e: D) => <li key={e.seq}><span>{e.kind} · {day(e.posted_on)} · {money(e.amount_minor, currency)}<br />Debit: {e.debit_account}<br />Credit: {e.credit_account}<br />{e.memo}</span></li>)}</ol></div></details>
     </> : canClose && <>
       <details className="disclosure"><summary>Correct opening balance</summary><div className="disclosure-body"><Form key={p.openingMinor} label="Save opening balance" onSubmit={async v => { await call(`statements/${p.file}/reconcile`, { ...v, last4: p.card.last4, statementBalance: amountText(p.statementMinor) }); await onChanged('Opening balance saved.'); }}>
