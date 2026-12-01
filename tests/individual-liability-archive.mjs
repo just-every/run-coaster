@@ -14,7 +14,21 @@ export async function individualArchive() {
     for(let i=0;i<2;i++){const root=await fresh();roots.push(root);await command(root,['install']);}
     const [source,destination]=roots;
     h=await harness({clock:Date.parse('2031-06-10T10:00:00Z'),persistencePath:join(source,'.wrangler/state/v3'),databaseId:'local-foundation-only',bindings:origin=>({RER_DEV_ORIGIN:origin})});
-    f=await individualProgram(h);await classifyAndBatch(h,f);
+    f=await individualProgram(h);
+    const grants='card-classification-grants', delegate='synthetic-coaster-1204@example.test';
+    const {id:grant}=await h.post(grants,{program:f.feed.id,delegate},f.employee);
+    const item=f.items[0], path=`claims/${f.claim.id}/items/classify`;
+    for(const personal of [true,false]){
+      const saved=await h.post(path,{version:f.claim.version,item:item.id,personal},f.other);
+      f.claim.version=saved.version;
+    }
+    await h.post(`${grants}/${grant}/revoke`,{},f.employee);
+    await classifyAndBatch(h,f);
+    const trail=(await h.get('history',f.finance)).lines.filter(e=>e.detail.grant===grant);
+    assert.deepEqual(trail.map(e=>[e.action,e.actor_email,e.detail.program]),[
+      ['card-classification-granted',f.address,f.feed.id],['card-charge-classified',delegate,f.feed.id],
+      ['card-charge-classified',delegate,f.feed.id],['card-classification-revoked',f.address,f.feed.id],
+    ]);
     const history=(await h.db.prepare('SELECT * FROM c_events ORDER BY seq').all()).results;
     const charges=(await h.db.prepare('SELECT * FROM c_card_charges ORDER BY id').all()).results;
     await h.close();h=undefined;await f.issuer.close();f=undefined;
@@ -30,6 +44,7 @@ export async function individualArchive() {
     await command(destination,['export','--output','./exports/empty.rer']);
     const empty=rows(await records(join(destination,'./exports/empty.rer')));
     const mutations=[
+      ['c_events',r=>{r.actor_email='unknown@example.test';},r=>r.action==='card-charge-classified'&&JSON.parse(r.detail).grant===grant],
       ['c_card_charges',r=>{r.liability='company';},()=>true],
       ['c_items',r=>{r.card_personal=0;},r=>r.card_personal===1],
       ['c_revisions',r=>{const s=JSON.parse(r.snapshot);s.items.find(i=>i.card_personal===1).card_personal=0;r.snapshot=JSON.stringify(s);},()=>true],
@@ -49,7 +64,7 @@ export async function individualArchive() {
     const restored=await records(join(destination,'./exports/restored.rer'));
     assert.deepEqual(rows(restored),rows(exported),'real CLI restore preserves every portable financial row and numbered history line');
     await copyFile(archive,join(evidence,'individual.rer'));await copyFile(join(destination,'./exports/restored.rer'),join(evidence,'individual-restored.rer'));
-    console.log('Individual-liability CLI restore: six immutable charges, two personal, four once-only keys, USD 100.00 batch, identical numbered history; six corrupted archives refused without writes');
+    console.log('Individual-liability CLI restore: six immutable charges, two personal, four once-only keys, USD 100.00 batch, identical numbered history; delegated classification and revocation retained; seven corrupted archives refused without writes');
   } finally {await h?.close();await f?.issuer.close();await Promise.all(roots.map(root=>rm(root,{recursive:true,force:true})));}
 }
 if(process.argv[1]===new URL(import.meta.url).pathname)await individualArchive();

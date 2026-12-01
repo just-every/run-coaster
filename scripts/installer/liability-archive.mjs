@@ -13,6 +13,27 @@ export async function validateLiabilityArchive(read) {
     if (charge.program_id) check(feeds.some(f=>f.id===charge.program_id && f.liability===charge.liability) && deliveries.some(d=>d.feed_id===charge.program_id && d.file_id===charge.file_id));
     if (charge.liability==='individual') check(Boolean(charge.program_id));
   }
+  // Grant history is the source of live authority after restore. Replay in
+  // sequence, including grants that have since been revoked.
+  const live = new Map(), issued = new Set();
+  const events = (await read('c_events')).filter(e => ['card-classification-granted','card-classification-revoked','card-charge-classified'].includes(e.action));
+  for (const e of events.sort((a,b) => a.seq - b.seq)) {
+    const d = JSON.parse(e.detail);
+    if (e.action === 'card-classification-granted') {
+      check(typeof d.grant === 'string' && d.grant && !issued.has(d.grant) && d.delegate && d.delegate !== e.actor_email);
+      check(feeds.some(f => f.id === d.program && f.liability === 'individual'));
+      issued.add(d.grant);
+      live.set(d.grant, {holder:e.actor_email, delegate:d.delegate, program:d.program});
+    } else if (e.action === 'card-classification-revoked') {
+      const g = live.get(d.grant);
+      check(g && g.holder === e.actor_email && g.program === d.program && g.delegate === d.delegate);
+      live.delete(d.grant);
+    } else if (d.actingFor || d.grant) {
+      const g = live.get(d.grant), charge = charges.find(c => c.id === d.charge);
+      check(g && g.holder === d.actingFor && g.delegate === e.actor_email && g.program === d.program);
+      check(charge && charge.program_id === g.program && charge.employee_email === g.holder && charge.item_id === d.item);
+    }
+  }
   const validateItem = item => {
     check([0,1].includes(personal(item)));
     if (!item.card_charge_id) { check(liability(item)==='company' && personal(item)===0); return; }

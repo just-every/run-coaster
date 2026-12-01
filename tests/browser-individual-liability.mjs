@@ -27,12 +27,30 @@ try {
         await expect(panel.getByLabel('Card liability',{exact:true})).toBeVisible();
         await panel.getByLabel('Card liability',{exact:true}).selectOption('individual');
         await shot(owner,'program-liability');
+        if(width===1440){
+          const colleague=await person(f.other);
+          await employee.goto(h.origin+'/app#/settings');
+          await employee.getByLabel('Card program',{exact:true}).selectOption(f.feed.id);
+          await employee.getByLabel('Classification colleague').selectOption('synthetic-coaster-1204@example.test');
+          await employee.getByRole('button',{name:'Grant classification access',exact:true}).click();
+          const revoke=employee.getByRole('button',{name:'Revoke classification access'});
+          await expect(revoke).toBeVisible();
+          await colleague.goto(h.origin+'/app#/claims');
+          const charges=colleague.getByRole('region',{name:'Card charges you can classify'});
+          await charges.getByRole('button',{name:'Mark personal synthetic-coaster-1214',exact:true}).click();
+          const undo=charges.getByRole('button',{name:'Mark business synthetic-coaster-1214',exact:true});
+          await expect(undo).toBeVisible();
+          await revoke.click();
+          await expect(revoke).toHaveCount(0);
+          await undo.click();
+          await expect(charges.getByRole('alert')).toContainText('No classification access');
+          await expect(charges.getByRole('button')).toHaveCount(0);
+        }
         await employee.goto(h.origin+`/app#/claims/${f.claim.id}`);
         if(width===1440){
-          for(const name of ['synthetic-coaster-1214','synthetic-coaster-1215']){
-            await employee.getByRole('button',{name:`Mark personal ${name}`,exact:true}).click();
-            await expect(employee.getByRole('button',{name:`Mark business ${name}`,exact:true})).toBeVisible();
-          }
+          await expect(employee.getByRole('button',{name:'Mark business synthetic-coaster-1214',exact:true})).toBeVisible();
+          await employee.getByRole('button',{name:'Mark personal synthetic-coaster-1215',exact:true}).click();
+          await expect(employee.getByRole('button',{name:'Mark business synthetic-coaster-1215',exact:true})).toBeVisible();
           await expect(employee.getByText(/personal, excluded from reimbursement/)).toHaveCount(2);
           await expect(employee.getByText(/business, reimbursable to employee/)).toHaveCount(4);
         }

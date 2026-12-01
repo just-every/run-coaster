@@ -173,3 +173,80 @@ test('Deactivation revokes cardholder access without transferring individual lia
     assert.equal((await h.db.prepare('SELECT SUM(card_personal) n FROM c_items').first()).n,0);
   }finally{await h.close();await f?.issuer.close();}
 });
+
+test('A named colleague classifies only the cardholder’s draft charges in the granted program; revocation fences an in-flight classification', async () => {
+  const arrived = Promise.withResolvers(), resume = Promise.withResolvers();
+  let pause = false, f;
+  const h = await harness({
+    clock: Date.parse('2031-06-10T10:00:00Z'), bindings: origin => ({ RER_DEV_ORIGIN: origin }),
+    d1Barrier: async request => {
+      if (pause && new URL(request.url).pathname === '/before-classification') {
+        arrived.resolve(); await resume.promise;
+      }
+      return new Response('ok');
+    },
+  });
+  try {
+    f = await individualProgram(h);
+    const delegate = 'synthetic-coaster-1204@example.test', grants = 'card-classification-grants';
+    const give = { delegate, program: f.feed.id }, path = `claims/${f.claim.id}/items/classify`;
+    const item = f.items[0], draft = () => h.get(`claims/${f.claim.id}`, f.employee);
+    const workspace = async who => (await h.get('state', who)).cardClassification;
+    assert.deepEqual((await workspace(f.employee)).programs, [{ id: f.feed.id, issuer: f.config.issuer }]);
+    await h.post(grants, { ...give, grantor: f.address }, h.owner, 403);
+    await h.post(grants, { ...give, delegate: f.address }, f.employee, 400);
+    await h.post(grants, { ...give, delegate: 'unknown@example.test' }, f.employee, 400);
+    await h.post(grants, { ...give, program: 'unknown' }, f.employee, 403);
+    const { id } = await h.post(grants, give, f.employee);
+    await h.post(grants, give, f.employee, 409);
+    await h.post(`${grants}/${id}/revoke`, {}, h.owner, 404);
+    await h.post(`${grants}/${id}/revoke`, {}, f.other, 404);
+    await h.get(`claims/${f.claim.id}`, f.other, 403);
+    await h.post(`claims/${f.claim.id}/submit`, { version: f.claim.version }, f.other, 403);
+
+    // The same draft can contain two individual programs. The second program
+    // even uses the same issuer, card and colleague; only the feed ID differs.
+    await h.post(`feeds/program/${f.feed.id}/disconnect`, { version: f.feed.version, consent: true }, f.finance);
+    const second = await h.post('feeds/program', f.config, f.finance);
+    f.issuer.files.clear();
+    f.issuer.files.set('synthetic-coaster-1265.csv', 'Date,Merchant,Amount,Card,Transaction,Sequence\n2031-06-10,Second program,7.00,1111,second-1,seq-2');
+    await f.tick('2031-06-10T12:17:00Z');
+    const d = await draft(), foreign = d.items.find(i => i.merchant === 'Second program');
+    assert.ok(foreign);
+    const rows = (await workspace(f.other)).charges;
+    assert.deepEqual(rows.map(r => r.id).sort(), f.items.map(i => i.id).sort());
+    const body = { version: d.claim.version, item: item.id, personal: true };
+    await h.post(path, { ...body, item: foreign.id, program: give.program, grant: id }, f.other, 403);
+    await h.post(path, { ...body, version: 0 }, f.other, 409);
+    assert.deepEqual(await draft(), d);
+    const classified = await h.post(path, body, f.other);
+    assert.deepEqual(classified, { id: d.claim.id, version: d.claim.version + 1 });
+    assert.equal((await draft()).claim.total_minor, d.claim.total_minor - item.amount_minor);
+    await h.post(path, { ...body, version: classified.version, personal: false }, f.other);
+
+    const before = await draft();
+    pause = true;
+    const pending = h.send('/api/coaster/' + path, { ...body, version: before.claim.version }, f.other);
+    await arrived.promise;
+    await h.post(`${grants}/${id}/revoke`, {}, f.employee);
+    // Even a newly authorized grant cannot approve the old in-flight request.
+    const replacement = await h.post(grants, give, f.employee);
+    resume.resolve();
+    assert.equal((await pending).status, 409);
+    await h.post(`${grants}/${id}/revoke`, {}, f.employee, 404);
+    await h.post(`${grants}/${replacement.id}/revoke`, {}, f.employee);
+    await h.post(path, { ...body, version: before.claim.version }, f.other, 403);
+    assert.deepEqual((await workspace(f.other)).charges, []);
+    assert.deepEqual(await draft(), before);
+    const lines = (await h.get('history', f.finance)).lines.filter(e => e.detail.grant === id);
+    assert.deepEqual(lines.map(e => e.action), ['card-classification-granted', 'card-charge-classified', 'card-charge-classified', 'card-classification-revoked']);
+    assert.deepEqual(lines.map(e => e.actor_email), [f.address, delegate, delegate, f.address]);
+    assert.ok(lines.every((e, i) => e.detail.program === f.feed.id && e.channel === 'app' && e.at && (!i || e.seq > lines[i - 1].seq)));
+    assert.deepEqual(lines.slice(1, 3).map(e => [e.detail.actingFor,e.detail.charge,e.detail.beforePersonal,e.detail.personal]), [
+      [f.address,item.card_charge_id,false,true], [f.address,item.card_charge_id,true,false],
+    ]);
+    await assert.rejects(h.db.prepare('UPDATE c_events SET actor_email=? WHERE seq=?').bind(f.address,lines[1].seq).run());
+    await assert.rejects(h.db.prepare('DELETE FROM c_events WHERE seq=?').bind(lines[1].seq).run());
+    await h.post(`feeds/program/${second.id}/disconnect`, { version: second.version, consent: true }, f.finance);
+  } finally { resume.resolve(); await h.close(); await f?.issuer.close(); }
+});

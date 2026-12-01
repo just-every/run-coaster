@@ -36,6 +36,8 @@ export function databaseAtEdge(env: any): D1Database {
         const statements = prepared.map(item => ({ sql: queries.get(item) ?? '' }));
         if (statements.some(item => /INSERT INTO c_(?:program_feeds|gusto_connection)\b/.test(item.sql)))
           await env.DB_GATE.fetch('https://d1-edge.test/before-provider-connection', { method: 'POST', body: JSON.stringify({ statements }) });
+        if (statements.some(item => item.sql.startsWith('UPDATE c_items SET card_personal=')))
+          await env.DB_GATE.fetch('https://d1-edge.test/before-classification');
         if (statements.some(item => /INSERT OR IGNORE INTO c_qbd_requests/.test(item.sql)))
           await env.DB_GATE.fetch('https://d1-edge.test/before-desktop-queue');
         if (statements.some(item => /INSERT INTO c_coding_corrections/.test(item.sql)))

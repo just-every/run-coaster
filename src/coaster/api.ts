@@ -1,3 +1,4 @@
+import { grantClassification, revokeClassification } from './cards/classification-grants';
 import { classifyCharge } from './cards/liability';
 import { correctAccount } from './accounting/coding-corrections';
 import { plaidSettings, savePlaidSettings, createPlaidLink, exchangePlaidLink, plaidConnections, disconnectPlaid } from './plaid/connections';
@@ -201,6 +202,8 @@ api.post('/api/coaster/advances/:id/return', as(async (a, c) => recordReturn(db(
 api.post('/api/coaster/claims/:id/advance', as(async (a, c) => linkAdvance(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/delegations', as(async (a, c) => saveDelegation(db(c), a, await body(c))));
 api.post('/api/coaster/delegations/:id/revoke', as(async (a, c) => revokeDelegation(db(c), a, param(c, 'id'))));
+api.post('/api/coaster/card-classification-grants', as(async (a, c) => grantClassification(db(c), a, await body(c))));
+api.post('/api/coaster/card-classification-grants/:id/revoke', as(async (a, c) => revokeClassification(db(c), a, param(c, 'id'))));
 api.post('/api/coaster/delegates', as(async (a, c) => grantDelegate(db(c), runtimeBindings(c.env), a, await body(c))));
 api.post('/api/coaster/delegates/:id/revoke', as(async (a, c) => revokeDelegate(db(c), a, param(c, 'id'))));
 api.get('/api/coaster/receipts/:id', as(async (a, c) => receiptFile(db(c), a, param(c, 'id'), c.req.query('inline') === '1', runtimeBindings(c.env).COASTER_RECEIPTS)));

@@ -9,6 +9,7 @@ import { findExceptions, perPersonShares } from './exceptions';
 import { batchLines, loadBatch } from './batches';
 import { requireThat, type Actor, type Data } from './types';
 import { delegations } from './delegation';
+import { classificationWorkspace } from './cards/classification-grants';
 import { delegateGrants } from './delegates';
 import { loadRequest, requestsFor } from './requests';
 import { claimComments, openQuestions } from './comments';
@@ -64,6 +65,7 @@ export async function workspace(db: D1Database, actor: Actor) {
     exportTemplates: can(actor, 'exportFiles') ? await exportTemplates(db) : [],
     delegations: actor.roles.manager || actor.roles.finance ? await delegations(db, actor) : [],
     delegates: await delegateGrants(db, actor),
+    cardClassification: await classificationWorkspace(db, actor),
     requests: await requestsFor(db, actor),
     approvalWorkflow: can(actor, 'settings') ? await currentWorkflow(db) : null,
     approvalEnvelope: actor.roles.owner&&!actor.delegate ? await currentEnvelope(db) : null,

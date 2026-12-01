@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { call, claimNumber, money, plural, type D } from './api';
 import { Choice, Empty, Field, Form, PageHead, Tiles } from './parts';
 import { Icon } from './icons';
-import { ClaimPanel } from './claim-panel';
+import { ClaimPanel, DelegatedCharges } from './claim-panel';
 import { ClaimsTable } from './claims-table';
 import { AgentStrip, PrepareNativeWork } from './proposals';
 import { SpendRequests } from './requests';
@@ -58,6 +58,7 @@ export function Claims({ state, reload, id, query, creating, onCreating, onNewCl
     ]} />
     {state.actor.roles.employee && <AgentStrip proposals={proposals} reload={reload} currency={state.business.currency} idle={<><strong>Agents:</strong> nothing prepared for you right now. An agent with your key turns receipts into draft claims here for you to accept; it never submits, approves or pays. <a href="#/settings">Agent keys</a></>} />}
     <PrepareNativeWork state={state} reload={reload} />
+    <DelegatedCharges state={state} reload={reload} />
     {shown.length
       ? <ClaimsTable claims={shown} selected={open} view="claims" label="Claims" foot={<>
           <span>Showing {shown.length} of {plural(scoped.length, 'claim')}{query ? ` matching “${query.trim()}”` : ''}</span>

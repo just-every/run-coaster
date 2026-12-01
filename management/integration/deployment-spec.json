@@ -574,6 +574,12 @@
       "name": "0093_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0094_card_classification_grants.sql",
+      "sha256": "1df8333bd2a1feb8ebde87e2787737e671e1d56cfb8c1f4cf4c20aab3fa2b740",
+      "sql": "-- Both consent and withdrawal are numbered, portable history. A new grant gets\n-- its own ID, so a delayed revocation cannot end a later grant.\nCREATE INDEX c_classification_grant_holder ON c_events(actor_email)\n WHERE action='card-classification-granted';\nCREATE UNIQUE INDEX c_classification_revoked_grant ON c_events(json_extract(detail,'$.grant'))\n WHERE action='card-classification-revoked';\nCREATE VIEW c_live_classification_grants AS\n SELECT json_extract(e.detail,'$.grant') AS id, e.actor_email AS holder,\n        json_extract(e.detail,'$.delegate') AS delegate, json_extract(e.detail,'$.program') AS program\n FROM c_events e\n WHERE e.action='card-classification-granted' AND NOT EXISTS (\n   SELECT 1 FROM c_events r WHERE r.action='card-classification-revoked'\n     AND json_extract(r.detail,'$.grant')=json_extract(e.detail,'$.grant')\n );\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

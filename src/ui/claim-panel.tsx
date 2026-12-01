@@ -3,7 +3,7 @@ import { AccountingCorrections } from './accounting-corrections';
 import { PerDiemBreakdown } from './per-diem';
 import { useCallback, useEffect, useState } from 'react';
 import { amount, apiHref, call, claimNumber, day, exceptionWords, fileBase64, money, moment, plural, rate, type D } from './api';
-import { Badge, Details, Empty, Field, Form, Warning } from './parts';
+import { Badge, Details, Empty, Field, Form, Section, Warning } from './parts';
 import { Icon } from './icons';
 import { ItemForm } from './item-form';
 import { CodingSuggestions } from './automatic-coding';
@@ -49,6 +49,34 @@ function merchantLine(item: D, currency: string) {
   if (item.kind === 'stipend') return `${item.merchant} · ${item.description}`;
   const capped = item.claimed_minor ? ` · claimed ${money(item.claimed_minor, currency)}, capped by allowance` : '';
   return (item.sales_tax_minor ? `${item.merchant} · ${money(item.sales_tax_minor, currency)} sales tax` : item.merchant) + capped;
+}
+
+function ClassifyButton({ claimId, version, item, onChanged, onError }: {
+  claimId: string; version: number; item: D; onChanged: () => Promise<unknown>; onError: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const label = item.card_personal ? 'Mark business' : 'Mark personal';
+  return <button className="button small" disabled={busy} aria-label={`${label} ${item.merchant}`} onClick={async () => {
+    setBusy(true);
+    try { await call(`claims/${claimId}/items/classify`, { version, item: item.id, personal: !item.card_personal }); await onChanged(); }
+    catch (e) { onError((e as Error).message); }
+    finally { setBusy(false); }
+  }}>{label}</button>;
+}
+
+export function DelegatedCharges({ state, reload }: { state: D; reload: () => Promise<D> }) {
+  const [error, setError] = useState('');
+  const charges: D[] = state.cardClassification.charges;
+  if (!charges.length && !error) return null;
+  return <Section title="Card charges you can classify" label="Card charges you can classify">
+    <ul className="ruled-list">{charges.map(item => <li className="job" key={item.id}>
+      <div><strong>{item.merchant} · {money(item.amount_minor, item.currency)}</strong>
+        <p className="muted">{state.names[item.holder] ?? item.holder} · {item.issuer} · {day(item.spent_on)} · {item.card_personal ? 'Personal' : 'Business'}</p></div>
+      <ClassifyButton claimId={item.claim_id} version={item.version} item={item} onChanged={async () => { setError(''); await reload(); }}
+        onError={message => { setError(message); void reload(); }} />
+    </li>)}</ul>
+    {error && <p role="alert">{error}</p>}
+  </Section>;
 }
 
 /** One claim in the panel, as the pick's exception panel: who and how much, the red banner for a return or a policy
@@ -135,7 +163,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
           {(flags.length > 0 || editable) && <span className="line-extra">
             {flags.map((f: D) => <Warning key={f.code}>{exceptionWords[f.code] ?? f.code}</Warning>)}
             {flags.length > 0 && item.explanation && <span className="explanation">Explanation: {item.explanation}</span>}
-            {editable && <span className="line-actions">{item.card_liability === 'individual' && !state.actor.delegate && <button className="button small" aria-label={`${item.card_personal ? 'Mark business' : 'Mark personal'} ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/classify`, {version:claim.version,item:item.id,personal:!item.card_personal}); await done(); } catch (e) { setError((e as Error).message); } }}>{item.card_personal ? 'Mark business' : 'Mark personal'}</button>}{item.kind !== 'stipend' && <button className="button small" onClick={() => setEditing(item.id)} aria-label={`Change ${item.merchant}`}>Change</button>}{!item.card_charge_id && <button className="button small" aria-label={`Remove ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/remove`, { version: claim.version, item: item.id }); await done(); } catch (e) { setError((e as Error).message); } }}>Remove</button>}</span>}
+            {editable && <span className="line-actions">{item.card_liability === 'individual' && !state.actor.delegate && <ClassifyButton claimId={claim.id} version={claim.version} item={item} onChanged={done} onError={setError} />}{item.kind !== 'stipend' && <button className="button small" onClick={() => setEditing(item.id)} aria-label={`Change ${item.merchant}`}>Change</button>}{!item.card_charge_id && <button className="button small" aria-label={`Remove ${item.merchant}`} onClick={async () => { try { await call(`claims/${claim.id}/items/remove`, { version: claim.version, item: item.id }); await done(); } catch (e) { setError((e as Error).message); } }}>Remove</button>}</span>}
           </span>}
         </li>;
       })}</ul> : <Empty title="No expenses yet">{editable ? 'Add each expense with its receipt; mileage is priced at the rate for its date.' : null}</Empty>}
