@@ -207,6 +207,17 @@
         "No Coaster member email, claim, receipt, expense, bank number or card number is sent. Only provider account identifiers, type and last four are retained; no returned names or balances. Execution custody is excluded from archives."
       ],
       "adapters": []
+    },
+    {
+      "id": "purse-invoice-inbox",
+      "required": false,
+      "requiredWhen": "The owner configures the company Purse invoice inbox (PURSE_INBOX_URL, PURSE_INBOX_ADDRESS, PURSE_SENDER_ADDRESS, PURSE_INBOX_SIGNING_KEY) and an employee sends a draft expense's original to it",
+      "why": "A supplier invoice entered as an expense is forwarded to the company's Purse inbox to be paid there, and leaves reimbursement. An original already on another claim for reimbursement is refused.",
+      "data": [
+        "Signed SendGrid Inbound Parse multipart POST to the configured HTTPS inbox only, redirects refused: the sender and inbox addresses, a fixed subject and text, the delivery id, and the original invoice file's name, media type and bytes",
+        "No claim, employee, amount, comment or other expense data; Coaster keeps only the acknowledged Purse record id and link"
+      ],
+      "adapters": []
     }
   ],
   "env": [],

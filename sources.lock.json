@@ -1328,7 +1328,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "854a1e633b6872af5b6c2e41462d7c5a02c8dda3b146d50c25016c7213ebcf19",
+      "sha256": "f02122e7a579e04a2dce8ed864a28708b90673635cccaae4de7aaccab772f0c4",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2120,7 +2120,7 @@
       "executable": false
     },
     "src/coaster/purse.ts": {
-      "sha256": "c73015389390794ee22b468b30e0624ce5c602df830d803aef2bfc4f13d90e3a",
+      "sha256": "21cf9c3ac4909b0abd1a8a78a6fa01009a6681231527f2b0ec7daa0ea2cf38ef",
       "executable": false
     },
     "src/coaster/receipt-image-alignment.ts": {

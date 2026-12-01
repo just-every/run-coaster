@@ -9,6 +9,11 @@ import { now, requireThat, uid, type Actor, type Data } from './types';
 type Delivery = { item_id: string; claim_id: string; receipt_id: string; sha256: string; merchant: string; amount_minor: number;
   destination_hash: string; delivery_id: string; attempt: number; status: 'sending' | 'retry' | 'sent'; purse_id: string | null; purse_link: string | null };
 
+/** No other non-draft, unrejected claim holds this original, and no reimbursement batch has reserved it. */
+const notReimbursable = `NOT EXISTS(SELECT 1 FROM c_items i JOIN c_receipts r ON r.id=i.receipt_id JOIN c_claims c ON c.id=i.claim_id
+    WHERE r.sha256=? AND i.claim_id<>? AND c.status NOT IN ('draft','rejected'))
+  AND NOT EXISTS(SELECT 1 FROM c_reimbursement_keys WHERE key=?)`;
+
 export async function purseHandoffs(db: D1Database, claimId: string) {
   const { results } = await db.prepare('SELECT item_id,merchant,amount_minor,status,purse_id,purse_link FROM c_purse_handoffs WHERE claim_id=? ORDER BY rowid')
     .bind(claimId).all<Pick<Delivery, 'item_id' | 'merchant' | 'amount_minor' | 'status' | 'purse_id' | 'purse_link'>>();
@@ -46,10 +51,14 @@ export async function sendToPurse(env: Bindings, actor: Actor, claimId: string, 
     ? db.prepare("UPDATE c_purse_handoffs SET attempt=?,status='sending' WHERE item_id=?").bind(attempt, itemId)
     : db.prepare(`INSERT INTO c_purse_handoffs(item_id,claim_id,receipt_id,sha256,merchant,amount_minor,destination_hash,delivery_id,attempt,status)
       VALUES(?,?,?,?,?,?,?,?,?,'sending')`).bind(itemId, claimId, receipt.id, receipt.sha256, receipt.merchant, receipt.amount_minor, destination, deliveryId, attempt);
-  const available = previous ? current(previous.attempt) : {
+  // The same original on another claim that can be or has been reimbursed must not also become a Purse payable.
+  const unpaid: Sql = { sql: notReimbursable, params: [receipt.sha256, claimId, 'receipt:' + receipt.sha256] };
+  const available = previous ? all(current(previous.attempt), unpaid) : all({
     sql: 'NOT EXISTS(SELECT 1 FROM c_purse_handoffs WHERE item_id=? OR sha256=?)', params: [itemId, receipt.sha256],
-  };
+  }, unpaid);
   if (!previous) requireThat(!await db.prepare('SELECT 1 FROM c_purse_handoffs WHERE sha256=?').bind(receipt.sha256).first(), 'This original already has a Purse handoff', 409);
+  requireThat(await db.prepare(`SELECT ${notReimbursable} AS ok`).bind(...unpaid.params).first<number>('ok'),
+    'This original is on another expense claim for reimbursement; it cannot also be sent to Purse', 409);
   requireThat(!previous || previous.receipt_id === receipt.id, 'The original attachment changed', 409);
   await commit(db, all(auth, claimState(claimId, claim.version, ['draft']), available), [reservation, claimTotal(db, claimId)]);
 
