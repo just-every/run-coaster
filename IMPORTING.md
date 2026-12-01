@@ -169,6 +169,34 @@ retires the erased person's import records, so undo and reimport cannot restore
 their identity. Configuration: at most 500 rows of each kind, 20 managers per
 chain, within the 8 MB request limit.
 
+# Expense history from Sage Expense Management
+
+In Sage Expense Management (formerly Fyle), an admin selects the expenses in
+**Business Expenses**, then chooses **Export → CSV → Custom export
+configuration**. Include column headers and use one row per expense with dates
+formatted as `MM/DD/YYYY`. Select the fields below and set their column
+headers to these names in the export configuration. Download the CSV from the
+export email and upload it directly. [Sage's export instructions](https://www.fylehq.com/help/en/articles/1918176-exporting-expenses-from-sage-expense-management)
+
+| Required header | Sage field |
+| --- | --- |
+| `Expense ID` | The individual expense ID |
+| `Date of Spend` | The transaction date (Spent On) |
+| `Employee Email` | The expense owner's email |
+| `Merchant` | The expense merchant. Values may be blank for mileage or per diem. |
+| `Amount`, `Currency` | The expense amount and its matching currency code. Use a decimal amount and a three-letter currency code. |
+
+You can also include `Purpose`, `Category`, `Report Number` and `State`.
+Keep the Sage expense IDs to deduplicate overlapping exports.
+
+In Coaster, open **Move in → Expense history from Sage Expense Management**.
+Choose the file, select the date format, and click **Preview Sage export**.
+Resolve any row errors, then click **Import**. The CSV and expenses are kept
+as read-only history. Re-uploading the same file adds no expenses, and **Undo
+import** is available in **Imports**. The CSV flow brings in expense history
+without creating claims, payments or receipt attachments. Each file can hold
+up to 2 MB and 2,000 expenses.
+
 # Statement file import (OFX, QFX and CSV credit-card statements)
 
 Statement file import brings a credit-card statement you downloaded into Coaster

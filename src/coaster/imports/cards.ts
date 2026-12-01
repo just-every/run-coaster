@@ -1,11 +1,13 @@
 import { canonicalJson, sha256, type Diagnostic, type ImportMapping, type SourceBundle, type SourceRecord } from '../../modules/import-kit/src/d1/index';
 import { parseCsv } from './csv';
+import { SAGE_EXPENSE_PROFILE } from './sage';
+import { refuseConcurFinancialData } from './concur-custody';
 import { day, DATE_FORMATS, minor } from './expensify';
 import { receiptBytes } from '../claims';
 import { Fault, requireThat, type Data } from '../types';
 import type { FxConversion, FxResolver } from '../fx';
 
-type Profile = { label: string; id: string; date: string; employee: string; merchant: string; amount: string; currency: string; memo: string; category: string; gl: string; receipt: string; report?: string; approver?: string };
+type Profile = { label: string; id: string; date: string; employee: string; merchant: string; amount: string; currency: string; memo: string; category: string; gl?: string; receipt?: string; report?: string; approver?: string; status?: string };
 
 /** Card transactions from Ramp, Brex and Navan CSV exports come in as read-only history with their receipts and coding
  * (MOVE-004). Each profile names the columns that tool's transaction export uses (IMPORTING.md); the fixtures are
@@ -22,10 +24,11 @@ export const EMBURSE_SOURCES = {
   chromeriver: { label: 'Chrome River', id: 'Line Item ID', report: 'Report ID', date: 'Transaction Date', employee: 'Employee Email', approver: 'Approver Email', merchant: 'Merchant', amount: 'Amount', currency: 'Currency', memo: 'Business Purpose', category: 'Expense Type', gl: 'GL Account', receipt: 'Receipt File' },
   abacus: { label: 'Abacus', id: 'Expense ID', report: 'Report ID', date: 'Date', employee: 'User Email', approver: 'Approver Email', merchant: 'Merchant', amount: 'Amount', currency: 'Currency', memo: 'Description', category: 'Category', gl: 'GL Code', receipt: 'Receipt File' },
 } as const satisfies Record<string, Profile>;
-export const HISTORY_SOURCES: Record<string, Profile> = { ...CARD_SOURCES, ...EMBURSE_SOURCES };
-export type CardSource = keyof typeof CARD_SOURCES | keyof typeof EMBURSE_SOURCES;
+const EXPENSE_SOURCES = { ...EMBURSE_SOURCES, sage: SAGE_EXPENSE_PROFILE };
+export const HISTORY_SOURCES: Record<string, Profile> = { ...CARD_SOURCES, ...EXPENSE_SOURCES };
+export type CardSource = keyof typeof CARD_SOURCES | keyof typeof EXPENSE_SOURCES;
 const REQUIRED = ['id', 'date', 'employee', 'merchant', 'amount', 'currency'] as const;
-const OPTIONAL = ['memo', 'category', 'gl', 'receipt', 'report', 'approver'] as const;
+const OPTIONAL = ['memo', 'category', 'gl', 'receipt', 'report', 'approver', 'status'] as const;
 
 /** Plan input for import-kit: one record per charge, the export and each receipt file kept as originals; diagnostics
  * that block commit. Refunds and credits come in as negative amounts. */
@@ -46,8 +49,13 @@ export async function cardSource(source: CardSource, raw: unknown, filename: unk
   const { headers, rows } = parseCsv(raw);
   const missing = REQUIRED.filter(k => !headers.includes(profile[k])).map(k => profile[k]);
   requireThat(!missing.length, `The ${profile.label} CSV is missing required columns: ${missing.join(', ')}`);
-  requireThat(rows.length <= 2000, 'Import at most 2,000 charges per file');
+  requireThat(rows.length <= 2000, `Import at most 2,000 ${noun}s per file`);
   const bytes = new TextEncoder().encode(raw), artifactHash = sha256(bytes), known = new Set<string>([...REQUIRED, ...OPTIONAL].flatMap(k => profile[k] ?? []));
+  if (source === 'sage') {
+    requireThat(bytes.length <= 2_000_000, 'Choose the Sage Expense Management CSV (at most 2 MB)');
+    requireThat(rows.length > 0, 'The Sage Expense Management CSV has no expenses');
+    refuseConcurFinancialData(rows.map(r => headers.map(h => r[h])), headers, false);
+  }
   const diagnostics: Diagnostic[] = [], charges = new Map<string, Data>(), used = new Set<string>(), credits: string[] = [];
   const ignored = headers.filter(h => !known.has(h));
   if (ignored.length) diagnostics.push({ severity: 'warning', code: 'IGNORED_COLUMNS', message: `Columns kept in the original file but not mapped: ${ignored.join(', ')}` });
@@ -78,7 +86,9 @@ export async function cardSource(source: CardSource, raw: unknown, filename: unk
     charges.set(id, { payload: r, location, value: {
       source, label: `${profile.label} ${noun} ${id}`, transactionId: id, employee, date: when, merchant: at(profile.merchant), amountMinor: conversion?.amount_minor ?? amount, currency,
       originalAmount: amountText, originalCurrency, ...conversion,
-      memo: at(profile.memo), category: at(profile.category), glCode: at(profile.gl), ...(card ? { card: true } : { emburse: true, report: at(profile.report), approver }),
+      memo: at(profile.memo), category: at(profile.category), glCode: at(profile.gl),
+      ...(card ? { card: true } : { ...(source in EMBURSE_SOURCES ? { emburse: true } : {}), report: at(profile.report), approver }),
+      ...(profile.status ? { status: at(profile.status) } : {}),
       receipt: receipt ? { name: receipt.name, sha256: receipt.sha, size: receipt.bytes.length, mediaType: receipt.media } : null,
     } });
   }

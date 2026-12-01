@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "a452e4c957a4fd19f2a427c7968cd4c0f672e05d2c9ec2cf00825bab21f6bcbc",
+      "sha256": "cdcefb411f3a55822cfe9bf85b97e091b77b761804ded1d518604e7f726942c4",
       "executable": false
     },
     "LICENSE": {
@@ -1816,7 +1816,7 @@
       "executable": false
     },
     "src/coaster/imports/cards.ts": {
-      "sha256": "4893f43c3a8cc3350654354a7f4ba6453c58b9b69672f2db7ca519799c97e4ec",
+      "sha256": "b5c3f6764d6cb78d620d46d336c33ba515d1025c78c80c80431d316c6d11a44e",
       "executable": false
     },
     "src/coaster/imports/carry.ts": {
@@ -1873,6 +1873,10 @@
     },
     "src/coaster/imports/redaction.ts": {
       "sha256": "f40fbeed9c78402c378c775693f29597a55927f93bfac6eb1199cf778bb75b3f",
+      "executable": false
+    },
+    "src/coaster/imports/sage.ts": {
+      "sha256": "da34b5a2542e17df4d524696659096e7d2d957a29b89704e76964140426bd5e0",
       "executable": false
     },
     "src/coaster/imports/target.ts": {
@@ -4912,7 +4916,7 @@
       "executable": false
     },
     "src/ui/card-history.tsx": {
-      "sha256": "1a38691495c2999adf3d4979accd45e3873365e3b5c80b48836195072837a230",
+      "sha256": "f38f645120a8fa32ad08eda6ef49f4dcbb3150490e3eb9fef77145d1661950e4",
       "executable": false
     },
     "src/ui/card-reconciliation.tsx": {
@@ -5000,7 +5004,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "85dbab05cb12a2953f1153adb3232acd18b5fab71731d521e39c25cc3625ff9b",
+      "sha256": "de4dd35784dca6da1e6f5446b1ce47331b1f76bd726f8f78d6fe63a33f9ae1d9",
       "executable": false
     },
     "src/ui/parts.tsx": {
@@ -5373,6 +5377,10 @@
     },
     "tests/coaster-receipt-signals.test.mjs": {
       "sha256": "d0d680a74dea24a36129a4e529d0bd636588da6a6e4468367c7bc153d5f26542",
+      "executable": false
+    },
+    "tests/coaster-sage-import.test.mjs": {
+      "sha256": "881c216ef1a52fd1958c32c9f7386782cef027de0d2d51967dc55a5d498ccdc5",
       "executable": false
     },
     "tests/coaster-statements.test.mjs": {
@@ -7425,6 +7433,10 @@
     },
     "tests/fixtures/receipts/uber.png": {
       "sha256": "81d333cf239a2e12022b9adb0ce05df33999db5edd41dd9fcea69f63d294a699",
+      "executable": false
+    },
+    "tests/fixtures/sage-business-expenses.csv": {
+      "sha256": "580c0652f9175bbd2125a567ec7e44bc05d78a9aeef8aebfcc7c9db5c844cd3f",
       "executable": false
     },
     "tests/fixtures/statements/bank.ofx": {
