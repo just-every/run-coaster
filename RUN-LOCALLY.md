@@ -9,6 +9,22 @@ the exact pnpm version declared in `package.json` when it is missing, using
 `$HOME/.rer/pnpm`; no global pnpm installation or sudo is needed.
 Package-mode seeds pin an exact `@runeditrun/rer` devDependency. The checkout's `OPERATIONS.json` argv and `package.json` aliases select the version that `rer VERB` runs.
 
+## When the pinned runtime download fails
+
+If the download host is unreachable but the npm registry works, activate
+the launcher and run the command with both exact runtime pins on PATH:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- rer dev
+```
+
+Run this from the same checkout after a failed launch. The runner reuses any
+completed install or setup steps. Use the same npm prefix for `pnpm typecheck`,
+`rer verify`, or other project commands if the pinned tools are unavailable
+in your shell. If you change the pins, take the corresponding versions from
+`engines.node` and `packageManager` in `package.json`.
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs

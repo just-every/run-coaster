@@ -10,27 +10,23 @@ Source code: [just-every/run-coaster](https://github.com/just-every/run-coaster)
 
 ## Run it locally
 
-Install the `rer` command, then start Coaster (the same two lines as the run site's [Run page](https://run-coaster.com/run)):
+From a Git checkout of this repository, install the `rer` launcher and run:
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh
-rer dev just-every/run-coaster
-```
-
-The installer brings its own Node when you have no Node 22 or later and changes no shell settings: if its last line puts `rer` on your PATH, run that line before the second. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-coaster` does both in one line. To set Coaster up without starting it, use `setup` in place of `dev`.
-
-To start it again later, run `cd run-coaster && rer dev`.
-This edition is runnable after composition. From the composed edition's
-checkout root, `rer dev` alone launches it for review: it installs pinned
-dependencies, sets up a local owner on a free port, starts the real app and
-prints `RER_READY` and a sign-in link. To install for a real owner, run the
-verbs yourself:
-
-```sh
-rer install
-rer setup --owner-email you@example.com
+export PATH="$HOME/.local/bin:$PATH"
 rer dev
 ```
+
+Run `rer dev` from the checkout you are adapting. It installs pinned
+dependencies, creates a local review owner, and starts that checkout. For
+a quick look at the published seed without a checkout, use
+`rer dev just-every/run-coaster` instead. To prepare a local installation for
+a real owner, see [Run it locally](RUN-LOCALLY.md#install-for-a-real-owner).
+
+If the runner cannot download the pinned Node or pnpm, follow the
+[npm-registry fallback](RUN-LOCALLY.md#when-the-pinned-runtime-download-fails)
+and retry in the same checkout.
 
 `rer demo` opens a throwaway copy signed in as the owner, with Tallgrass Outdoor
 Co.'s sample claims, and deletes it when it stops; [DEMO.md](DEMO.md) covers
@@ -51,8 +47,8 @@ or acquisition fails, the command reports a repair invocation in this form:
 Help, check, describe, doctor and stop do not select or acquire Node.
 
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
-Open that URL on this computer: the app opens signed in as the owner and
-finishes first-run setup at `/setup`. Treat the line as a credential.
+Open that URL on this computer to sign in as the owner and complete the
+first-run form at `/setup`. Treat the line as a credential.
 `dev --as PERSONA` starts as a persona or signed out; `dev --login` prints
 the outbox instead: follow its newest ordinary sign-in link. Until first-run
 completion is stored durably, app routes send the signed-in owner to `/setup`;
@@ -78,34 +74,23 @@ first if it should be restored, and import only into an empty destination.
 Queue waits report immediately with a reason and numeric one-based position,
 then refresh about every 15 seconds while waiting. Package mode has no queue status command; a waiting command reports its live position.
 
-Use the setup prompt instead of `--owner-email` when entering the real owner
-mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. With `dev --login`, open the outbox it prints, choose
-the newest ordinary sign-in message and follow its link. No external email is
-sent. `dev` serves
-live editing with HMR and stays in the foreground on its first invocation; a
-compatible repeated invocation reuses the server and exits. Stop `dev` with
-`rer dev --stop` or Ctrl-C, and stop `preview` with
-`rer preview --stop` before build or verification.
+Stop development with `rer dev --stop` or Ctrl-C in a foreground
+terminal. Stop preview with `rer preview --stop` before build or verification.
 
 ```sh
+rer check
+pnpm typecheck
 rer verify
-rer reset --yes
-rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
-rer deploy
-rer describe
 ```
 
-`verify` ends by loading each public page of the production build in Chromium to
-prove its sections hydrate as separate units (`src/base/hydration/README.md`); run
-`pnpm exec playwright install chromium` once on a new machine.
+`rer verify` builds the app and run site, type-checks, and runs the site,
+HTTP and browser suites. Install Chromium once with
+`pnpm exec playwright install chromium` before running the browser suite.
 
-Reset is destructive local cleanup. Import requires an empty destination and
-explicit confirmation. Use `rer describe` to inspect the
-checkout's actual commands and flags. The maintained pins are Node 22.20.0 and
-pnpm 10.12.4. Read `RUN-LOCALLY.md` for data custody, deploy requirements and
-remote-transfer support.
+Use `rer describe` to inspect the checkout's commands and flags. The
+maintained pins are Node 22.20.0 and pnpm 10.12.4. Read
+[Run it locally](RUN-LOCALLY.md) for local data custody and installation
+options.
 
 ## What Coaster does
 
