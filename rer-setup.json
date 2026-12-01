@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "title": "Foundation",
+  "title": "Coaster",
   "groups": [
     {
       "id": "application",
@@ -30,7 +30,7 @@
       "help": "The name shown in your new application.",
       "kind": "text",
       "required": true,
-      "default": "Foundation",
+      "default": "Coaster",
       "group": "application"
     },
     {
@@ -44,7 +44,7 @@
     {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
-      "help": "Sign-in links for this address appear in the local development outbox; no email is sent.",
+      "help": "Use rer dev to sign in as the local owner; local setup sends no external email.",
       "kind": "email",
       "required": true,
       "prefill": "account-email",

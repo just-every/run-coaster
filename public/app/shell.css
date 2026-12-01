@@ -5,8 +5,8 @@
 .rail { display: flex; flex-direction: column; min-height: 100vh; padding: 20px 14px 22px 8px; border-right: 1px solid var(--app-hairline); background: #fff; }
 .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
 .app a.brand { text-decoration: none; }
-.brand-mark { width: 44px; height: 44px; }
-.brand-name { position: relative; font: 800 36px/1 var(--font-head); letter-spacing: -.045em; white-space: nowrap; }
+.brand-mark { flex: none; width: 44px; height: 44px; }
+.brand-name { position: relative; font: 800 36px/1 var(--font-head); letter-spacing: -.045em; overflow-wrap: anywhere; }
 /* Base marks local and demo copies with a suffix on [data-rer-name]; it sits as a small tag under the wordmark. */
 .brand-name::after { position: absolute; right: 0; top: 100%; margin-top: 2px; padding: 1px 7px; border-radius: 999px; background: var(--app-active); color: var(--app-active-ink); font: 600 13px/16px var(--font-body); letter-spacing: .02em; }
 .rail .brand { margin: 2px 0 40px 20px; }

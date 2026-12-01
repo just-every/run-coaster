@@ -1,0 +1,20 @@
+{
+  "business": {
+    "name": "Juniper Legal",
+    "currency": "CAD",
+    "timezone": "America/Toronto",
+    "receiptThreshold": "25.00"
+  },
+  "categories": {
+    "disbursements": {
+      "name": "Hearing and Mediation Disbursements",
+      "accountCode": "6240",
+      "taxCode": "DISB"
+    },
+    "office": {
+      "name": "Office Supplies",
+      "accountCode": "6500",
+      "taxCode": "HST"
+    }
+  }
+}

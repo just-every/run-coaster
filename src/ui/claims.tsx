@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { branding } from '../branding';
 import { call, claimNumber, money, plural, type D } from './api';
 import { Choice, Empty, Field, Form, PageHead, Tiles } from './parts';
 import { Icon } from './icons';
@@ -15,13 +16,17 @@ import { go, oldestWaiting, waitingFor } from './app';
 export type ViewProps = { state: D; reload: () => Promise<D>; id?: string; query: string };
 
 const sum = (claims: D[]) => claims.reduce((n, c) => n + c.total_minor, 0);
-/** A claim matches the top bar's search on its number, title or person. */
-export const matches = (c: D, query: string) => `${claimNumber(c.number)} ${c.title} ${c.employee_name}`.toLowerCase().includes(query.trim().toLowerCase());
+/** Search only the claims the workspace already authorized for this person. */
+export function matches(c: D, query: string) {
+  const term = query.trim().toLowerCase();
+  return `${claimNumber(c.number)} ${c.title} ${c.employee_name}`.toLowerCase().includes(term)
+    || c.category_names?.some((name: string) => name.toLowerCase().includes(term));
+}
 
 function NewClaim({ reload, onClose }: { reload: () => Promise<D>; onClose: () => void }) {
   return <Side className="side" label="New claim">
     <div className="panel-head"><h2>New claim</h2><button type="button" className="panel-close button-reset" onClick={onClose} data-tooltip="Close new claim" aria-label="Close new claim"><Icon name="cross" /></button></div>
-    <p className="panel-date">Name it for the trip or project, then add each expense with its receipt.</p>
+    <p className="panel-date">{branding.newClaimHelp ?? 'Name it for the trip or project, then add each expense with its receipt.'}</p>
     <Form label="Start claim" className="record-form-inline" onSubmit={async v => { const claim = await call('claims', { title: v.title }); await reload(); onClose(); go('claims', claim.id); }} secondary={<button type="button" className="button" onClick={onClose}>Cancel</button>}>
       <Field label="Claim title" name="title" placeholder="Denver client trip" autoFocus />
     </Form>

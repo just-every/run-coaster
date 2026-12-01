@@ -17,7 +17,7 @@ with `actingFor`.
 
 | Route | Who | Does |
 |---|---|---|
-| `GET state` | anyone in Coaster | Their workspace: business, categories, the claims they may see, their proposals and agent keys; batches for finance and auditors. An auditor sees every submitted claim and changes nothing. |
+| `GET state` | anyone in Coaster | Their workspace: business, categories, the claims they may see (including each claim’s `category_names`), their proposals and agent keys; batches for finance and auditors. An auditor sees every submitted claim and changes nothing. |
 | `GET receipt-inbox` | employee or their live Submit-only/Full delegate | Private originals, reader/lifecycle history, cash drafts and current expense attachment. |
 | `POST receipt-inbox/:id/attach` `{expectedSequence, claimId, itemId, version}` | its employee or their live Submit-only/Full delegate | Attach an active unattached original to an unreceipted purchase on their own draft or returned claim; the shown notice explains receipt sharing on submission. |
 | `POST receipt-inbox/:id/detach` `{expectedSequence, claimId, itemId, version}` | same | Detach from the editable expense; keep the original and earlier submitted evidence. Both routes append private lifecycle history and advance the claim version. |

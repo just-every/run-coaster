@@ -2,7 +2,7 @@ import { Desktop } from './desktop';
 import { ProviderCosts } from './provider-costs';
 import { CaptureWindow } from './capture-window';
 import { WorkflowEditor } from './workflow-editor';
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { amountText, call, day, money, moment, rate, today, type D } from './api';
 import { Badge, Empty, Field, Form, PageHead, Section } from './parts';
 import { Work } from './shell';
@@ -28,6 +28,8 @@ import { ReceiptReadingSettings } from './receipt-reading';
 import { ReceiptEmailSettings } from './receipt-email';
 import type { ViewProps } from './claims';
 
+const OTHER_ZONE = 'other';
+
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const US_ZONES = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']].map(([value, label]) => ({ value, label: `${label} (${value})` }));
@@ -40,21 +42,28 @@ export function Settings({ state, reload }: ViewProps) {
   const saved = async (message: string) => { setNotice(message); await reload(); };
   const managers = state.members.filter((m: D) => m.is_manager && m.active);
   const mileageNow = b?.mileage_rates.filter((r: D) => r.effective_from <= today()).at(-1);
-  const zones = b && !US_ZONES.some(z => z.value === b.timezone) ? [...US_ZONES, { value: b.timezone, label: b.timezone }] : US_ZONES;
+  const savedZone = b?.timezone ?? 'America/Chicago';
+  const customZone = !US_ZONES.some(z => z.value === savedZone);
+  const [zoneChoice, setZoneChoice] = useState(customZone ? OTHER_ZONE : savedZone);
+  const zones = [...US_ZONES, { value: OTHER_ZONE, label: 'Other IANA time zone' }];
   return <Work className="settings">
     <PageHead title="Settings" line={owner ? b ? `${b.name} · ${b.currency} · ${b.timezone}${mileageNow ? ` · mileage ${rate(mileageNow.rate_thousandths, b.currency)} a mile` : ''}` : 'Name the business first; categories and people follow.' : auditorOnly ? 'History and audit packs. Auditors read every record and change nothing.' : 'Your agent keys. The owner manages the business, categories and people.'} />
     <p className="notice" role="status" aria-live="polite">{notice}</p>
     <div className="cards">
     <div className="cards-2">
     {admin && <Section title="Business" className="business">
-      <Form label="Save business" onSubmit={async v => { await call('settings/business', v); await saved('Business saved.'); }}>
+      <Form label="Save business" onSubmit={async ({ timezone, otherTimezone, ...v }) => {
+        await call('settings/business', { ...v, timezone: timezone === OTHER_ZONE ? otherTimezone.trim() : timezone });
+        await saved('Business saved.');
+      }}>
         <Field label="Business name" name="name" defaultValue={b?.name} />
         <Field label="Currency" name="currency" defaultValue={b?.currency ?? 'USD'} maxLength={3} hint="Fixed once claims exist" />
         <Field label="ECB currency conversion" name="fxEnabled" type="checkbox" required={false} defaultValue={b?.fx_enabled === 1} />
         <p className="muted field-wide">Use the ECB reference rate, not your card’s rate, for foreign-currency purchases and imports. Coaster reads a fixed public European Central Bank rate file with a GET request; no expense, receipt or employee data is sent. Each conversion keeps its rate, date and source. Employees can enter a rate by hand when conversion is off or a reference rate is unavailable; the approver sees its source.</p>
-        <Field label="Time zone" name="timezone" defaultValue={b?.timezone ?? 'America/Chicago'} options={zones} />
+        <Field label="Time zone" name="timezone" defaultValue={customZone ? OTHER_ZONE : savedZone} onChange={(e: ChangeEvent<HTMLSelectElement>) => setZoneChoice(e.target.value)} options={zones} />
+        {zoneChoice === OTHER_ZONE && <Field label="IANA time zone" name="otherTimezone" maxLength={64} defaultValue={customZone ? savedZone : ''} placeholder="America/Toronto" />}
         <Field label="Company per diem per day" name="perDiem" inputMode="decimal" required={false} defaultValue={b?.per_diem_minor ? amountText(b.per_diem_minor) : ''} hint="Optional company flat daily rate; published government location rates remain available" />
-        <Field label="Receipts required above" name="receiptThreshold" inputMode="decimal" required={false} defaultValue={b ? b.receipt_threshold_minor ? amountText(b.receipt_threshold_minor) : '' : '75.00'} hint="$75 is the IRS documentary-evidence line; lodging always needs a receipt. Leave empty to require one for every purchase" />
+        <Field label="Receipts required above" name="receiptThreshold" inputMode="decimal" required={false} defaultValue={b ? b.receipt_threshold_minor ? amountText(b.receipt_threshold_minor) : '' : '75.00'} hint="Enter an amount in the business currency. Lodging always needs a receipt. Leave empty to require one for every purchase." />
         <Field label="Spend request needed above" name="preapprovalThreshold" inputMode="decimal" required={false} defaultValue={b?.preapproval_threshold_minor == null ? '' : amountText(b.preapproval_threshold_minor)} hint="Expenses over this need an approved spend request; leave empty to turn it off" />
         <Field label="Sales tax account" name="salesTaxAccount" required={false} defaultValue={b?.sales_tax_account ?? ''} hint="Receipts' sales tax posts here on its own accounting line" />
         <Field label="Sales tax code" name="salesTaxCode" required={false} defaultValue={b?.sales_tax_code ?? ''} hint="For example TAX" />

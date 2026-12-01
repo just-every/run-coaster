@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { branding } from '../branding';
 import { actFor, acting, call, type D } from './api';
 import { Claims } from './claims';
 import { Approvals } from './approvals';
@@ -59,7 +60,7 @@ export function App() {
         {current === 'move-in' && <MoveIn {...props} />}
       </>}
       {current === 'settings' && <Settings {...props} />}
-      {current === 'not-found' && <Work><section className="panel"><Empty large title="Page not found">That part of Coaster does not exist or is not open to you. <a href="#/claims">Back to claims</a></Empty></section></Work>}
+      {current === 'not-found' && <Work><section className="panel"><Empty large title="Page not found">That part of {branding.name} does not exist or is not open to you. <a href="#/claims">Back to claims</a></Empty></section></Work>}
     </div>
   </div>;
 }

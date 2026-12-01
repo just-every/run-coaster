@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { branding } from '../branding';
 import { batchNumber, clock, day, initials, type D } from './api';
 import { Icon } from './icons';
 import { Initials } from './parts';
@@ -11,7 +12,7 @@ const roleWords = (actor: D) => {
 };
 
 function Brand() {
-  return <a className="brand" href="/app#/claims"><img className="brand-mark" src="/brand/mark.svg" alt="" /><span className="brand-name" data-rer-name>Coaster</span></a>;
+  return <a className="brand" href="/app#/claims"><img className="brand-mark" src="/brand/mark.svg" alt="" /><span className="brand-name" data-rer-name>{branding.name}</span></a>;
 }
 
 /** The white rail: the mark and wordmark, the destinations with their green marker, who is signed in at its foot.
@@ -20,7 +21,7 @@ export function Rail({ state, nav = [], current }: { state?: D; nav?: Destinatio
   const paid = state?.batches.find((b: D) => b.status === 'reimbursed');
   return <aside className="rail" aria-label="Workspace">
     <Brand />
-    {state && <nav className="nav" aria-label="Coaster">
+    {state && <nav className="nav" aria-label={branding.name}>
       {nav.map(d => <a key={d.view} href={`#/${d.view}`} className={current === d.view ? 'active' : undefined} aria-current={current === d.view ? 'page' : undefined}>
         <Icon name={d.icon} /><span>{d.label}</span>{d.count ? <span className="nav-count" aria-hidden="true" title={`${d.count} waiting`}>{d.count}</span> : null}
       </a>)}
@@ -41,7 +42,7 @@ export function Topbar({ state, query, onSearch, onNewClaim, onActing }: { state
   const choose = (address: string) => { if (menu.current) menu.current.open = false; onActing(address); };
   return <header className="topbar">
     <Brand />
-    <label className="search"><Icon name="search" /><span className="visually-hidden">Search claims</span><input type="search" placeholder="Find a person, claim title or number" value={query} onChange={e => onSearch(e.target.value)} /></label>
+    <label className="search"><Icon name="search" /><span className="visually-hidden">Search claims</span><input type="search" placeholder="Find a person, claim, number or category" value={query} onChange={e => onSearch(e.target.value)} /></label>
     <p className="today" aria-label="Today"><span>{day(now.toISOString())}</span><span>{clock(now)}</span></p>
     {onNewClaim && <button className="button primary" onClick={onNewClaim}><Icon name="plus-circle" />New claim</button>}
     <details className="account-menu" ref={menu}><summary data-tooltip="Account menu" aria-label={`${initials(name)}, signed in as ${state.actor.email}`}><Initials name={name} me /></summary>

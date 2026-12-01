@@ -26,7 +26,8 @@ a real owner, see [Run it locally](RUN-LOCALLY.md#install-for-a-real-owner).
 
 If the runner cannot download the pinned Node or pnpm, follow the
 [npm-registry fallback](RUN-LOCALLY.md#when-the-pinned-runtime-download-fails)
-and retry in the same checkout.
+and retry in the same checkout. If setup fails after starting the app in a
+Linux container, see [the container launch workaround](RUN-LOCALLY.md#when-setup-finishes-but-the-container-cannot-stop-its-helper).
 
 `rer demo` opens a throwaway copy signed in as the owner, with Tallgrass Outdoor
 Co.'s sample claims, and deletes it when it stops; [DEMO.md](DEMO.md) covers
@@ -49,11 +50,10 @@ Help, check, describe, doctor and stop do not select or acquire Node.
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer to sign in as the owner and complete the
 first-run form at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out; `dev --login` prints
-the outbox instead: follow its newest ordinary sign-in link. Until first-run
-completion is stored durably, app routes send the signed-in owner to `/setup`;
-signed-out visitors sign in and return there. Once complete, `/setup` opens the
-app or settings. The local outbox sends no external email.
+Use `rer dev --as PERSONA` or `rer dev --as EMAIL` to open as a persona or an
+invited or active person. The legacy `--login` flag uses the same automatic
+sign-in. Local development sends no external email. Until the owner confirms
+first-run setup, app routes send the signed-in owner to `/setup`.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -83,14 +83,21 @@ pnpm typecheck
 rer verify
 ```
 
-`rer verify` builds the app and run site, type-checks, and runs the site,
-HTTP and browser suites. Install Chromium once with
-`pnpm exec playwright install chromium` before running the browser suite.
+`rer verify` builds the app and run site, type-checks, runs the site, HTTP and
+browser suites, then checks the production build, including hydration and the
+agent door. The verifier installs its browser on first use. To run the
+checkout's browser suite directly, first run
+`pnpm exec playwright install chromium`.
 
 Use `rer describe` to inspect the checkout's commands and flags. The
 maintained pins are Node 22.20.0 and pnpm 10.12.4. Read
 [Run it locally](RUN-LOCALLY.md) for local data custody and installation
 options.
+
+## Make it your own
+
+Follow [Adapt Coaster to a business](ADAPTING.md) for workspace branding,
+expense coding and policy, or run the [Juniper Legal example](examples/juniper-legal/).
 
 ## What Coaster does
 
@@ -106,11 +113,10 @@ proven, `API.md` for the HTTP and agent API and `IMPORTING.md` for the move-in k
 
 ## Foundation notes
 
-This is a technical foundation, not a finished product. It includes Hono,
-TanStack Start, Vite, React, Cloudflare, D1 and real owner/operator
-authentication, with no precreated owner, product domain or background jobs.
-The edition owns its complete product experience and may change its source,
-schema, UI, framework, infrastructure and integration method.
+Coaster is a runnable expense-management edition on Hono, TanStack Start,
+Vite, React and Cloudflare D1. The checkout includes the expense domain, native
+owner and operator authentication, and scheduled jobs. Setup creates the local
+owner for this checkout. The edition owns its source, schema, UI and integrations.
 
 Private HTTP routes and Start functions must authorize native sessions inside
 every server function, including direct transport calls. Route guards alone are

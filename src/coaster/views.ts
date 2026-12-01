@@ -30,16 +30,30 @@ import { annotateLines, recordAttributions, type Line } from './agents/attributi
 
 /** Everything one person's workspace shows, already narrowed to what they may see. */
 export async function workspace(db: D1Database, actor: Actor) {
-  const [claims, members, proposals, keys, batches] = await db.batch([
+  const [claims, members, proposals, keys, batches, categoryRows] = await db.batch([
     db.prepare("SELECT id,number,employee_email,approver_email,on_behalf_of,title,status,revision,version,total_minor,currency,prepared_by,batch_id,created_at,updated_at,EXISTS(SELECT 1 FROM c_revisions w WHERE w.claim_id=c_claims.id AND json_type(w.snapshot,'$.workflow')='object') AS workflow_history,(SELECT submitted_at FROM c_revisions r WHERE r.claim_id=c_claims.id AND r.revision=c_claims.revision) AS submitted_at FROM c_claims ORDER BY number DESC"),
     db.prepare('SELECT member_id,email,name,is_employee,is_manager,is_finance,is_auditor,is_admin,is_card_admin,is_bookkeeper,department_id,may_release,is_contractor,approver_email,active FROM c_members ORDER BY name'),
     db.prepare('SELECT id,kind,agent_label,payload,status,created_at,decided_at,result_id FROM c_proposals WHERE for_email=? ORDER BY created_at DESC').bind(actor.email),
     db.prepare('SELECT id,label,created_at,revoked_at FROM c_agent_keys WHERE member_email=? ORDER BY created_at DESC').bind(actor.email),
     db.prepare('SELECT * FROM c_batches ORDER BY number DESC'),
+    db.prepare(`SELECT c.id AS claim_id, cat.name AS name FROM c_claims c
+      JOIN c_items i ON i.claim_id=c.id JOIN c_allocations a ON a.item_id=i.id
+      JOIN c_categories cat ON cat.id=a.category_id WHERE c.status IN ('draft','returned')
+      UNION
+      SELECT c.id, part.value->>'category_name' FROM c_claims c
+      JOIN c_revisions r ON r.claim_id=c.id AND r.revision=c.revision
+      JOIN json_each(r.snapshot, '$.items') AS item
+      JOIN json_each(item.value, '$.allocations') AS part
+      WHERE c.status NOT IN ('draft','returned') AND part.value->>'category_name' IS NOT NULL
+      ORDER BY name`),
   ]);
   const workflowTasks=(await db.prepare("SELECT t.* FROM c_workflow_tasks t JOIN c_claims c ON t.kind='claim' AND c.id=t.record_id AND c.revision=t.revision").all<import('./workflow-routing').Task>()).results;
   const hydrated=(claims.results as Claim[]).map(c=>{const tasks=workflowTasks.filter(t=>t.record_id===c.id); return {...c,workflow_tasks:tasks,assigned_emails:tasks.filter(t=>t.status==='waiting').map(t=>t.email),workflow_readers:[...new Set(tasks.flatMap(t=>[t.email,...(t.on_behalf_of?[t.on_behalf_of]:[])]))]};});
   const seen = hydrated.filter(c => canSee(actor, c));
+  const categoryNames = new Map(seen.map(c => [c.id, [] as string[]]));
+  for (const row of categoryRows.results as { claim_id: string; name: string }[]) {
+    categoryNames.get(row.claim_id)?.push(row.name);
+  }
   const names = Object.fromEntries((members.results as Data[]).map(m => [m.email, m.name])), questions = await openQuestions(db);
   // A waiting claim shows its business days since submission against the approval service level (FOLLOWUP-002).
   const settings = await business(db), today = settings && localDate(new Date().toISOString(), settings.timezone);
@@ -51,7 +65,7 @@ export async function workspace(db: D1Database, actor: Actor) {
     categories: await categories(db),
     coding: await codingCatalog(db),
     policyFields: policy?.rules.filter(r => r.kind === 'required-field').map(r => ({ category: r.category, field: r.field })) ?? [],
-    claims: seen.map(c => ({ ...c, open_questions: questions[c.id] ?? 0, waiting_business_days: waiting(c), over_service_level: settings ? (waiting(c) ?? 0) > settings.service_level_days : false, employee_name: names[c.employee_email] ?? c.employee_email, approver_name: c.approver_email ? names[c.approver_email] ?? c.approver_email : null })),
+    claims: seen.map(c => ({ ...c, category_names: categoryNames.get(c.id)!, open_questions: questions[c.id] ?? 0, waiting_business_days: waiting(c), over_service_level: settings ? (waiting(c) ?? 0) > settings.service_level_days : false, employee_name: names[c.employee_email] ?? c.employee_email, approver_name: c.approver_email ? names[c.approver_email] ?? c.approver_email : null })),
     names: Object.fromEntries((members.results as Data[]).filter(m => m.active).map(m => [m.email, m.name])),
     financeReviewers: (members.results as Data[]).filter(m => m.active && m.is_finance).map(m => m.email),
     managers: (members.results as Data[]).filter(m => m.active && m.is_manager).map(m => m.email),

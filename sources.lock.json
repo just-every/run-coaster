@@ -299,6 +299,10 @@
       "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
       "executable": false
     },
+    "ADAPTING.md": {
+      "sha256": "d61f7eb7df072628a81290c77941d48b12c19b532717c0a44b237ab251c07a51",
+      "executable": false
+    },
     "agent-surface.json": {
       "sha256": "aa9cf1c239a2e28aa052182e22ea02461cd12f61009aa0c96a37d340838d12cd",
       "executable": false
@@ -308,11 +312,11 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "57e4a4ef35beb4392966b7268e6a7a08f4c4b384437a4d14651a53b9fea81e6a",
+      "sha256": "42666e0455673994380f8ce24919df6af3377d43cd64b9dd5c46bb96860b8ace",
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "b39e0d3e0ab2b6df9f43ca2d01bd41336ac4e24ecc2e533d773f78a3f435bda4",
       "executable": false
     },
     "base-copies.json": {
@@ -372,11 +376,11 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "7a2946ee1d41136823fab502a30352e21783bb5072a3dbc6e1e4c38227a75885",
+      "sha256": "7ad5ffdf0752df1eef087ad90be93850beb3d508d4ce65084f5fb473feff6db0",
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "0103889591b68430b51e0aaa188f166a7cca816e3845a37fe8f1937a4beca455",
+      "sha256": "c6d48e14360db21ddb1d6926f854c45fa098764bfa872133ff29cd60dae2a35c",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -392,7 +396,7 @@
       "executable": false
     },
     "docs/setup.md": {
-      "sha256": "4b38aeb42e3446b79938bb85660b67e124bf4b409c29b090c187c6bf90916231",
+      "sha256": "20b980ec0878a6b37fd40fee2bda2cf19e0c5c3bc4014cf953d78fb7d0306f74",
       "executable": false
     },
     "docs/site.json": {
@@ -405,6 +409,18 @@
     },
     "evidence/payroll-gusto-sandbox.jsonl": {
       "sha256": "117c664d5e32e4e206159734fd8293809f0ecf1813d2a2a753b78ec5a3cf0ddc",
+      "executable": false
+    },
+    "examples/juniper-legal/branding.json": {
+      "sha256": "f0d412433bc9873cfd528c5f2c391e7900fd5e66db1b4a0215f9f9cd3a70a176",
+      "executable": false
+    },
+    "examples/juniper-legal/README.md": {
+      "sha256": "b9a988c71c31e8585a6954ec77ff5c8874be217caa76d2f610f9f7892165ab30",
+      "executable": false
+    },
+    "examples/juniper-legal/settings.json": {
+      "sha256": "0fd43a209912eae2604cdd08459d1f220f4b746ae36c20b33d4eec27ac534884",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -828,7 +844,7 @@
       "executable": false
     },
     "public/app/base.css": {
-      "sha256": "777ea407bf8d6e49d10e0a1759e6c754211e175a10c0c73087277031e5848544",
+      "sha256": "3c1c0fc8c2650e1a9b518e097f3e7380fc66ecce390a31f9536dd759af6b2b77",
       "executable": false
     },
     "public/app/pages.css": {
@@ -840,7 +856,7 @@
       "executable": false
     },
     "public/app/shell.css": {
-      "sha256": "2b4f8b73c4ec93b3a7df977b5da6fda74057da965caf32da6c2fd77a460bfaef",
+      "sha256": "1453c8515a0d5c255560a0661f95d739b2d888d43f593fce432aa371b3981974",
       "executable": false
     },
     "public/app/work.css": {
@@ -964,7 +980,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "2f0bc07878c10ac62dd5797e7d8ac5a89c690aa42c8414dfe7b7f6c3a39a2426",
+      "sha256": "6722dd118ffd8112bf1409d2c80037632523cc5a9024ba50bfc04fedd4d7972d",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -976,15 +992,15 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "efef6da0969461152a7aad2b95f743445b9b97b7c705f42fa2c68845608b04e4",
+      "sha256": "8a93c2b3b9554a2d83320414072d48e552be85445aa6e295f43fd72ae3c48c56",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "abbe695e4a687c3911d87e8d25f12c2a6b7f3120b6debe31f338517d0145352a",
+      "sha256": "d643cf4e648c799210372094a59a893f0ce2d5c0b5a1cb869cd84686a799155d",
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "52ffe91a2f17245ef2a33233853a1ac5132cee54314c6dc621fd7f35a5b953b7",
+      "sha256": "cbabaf57fc1999d2562d6c8534b244464e04683a37c3675731fb1bce51815a53",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -1208,7 +1224,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "67fe9692667e8dd5223a16c318d5421a92380d028a12750896c404ff562db8eb",
+      "sha256": "01cb4b21752e53c55bbe8c8ae146f9d929f90336587c97b4873bcb336e7c982c",
       "executable": false
     },
     "scripts/installer/mail-archive.mjs": {
@@ -1281,6 +1297,10 @@
     },
     "scripts/per-diem/update.py": {
       "sha256": "e526467a3d82bd9231195dcae11de8af4de5f40d4f1271fa2fbcc09960489676",
+      "executable": false
+    },
+    "scripts/run-with-init.py": {
+      "sha256": "6ec87bcf2e9a9714ab420db5ec38747a0e3531c3fe6fd28dda22b358d4b8e82a",
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
@@ -1393,6 +1413,10 @@
     },
     "src/branding.json": {
       "sha256": "91215d48e3930ba43d0c2c20fbd04dd0192b0d2ce74140dd12657541eee88057",
+      "executable": false
+    },
+    "src/branding.ts": {
+      "sha256": "3cac55c8ac93b021bb9dbcf2af88eb09c1d88f2eb8a9611dd0b951c87dcf9363",
       "executable": false
     },
     "src/client.tsx": {
@@ -2224,7 +2248,7 @@
       "executable": false
     },
     "src/coaster/views.ts": {
-      "sha256": "7323020133db43999cc8d87929d61870418d1c3272790aa09c3abaa0996265ba",
+      "sha256": "a9e8ddc8f7e44cd057b918f46b067014287b10d304388ed5de69878e1f3f397f",
       "executable": false
     },
     "src/coaster/workflow-configuration.ts": {
@@ -4624,7 +4648,7 @@
       "executable": false
     },
     "src/routes/__root.tsx": {
-      "sha256": "623cb08cc2206715b5333cbcb61321e6bd7f8ff78c9c3115011b4735cb7d6b31",
+      "sha256": "136084bc3c03a2b273896349453c4d6805bb163ab06a971068d2174891bd1108",
       "executable": false
     },
     "src/routes/app.tsx": {
@@ -4872,7 +4896,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "ab8a10733f16e56d3273cd47ed8cef70ca2c3f37ffa7afb1c9f55d6a131272cc",
+      "sha256": "b90392ebbb4dd7dfe8bcdb0d4822c5d4ed544a63b2543d8f3ed7d50363cde848",
       "executable": false
     },
     "src/ui/approval-delegation.tsx": {
@@ -4924,11 +4948,11 @@
       "executable": false
     },
     "src/ui/claims-table.tsx": {
-      "sha256": "0019d05af2256299939538a7b66c3db063b198b50b21b82c8562e8d10fed6a63",
+      "sha256": "77a9292654440e782f4c9727e6369b23cef473eb83361996a0a751eeff27e87f",
       "executable": false
     },
     "src/ui/claims.tsx": {
-      "sha256": "431a4d6de9b2b8401d9a49843113ba70398e237ba2fc43ee2054f582c598fbb3",
+      "sha256": "92a33b29f1ede81841985009a368dc8ef2fe1b56fb35f4850fced3a1de2577d8",
       "executable": false
     },
     "src/ui/coding.tsx": {
@@ -4980,7 +5004,7 @@
       "executable": false
     },
     "src/ui/first-run.tsx": {
-      "sha256": "1f9f9ccf92dbb8b92c6698695ebadd0b19efdb424147b2334c97be12e822f374",
+      "sha256": "86146f6e184eefd91fcfb5f414f147e8fbdf020a311ff987c2601f06df460ccc",
       "executable": false
     },
     "src/ui/history.ts": {
@@ -5100,11 +5124,11 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "2512d9ffefe4231e4bc73b1bc031f90734852bd5dd4df74aca5e8b0079b8e794",
+      "sha256": "8abd12815808f831c6a440352714755217593843a362007834e0d5a6364ea93f",
       "executable": false
     },
     "src/ui/shell.tsx": {
-      "sha256": "f6e16286ef00edc5aacb638e7395b8d5aa93ca56d8c0b5d9351e35023200ef53",
+      "sha256": "5bef3e749cb1df3b07c974b9d67c421c8a673f1406bea85d52d7ef13c3feb331",
       "executable": false
     },
     "src/ui/spend.tsx": {
@@ -5200,7 +5224,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "696184c692ae4e6052e2cf1694eb400027bafde86774660fcf37e6afbaae24f1",
+      "sha256": "a5fc97ccf058fbd8dc841362162ffb471ff3c486d90930ef79d0266c3340d121",
       "executable": false
     },
     "tests/browser-payroll.mjs": {
@@ -5333,6 +5357,10 @@
     },
     "tests/coaster-individual-liability.test.mjs": {
       "sha256": "191edb7e646c5a816867c6cf0dd78b50251207d331f194b02d4608aede814e3d",
+      "executable": false
+    },
+    "tests/coaster-juniper-example.test.mjs": {
+      "sha256": "603e6bf9bf9536e670c30acd50c99e04bed850fb4f438af377a325e637ac6878",
       "executable": false
     },
     "tests/coaster-mail-off.test.mjs": {

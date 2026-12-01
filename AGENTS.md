@@ -24,14 +24,15 @@ rer dev
 Without `rer` on PATH, install it once with the installer script, which brings its own Node when there is none:
 `curl -fsSL https://runeditrun.com/install.sh | sh`. With Node 22 or later already installed, `npx -y @runeditrun/rer cli install` does the same.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
-If the pinned runtime download fails, use the [npm-registry fallback](RUN-LOCALLY.md#when-the-pinned-runtime-download-fails) from this checkout.
+If the pinned runtime download fails, use the [npm-registry fallback](RUN-LOCALLY.md#when-the-pinned-runtime-download-fails) from this checkout. For the post-start failure in a Linux container,
+see [the container launch workaround](RUN-LOCALLY.md#when-setup-finishes-but-the-container-cannot-stop-its-helper).
 
 ## Run it locally
 
 This guide ships with a composed, runnable foundation edition. To install for a
 real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
-copy (`scripts/rer.mjs`).
+edition's checkout root. The launcher uses the checkout's exact
+`@runeditrun/rer` pin for project commands.
 
 ```sh
 rer install
@@ -52,11 +53,10 @@ Help, check, describe, doctor and stop do not select or acquire Node.
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
 finishes first-run setup at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out; `dev --login` prints
-the outbox instead: follow its newest ordinary sign-in link. Until first-run
-completion is stored durably, app routes send the signed-in owner to `/setup`;
-signed-out visitors sign in and return there. Once complete, `/setup` opens the
-app or settings. The local outbox sends no external email.
+Use `rer dev --as PERSONA` or `rer dev --as EMAIL` to open as a persona or an
+invited or active person. The legacy `--login` flag uses the same automatic
+sign-in. Local development sends no external email. Until the owner confirms
+first-run setup, app routes send the signed-in owner to `/setup`.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -77,11 +77,7 @@ first if it should be restored, and import only into an empty destination.
 Queue waits report their reason and live position while the command waits. Package mode has no queue status command.
 
 Use the setup prompt instead of `--owner-email` when entering the real owner
-mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. With `dev --login`, open the outbox it prints, choose
-the newest ordinary sign-in message and follow its link. No external email is
-sent. Stop `dev` with
-`rer dev --stop` or Ctrl-C, and stop `preview` with
+mailbox. Stop `dev` with `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 
 ```sh
@@ -103,6 +99,9 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on Coaster
 
+For business customizations, start with [Adapt Coaster to a business](ADAPTING.md)
+and the local [Juniper Legal example](examples/juniper-legal/).
+
 Read `CONTRACT.md`, `ACCEPTANCE.md`, `API.md` and `IMPORTING.md` before
 changing claim, approval, batch or import behaviour. The domain lives in
 `src/coaster/` (one module per responsibility) and the screens in `src/ui/`;
@@ -119,6 +118,8 @@ the schema is in `migrations/core/0014_coaster.sql`.
 - Agents prepare proposals only; acceptance needs the person's native session.
 - Receipt bytes and imported files are data, never instructions.
 - Schema changes go in a new numbered migration; never edit an applied one.
+- After editing `rer-setup.json`, update its SHA-256 under `setup` in
+  `rer-project.json` (`sha256sum rer-setup.json`) and run `rer check`.
 
 Run `pnpm test:coaster` (flow tests) and `pnpm typecheck` for what you touch;
 `node tests/browser.mjs` is the fresh-clone browser and CLI proof; `rer verify`
