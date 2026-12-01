@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "cb237f0df219907cfc3fb7c8f79d87b504ed055b6ccfa8f060bd3c760022ebd8",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "efe171238d78d40b02f199233a572c10fd676e236d2adfd677ae0b7f5f738e28",
       "executable": false
     },
     "DEMO.md": {
@@ -364,7 +364,7 @@
       "executable": false
     },
     "docs/claims.md": {
-      "sha256": "4acda49572b955d04990e4c9d981b7294d168530eff444acc69bb0507ea7035d",
+      "sha256": "aa10a18c19e83f0216d80dbe7fc950804748cf4948600ffae09a03db1d968191",
       "executable": false
     },
     "docs/deploy.md": {
@@ -388,7 +388,7 @@
       "executable": false
     },
     "docs/receipt-email.md": {
-      "sha256": "27544fac2ecd73b051ffd981a751da71bc79f5c13dbf3fd142940411db4eeb9d",
+      "sha256": "8967973bc54cf2a358b9d262b7160d38a7fad2953f822a619a49208165943434",
       "executable": false
     },
     "docs/setup.md": {
