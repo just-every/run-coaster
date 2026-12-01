@@ -177,8 +177,9 @@ response contains `{status, deliveryId, id, sha256}`, with status `accepted`
 or `duplicate`, the request's delivery ID, the durable inbox record ID and the
 SHA-256 of the stored attachment. An inbox that does not return this
 acknowledgment needs an adapter that confirms storage in Purse before
-acknowledging Coaster. The local workflow test uses a separate receiver fixture
-that verifies signatures and implements this acknowledgment.
+acknowledging Coaster. Serve that adapter on the Purse origin so that Coaster's
+link opens the installation. The local workflow test uses a separate receiver
+fixture that verifies signatures and implements this acknowledgment.
 
 An unconfirmed delivery keeps the amount in the claim and blocks submission
 until it is reconciled through **Retry Purse delivery**. Retrying preserves the

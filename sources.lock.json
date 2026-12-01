@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "5ac947ec23783814e9ceeebad7f636d9eb0b61d9938027a4954edc5b7ca58a3d",
+      "sha256": "b02211621ec7b1e0df43b68c974c9252199017747096513749682fbab020bc44",
       "executable": false
     },
     "base-copies.json": {
@@ -1224,7 +1224,7 @@
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "96e746aac244a65c6e260f5611843bb538e7a1fd380f55d5b5fb79258ecaf900",
+      "sha256": "86d616ffbedd97980f459c511733ad1f65a226c387f45e9e756e52df7ec79999",
       "executable": false
     },
     "scripts/installer/program-feed-archive.mjs": {
@@ -5376,7 +5376,7 @@
       "executable": false
     },
     "tests/coaster-purse.test.mjs": {
-      "sha256": "c57a74e286ad7185aad335b05adccae0b23079fb2ad5f0d0935ac4c22f986c27",
+      "sha256": "67df21ac02c8454834d2f961b7a1eb5707d5d76edfe7caf1bdda31678ae9c130",
       "executable": false
     },
     "tests/coaster-qbo.test.mjs": {

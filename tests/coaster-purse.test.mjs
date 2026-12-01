@@ -116,6 +116,37 @@ test('SIBLING-001 sends original invoice bytes, retries the same acceptance and 
     assert.equal(batch.total_minor, 2139);
     detail = await h.get(root, sam);
     assert.deepEqual(detail.revisions[0].snapshot.items.map(expense => expense.merchant), ['Stationery']);
+
+    // A claim can also point to a private inbox original held outside D1.
+    const capture = await readFile('tests/fixtures/receipts/bistro.png');
+    const form = new FormData();
+    form.append('file', new Blob([capture]), 'scanned-invoice.png');
+    form.append('source', 'upload');
+    const uploadRequest = new Request(h.origin + '/api/coaster/receipt-inbox', {
+      method: 'POST', headers: { origin: h.origin, cookie: sam }, body: form,
+    });
+    const upload = await h.mf.dispatchFetch(uploadRequest.url, {
+      method: 'POST', headers: Object.fromEntries(uploadRequest.headers), body: await uploadRequest.arrayBuffer(),
+    });
+    assert.equal(upload.status, 200);
+    const { receipt: inboxOriginal } = await upload.json();
+    const draft = await h.post('claims', { title: 'Captured invoice' }, sam);
+    const capturedRoot = 'claims/' + draft.id;
+    const added = await h.post(capturedRoot + '/items', {
+      version: draft.version, kind: 'receipt', date: '2026-10-19', merchant: 'Captured invoice', amount: '81.27', allocations: [{ category: c.office }],
+    }, sam);
+    const captureItem = (await h.get(capturedRoot, sam)).items[0];
+    const attached = await h.post(`receipt-inbox/${inboxOriginal.id}/attach`, {
+      expectedSequence: 0, claimId: draft.id, itemId: captureItem.id, version: added.version,
+    }, sam);
+    const captured = await h.post(capturedRoot + '/items/' + captureItem.id + '/purse', { version: attached.claim.version }, sam);
+    assert.equal(captured.status, 'sent');
+    assert.equal(captured.claim.total_minor, 0);
+    assert.equal(receiving.records.size, 2);
+    assert.equal(sha256([...receiving.records.values()][1].attachment.content), sha256(capture));
+    const originalDownload = await h.mf.dispatchFetch(h.origin + '/api/coaster/receipt-inbox/' + inboxOriginal.id, { headers: { cookie: sam } });
+    assert.equal(originalDownload.status, 200);
+    assert.deepEqual(Buffer.from(await originalDownload.arrayBuffer()), capture);
   } finally {
     await h?.close();
     await receiving.close();
