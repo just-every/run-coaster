@@ -42,7 +42,7 @@ export async function answerReceiptQuestion(db:D1Database,a:Actor,id:string,b:Da
  const allowed=new Set(['total','currency',...q.conflicts.map(c=>c.field),...(q.conflicts.some(c=>c.field==='total')?['tip','subtotal','salesTax']:[])]);
  requireThat(Object.keys(b.values).every(key=>allowed.has(key)),'Confirm only the fields named in this receipt question');
  const previous=JSON.parse(reading!.fields_json) as Fields,usage=JSON.parse(reading!.usage_json),pages=usage.pages??1;
- const fields=correctedFields(previous,b.values,pages,await crossSources(db,id));
+ const fields=correctedFields(previous,b.values,pages,await crossSources(db,id),usage.method);
  const total=fields.total.value,currency=fields.currency.value;
  const comparison={confirmationSequence:reading!.sequence+1,receiptTotal:total,receiptCurrency:currency,postedTotal:q.conflicts.find(c=>c.field==='total')?.card??null};
  await commit(db,all(authority(a,'employee'),originalStill(a,r,b.expectedSequence,reading!.sequence),claimState(q.claimId,q.version,['draft','returned']),{sql:'EXISTS(SELECT 1 FROM c_items i JOIN c_receipts r ON r.id=i.receipt_id WHERE i.id=? AND i.claim_id=? AND i.card_charge_id=? AND r.capture_receipt_id=?)',params:[q.itemId,q.claimId,q.chargeId,id]}),[

@@ -1,5 +1,5 @@
 import { amount, decimal, requireThat, type Data } from '../../types';
-import { FIELD_NAMES, type Fields, type FieldName, type ReadField, type Region, type Source, type LineItem } from './model';
+import { FIELD_NAMES, LOCAL_FOLIO_METHOD, type Fields, type FieldName, type ReadField, type Region, type Source, type LineItem } from './model';
 const money=new Set<FieldName>(['total','subtotal','salesTax','tip']);
 const object=(v:unknown):v is Data=>!!v&&typeof v==='object'&&!Array.isArray(v);
 export const cleanReceiptText=(s:string)=>s.replace(/(?:\d[ -]?){12,19}/g,'[payment number redacted]').trim();
@@ -49,34 +49,51 @@ export function normalizeReading(raw:unknown,threshold:number,pages:number,sourc
   }
   return reconcile(result,sources);
 }
-export function reconcile(fields:Fields,sources:Source[]):Fields {
+const AMOUNT_BREAKDOWN = 'Subtotal, sales tax and tip do not equal the final total';
+const LINE_BREAKDOWN = 'Receipt line items do not equal the subtotal';
+const UNCERTAIN_COMPONENT = 'A component of the final amount needs review';
+const FOLIO_BREAKDOWN = 'The room charges and lodging tax do not reconcile with the stay total';
+const FOLIO_TOTAL_REVIEW = 'Confirm the stay total before using this breakdown';
+
+export function reconcile(fields:Fields,sources:Source[],method?:unknown):Fields {
   const number=(name:FieldName)=>typeof fields[name].value==='string'?amount(fields[name].value):null;
   const parts=['subtotal','salesTax','tip'] as const,total=number('total');
-  if(total!==null&&parts.every(n=>number(n)!==null)&&parts.reduce((sum,n)=>sum+number(n)!,0)!==total)flag(fields,['total',...parts],'Subtotal, sales tax and tip do not equal the final total');
-  if(Array.isArray(fields.lineItems.value)&&fields.lineItems.value.length&&number('subtotal')!==null&&fields.lineItems.value.reduce((sum,x)=>sum+amount(x.amount),0)!==number('subtotal'))flag(fields,['lineItems','subtotal','total'],'Receipt line items do not equal the subtotal');
+  const folio=method===LOCAL_FOLIO_METHOD,subtotal=number('subtotal'),tax=number('salesTax'),tip=number('tip');
+  if(total!==null&&subtotal!==null&&tax!==null&&(tip!==null||folio)&&subtotal+tax+(tip??0)!==total) {
+    const printed=parts.filter(name=>fields[name].value!==null&&fields[name].source==='reader');
+    if(folio&&fields.total.source==='person'&&printed.length) {
+      flag(fields,printed,FOLIO_BREAKDOWN);
+      if(printed.includes('subtotal')&&Array.isArray(fields.lineItems.value))flag(fields,['lineItems'],FOLIO_BREAKDOWN);
+    } else flag(fields,['total',...parts.filter(name=>fields[name].value!==null)],folio?FOLIO_BREAKDOWN:AMOUNT_BREAKDOWN);
+  }
+  if(Array.isArray(fields.lineItems.value)&&fields.lineItems.value.length&&subtotal!==null&&fields.lineItems.value.reduce((sum,x)=>sum+amount(x.amount),0)!==subtotal)
+    flag(fields,folio&&fields.subtotal.source==='person'&&fields.lineItems.source==='reader'?['lineItems']:['lineItems','subtotal','total'],LINE_BREAKDOWN);
   // A confident total is unsafe when its explicit components or line items are themselves uncertain.
-  if(total!==null&&parts.some(n=>fields[n].value!==null&&fields[n].review)||total!==null&&Array.isArray(fields.lineItems.value)&&fields.lineItems.review)flag(fields,['total'],'A component of the final amount needs review');
+  if(total!==null&&!(folio&&fields.total.source==='person')&&(parts.some(n=>fields[n].value!==null&&fields[n].review)||Array.isArray(fields.lineItems.value)&&fields.lineItems.review))
+    flag(fields,['total'],UNCERTAIN_COMPONENT);
   const key=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
   if(sources.some(source=>source.pending))flag(fields,FIELD_NAMES.filter(name=>fields[name].source!=='person'),'Conflicts with unread email evidence: read its other original or explicitly confirm these values');
   for(const source of sources)for(const name of FIELD_NAMES){const expected=source.values[name],value=fields[name].value;if(expected!==undefined&&typeof value==='string'&&(name==='merchant'?key(value)!==key(expected):value!==expected))flag(fields,[name],`Conflicts with ${source.kind==='card-charge'?'the attached card charge':source.kind==='merchant-email'?'the merchant email body':source.kind==='email-attachment'?'the email attachment':'the person-confirmed receipt details'}`);}
+  if(folio&&(total===null||fields.total.review))
+    flag(fields,(['subtotal','salesTax','lineItems'] as const).filter(name=>fields[name].value!==null),FOLIO_TOTAL_REVIEW);
   return fields;
 }
-export function correctedFields(previous:Fields,values:unknown,pages:number,sources:Source[]):Fields {
+export function correctedFields(previous:Fields,values:unknown,pages:number,sources:Source[],method?:unknown):Fields {
   requireThat(object(values)&&Object.keys(values).length>0&&Object.keys(values).every(k=>(FIELD_NAMES as readonly string[]).includes(k)),'Choose receipt fields to correct');
   const fields=structuredClone(previous);
-  const dynamic=['Subtotal, sales tax and tip do not equal the final total','Receipt line items do not equal the subtotal','A component of the final amount needs review'];
+  const dynamic=[AMOUNT_BREAKDOWN,LINE_BREAKDOWN,UNCERTAIN_COMPONENT,FOLIO_BREAKDOWN,FOLIO_TOTAL_REVIEW];
   for(const field of Object.values(fields)){field.reasons=field.reasons.filter(r=>!dynamic.includes(r)&&!r.startsWith('Conflicts with '));field.review=field.reasons.length>0;}
 
   for(const [name,value] of Object.entries(values)){
     const field=name as FieldName,normalized=value===null?null:field==='lineItems'?lineItems(value,pages):scalar(field,value);
     fields[field]={value:normalized,observed:typeof normalized==='string'?normalized:null,confidence:normalized===null?0:1,regions:fields[field].regions,review:normalized===null,reasons:normalized===null?['Not supplied']:[],source:'person'};
   }
-  return reconcile(fields,sources);
+  return reconcile(fields,sources,method);
 }
-export function currentFields(fields:Fields,sources:Source[]):Fields {
+export function currentFields(fields:Fields,sources:Source[],method?:unknown):Fields {
   const current=structuredClone(fields);
-  for(const field of Object.values(current)){field.reasons=field.reasons.filter(r=>!r.startsWith('Conflicts with '));field.review=field.reasons.length>0;}
-  return reconcile(current,sources);
+  for(const field of Object.values(current)){field.reasons=field.reasons.filter(r=>r!==FOLIO_TOTAL_REVIEW&&!r.startsWith('Conflicts with '));field.review=field.reasons.length>0;}
+  return reconcile(current,sources,method);
 }
 export function safePrefill(fields:Fields) {
   const values:Data={};for(const name of FIELD_NAMES){const field=fields[name];if(!field.review&&field.value!==null)values[name]=field.value;}

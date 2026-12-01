@@ -68,8 +68,18 @@ export async function assertHotelFolioUpload(browser,root,origin) {
       assert.equal(await row.getByLabel('Paid to',{exact:true}).inputValue(),'Blake Street Hotel')
       assert.equal(await row.getByLabel('Expense date',{exact:true}).inputValue(),'2026-10-08')
       assert.equal(await row.getByLabel('Amount paid',{exact:true}).inputValue(),ambiguous ? '' : '412.80')
-      await row.getByText('Room charges from the folio · 358.00',{exact:true}).waitFor()
+      const room = row.getByText('Room charges from the folio · 358.00',{exact:true})
       const tax = row.getByLabel('Lodging tax',{exact:true})
+      if (ambiguous) {
+        assert.equal(await room.count(), 0)
+        if (await tax.count()) assert.equal(await tax.inputValue(),'')
+        await row.getByText('Correct receipt values',{exact:true}).click()
+        await row.getByLabel('Correct total',{exact:true}).fill('412.80')
+        await row.getByRole('button',{name:'Save receipt corrections',exact:true}).click()
+        await row.getByText('Confirmed by you',{exact:false}).waitFor()
+        assert.equal(await row.getByLabel('Amount paid',{exact:true}).inputValue(),'412.80')
+      }
+      await room.waitFor()
       if (await tax.count()) assert.equal(await tax.inputValue(),'54.80')
       else await row.getByText('Lodging tax from the folio · 54.80',{exact:false}).waitFor()
     }

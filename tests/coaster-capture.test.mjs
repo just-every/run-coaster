@@ -83,14 +83,33 @@ test('CAPTURE-003 upload reads a complete hotel stay locally and withholds confl
     assert.deepEqual(pending.fields.total.regions.map(r => [r.page, r.text]), [[1, 'Folio total $206.40'], [2, 'Folio total $412.80']])
     assert.equal(pending.prefill.amount, undefined)
     assert.equal(pending.prefill.total, undefined)
+    assert.equal(pending.prefill.subtotal, undefined)
+    assert.equal(pending.prefill.salesTax, undefined)
+    assert.equal(pending.prefill.lineItems, undefined)
     assert.equal(pending.prefill.merchant, merchant)
+    const partialStay = await h.post(`${ambiguousPath}/corrections`, {
+      expectedSequence: ambiguous.lifecycleSequence, expectedReadingSequence: pending.sequence, values: { total: '206.40' },
+    }, team.sam)
+    assert.equal(partialStay.prefill.amount, '206.40')
+    assert.equal(partialStay.prefill.subtotal, undefined)
+    assert.equal(partialStay.prefill.salesTax, undefined)
+    assert.match(partialStay.fields.salesTax.reasons.join(' '), /do not reconcile/)
     const confirmed = await h.post(`${ambiguousPath}/corrections`, {
-      expectedSequence: ambiguous.lifecycleSequence, expectedReadingSequence: pending.sequence, values: { total: '412.80' },
+      expectedSequence: ambiguous.lifecycleSequence, expectedReadingSequence: partialStay.sequence, values: { total: '412.80' },
     }, team.sam)
     assert.equal(confirmed.prefill.amount, '412.80')
+    assert.equal(confirmed.prefill.subtotal, '358.00')
+    assert.equal(confirmed.prefill.salesTax, '54.80')
     assert.equal(confirmed.fields.total.source, 'person')
     assert.deepEqual(confirmed.history[0].fields.total, pending.fields.total)
     assert.equal(confirmed.method, 'local-hotel-folio')
+
+    const noCurrency = await upload(h, team.sam, 'folio-with-dollar-signs.pdf', await hotelFolio({ currency: '' }))
+    assert.equal(noCurrency.state, 'needs-attention')
+    const noCurrencyReading = await h.get(`receipt-inbox/${noCurrency.id}/reading`, team.sam)
+    assert.equal(noCurrencyReading.prefill.amount, '412.80')
+    assert.equal(noCurrencyReading.prefill.currency, undefined)
+    assert.equal(noCurrencyReading.fields.currency.review, true)
     assert.equal(h.outbound.length, outbound, 'local reading and confirmation make no outbound requests')
   } finally { await h.close() }
 })

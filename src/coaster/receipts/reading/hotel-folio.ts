@@ -1,7 +1,7 @@
 import { decimal } from '../../types';
 import { extractPdfText, type PdfText } from './pdf-evidence';
-import { FIELD_NAMES, type FieldValue, type Fields, type ReadField } from './model';
-import { cleanReceiptText, flag, scalar } from './normalize';
+import { FIELD_NAMES, LOCAL_FOLIO_METHOD, type FieldValue, type Fields, type ReadField } from './model';
+import { cleanReceiptText, flag, reconcile, scalar } from './normalize';
 
 const folioHeading = /^(?:(?:hotel|guest|room|departure|final)\s+)?folio(?:\s+(?:no\.?|number|statement)|\s*[#:]|\s*$)/i;
 const propertyName = /\b(?:hotel|resort|inn|suites|lodge|motel)\b/i;
@@ -62,7 +62,7 @@ function component(lines: PricedLine[], detail: RegExp, summary: RegExp) {
 }
 
 function evidence(rows: PdfText[]) {
-  return rows.slice(0, 20).map(row => ({ ...row.region, text: cleanReceiptText(row.text.slice(0, 200)) }));
+  return rows.slice(0, 20).map(row => ({ ...row.region, text: cleanReceiptText(row.text).slice(0, 200) }));
 }
 
 function field(value: FieldValue, rows: PdfText[], reason = ''): ReadField {
@@ -98,7 +98,7 @@ export async function readHotelFolio(bytes: Uint8Array) {
     const explicit = row.text.match(/^(?:hotel|property)\s*:\s*(.+)$/i)?.[1];
     const heading = row.text.length <= 160 && !folioHeading.test(row.text) && propertyName.test(row.text)
       && !/[:@\d]|\b(?:tax|charges?|statement|reservation)\b/i.test(row.text);
-    return explicit || heading ? [{ row, name: cleanReceiptText((explicit ?? row.text).slice(0, 200)) }] : [];
+    return explicit || heading ? [{ row, name: cleanReceiptText(explicit ?? row.text).slice(0, 200).trimEnd() }] : [];
   });
   const folioIndex = headers.findIndex(row => folioHeading.test(row.text));
   if (!named.length && folioIndex === 1 && /^[\p{L}][\p{L} &’'.-]{1,159}$/u.test(headers[0].text)
@@ -131,14 +131,14 @@ export async function readHotelFolio(bytes: Uint8Array) {
   const total = candidates[0]?.minor;
   const complete = new Set(rows.map(row => row.region.page)).size === pages;
   const printedCurrencies = rows.flatMap(row => {
-    const code = row.text.match(/^currency\s*:?\s+([A-Z]{3})$/i)?.[1]?.toUpperCase();
+    const code = row.text.match(/^currency(?:\s*:\s*|\s+)([A-Z]{3})$/i)?.[1]?.toUpperCase();
     return code && currencies.has(code) ? [{ row, code }] : [];
   });
   const relevantCharges = priced.filter(line => [roomCharge,taxCharge,roomTotal,taxTotal,stayTotal,balance].some(label => label.test(line.label)));
   const currency = new Set([...printedCurrencies.map(entry => entry.code), ...relevantCharges.flatMap(line => line.codes)]);
   fields.currency = field(currency.size === 1 ? [...currency][0] : null,
     [...printedCurrencies.map(entry => entry.row), ...relevantCharges.filter(line => line.codes.length).map(line => line.row)],
-    currency.size > 1 ? 'The folio shows conflicting currencies' : '');
+    currency.size > 1 ? 'The folio shows conflicting currencies' : currency.size === 0 ? 'Confirm the folio currency' : '');
 
   for (const [name, part] of [['subtotal', room], ['salesTax', tax]] as const) {
     fields[name] = field(complete && part.minor !== null && currency.size <= 1 ? decimal(part.minor) : null, part.rows,
@@ -158,9 +158,16 @@ export async function readHotelFolio(bytes: Uint8Array) {
     : !total || total <= 0 ? 'Confirm the final amount for the whole stay'
     : !reconciles ? 'The final amount does not reconcile with the room and lodging tax across the folio'
     : '';
-  fields.total = field(reason ? null : decimal(total), candidates.map(line => line.row), reason);
+  // Repeated totals must leave room for evidence of every distinct amount.
+  const distinct = new Map<number, PdfText>();
+  const repeated = [];
+  for (const { minor, row } of candidates) {
+    if (distinct.has(minor)) repeated.push(row);
+    else distinct.set(minor, row);
+  }
+  fields.total = field(reason ? null : decimal(total), [...distinct.values(), ...repeated], reason);
   if (!reconciles && total > 0 && amounts.size === 1) {
     flag(fields, ['subtotal','salesTax','lineItems'], 'The breakdown does not reconcile with the printed stay total');
   }
-  return { fields, pages };
+  return { fields: reconcile(fields, [], LOCAL_FOLIO_METHOD), pages };
 }

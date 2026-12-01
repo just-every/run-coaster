@@ -22,7 +22,7 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
     root = await fresh()
     const port = await freePort()
     await command(root, ['setup', '--owner-email', 'owner@harbourfinch.example', '--port', String(port)])
-    server = await start(root, port)
+    server = await start(root, port, { receiptAiEnabled: false })
     browser = await launch()
     const owner = await session(browser, root, server.origin, 'owner', 1440)
     try {
@@ -38,8 +38,13 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
       await assertHotelFolioUpload(browser, root, server.origin)
     } finally { await owner.context.close() }
     const employee = await session(browser, root, server.origin, 'employee', 390)
-    let captured
-    try { captured = (await api(employee.context, server.origin, 'receipt-inbox')).receipts }
+    let captured, folios
+    try {
+      captured = (await api(employee.context, server.origin, 'receipt-inbox')).receipts
+      folios = await Promise.all(captured.filter(r => ['two-night-stay.pdf', 'conflicting-stay.pdf'].includes(r.name))
+        .map(r => api(employee.context, server.origin, `receipt-inbox/${r.id}/reading`)))
+      assert.equal(folios.length, 2)
+    }
     finally { await employee.context.close() }
     await browser.close(); browser = undefined
     await server.close(); server = undefined
@@ -61,13 +66,19 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
     await command(second, ['import', '--input', 'exports/capture.rer', '--yes'])
     await command(second, ['export', '--output', 'exports/restored.rer'])
     assert.deepEqual(rows(await records(join(second, 'exports/restored.rer'))), rows(await records(archive)), 'receipt rows and original R2 payloads survive restore')
-    server = await start(second, secondPort)
+    server = await start(second, secondPort, { receiptAiEnabled: false })
     browser = await launch()
     const destinationOwner=await session(browser,second,server.origin,'owner',1440)
     await inviteRestoredPerson(destinationOwner.context,server.origin,PEOPLE.employee)
     await destinationOwner.context.close()
     const restored = await session(browser, second, server.origin, 'employee', 390)
-    try { await assertRestoredInbox(restored.context, server.origin, captured) }
+    try {
+      await assertRestoredInbox(restored.context, server.origin, captured)
+      for (const folio of folios) {
+        const reading = await api(restored.context, server.origin, `receipt-inbox/${folio.receiptId}/reading`)
+        assert.deepEqual(reading, folio, 'every original region and correction survives restore')
+      }
+    }
     finally { await restored.context.close() }
 
     // Erasure removes employee identity while preserving every original and its hash.
