@@ -1,0 +1,122 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { agency, harness } from './harness.mjs'
+import { validateLiabilityArchive } from '../scripts/installer/liability-archive.mjs'
+
+const sam = 'sam@harbourfinch.example'
+const issuer = 'Synthetic Personal Card'
+
+async function personalCharge(h, t, amount) {
+  await h.post('settings/business', { name: 'Harbour & Finch Studio', currency: 'USD', timezone: 'America/Chicago', receiptThreshold: '1000.00' })
+  await h.post('statements/cards', { issuer, last4: '1111', employee: sam })
+  const input = {
+    format: 'csv', name: 'personal-card.csv', issuer, category: t.c.office,
+    content: `Date,Merchant,Amount,Reference\n2026-10-01,Synthetic Bookshop,${amount},BOOK-1\n`,
+    mapping: { dateFormat: 'YYYY-MM-DD', sign: 'purchases-positive', postedDate: 'Date', description: 'Merchant', amount: 'Amount', transactionId: 'Reference', wholeFileLast4: '1111' },
+  }
+  const preview = await h.post('statements/preview', input, t.morgan)
+  assert.equal(preview.importable, 1)
+  const statement = await h.post('statements/commit', { ...input, fingerprint: preview.fingerprint }, t.morgan)
+  return h.get(`claims/${statement.claims[0]}`, t.sam)
+}
+
+async function approvedCash(h, t, cookie, merchant, amount) {
+  let claim = await h.post('claims', { title: merchant }, cookie)
+  claim = await h.post(`claims/${claim.id}/items`, {
+    version: claim.version, kind: 'receipt', date: '2026-10-02', merchant, amount, allocations: [{ category: t.c.office }],
+  }, cookie)
+  claim = await h.post(`claims/${claim.id}/submit`, { version: claim.version }, cookie)
+  return h.post(`claims/${claim.id}/decision`, { version: claim.version, revision: claim.revision, decision: 'approved', acknowledge: true }, t.priya)
+}
+
+const balances = async (h, cookie) => (await h.get('state', cookie)).personalCardBalances
+const csvRows = csv => {
+  const [head, ...rows] = csv.trim().split('\r\n').map(r => r.slice(1, -1).split('","'))
+  return rows.map(r => Object.fromEntries(head.map((column, i) => [column, r[i]])))
+}
+
+test('CARD-002 a $40 personal statement charge settles once against a $100 reimbursement', async () => {
+  const h = await harness()
+  try {
+    const t = await agency(h), report = await personalCharge(h, t, '40.00'), [item] = report.items
+    const classify = `claims/${report.claim.id}/items/classify`
+    const classification = { version: report.claim.version, item: item.id, personal: true }
+    await h.post(classify, classification, t.morgan, 403)
+    await h.post(classify, classification, t.alex, 403)
+    await h.post('delegates', { delegate: 'alex@harbourfinch.example', level: 'full' }, t.sam)
+    assert.equal((await h.send(`/api/coaster/${classify}`, classification, t.alex, { 'x-coaster-acting-for': sam })).status, 403)
+    assert.equal((await h.send(`/api/coaster/${classify}`, classification, '')).status, 401)
+    await h.post(classify, { ...classification, version: 0 }, t.sam, 409)
+    assert.equal((await h.post(classify, classification, t.sam)).total_minor, 0)
+    await h.post(classify, classification, t.sam, 409)
+    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 4000, reservedMinor: 0, settledMinor: 0 }])
+    assert.deepEqual(await balances(h, t.alex), [])
+
+    const foreign = await approvedCash(h, t, t.alex, 'Synthetic Taxi', '24.00')
+    assert.equal((await h.post('batches', { claims: [foreign.id] }, t.morgan)).total_minor, 2400)
+    const claim = await approvedCash(h, t, t.sam, 'Synthetic Office Supplies', '100.00')
+    let batch = await h.post('batches', { claims: [claim.id] }, t.morgan)
+    const path = `batches/${batch.id}`
+    const review = await h.get(path, t.morgan)
+    assert.equal(batch.total_minor, 6000)
+    assert.deepEqual(review.people.map(p => [p.amountMinor, p.cardDeductionMinor]), [[6000, 4000]])
+    assert.deepEqual(review.lines.map(l => l.amountMinor), [10000, -4000])
+    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 4000, reservedMinor: 4000, settledMinor: 0 }])
+    const current = (await h.get(`claims/${report.claim.id}`, t.sam)).claim
+    await h.post(classify, { ...classification, version: current.version, personal: false }, t.sam, 409)
+    await h.post(`${path}/approve`, { version: batch.version, expectedTotal: 10000 }, t.morgan, 409)
+    batch = await h.post(`${path}/approve`, { version: batch.version, expectedTotal: 6000 }, t.morgan)
+    const accountant = csvRows((await h.get(`${path}/accounting.csv`, t.morgan)))
+    assert.deepEqual(accountant.map(l => [l.amount, l.type]), [['100.00', 'receipt'], ['-40.00', 'card-repayment']])
+    const [payee] = csvRows((await h.get(`${path}/reimbursements.csv`, t.morgan)))
+    assert.deepEqual([payee.employee, payee.amount, payee.personal_card_deduction], [sam, '60.00', '40.00'])
+    const payment = { reference: 'Synthetic payout 001', paidOn: '2026-10-03' }
+    await h.post(`${path}/paid`, { ...payment, version: batch.version }, t.morgan, 409)
+    batch = await h.post(`${path}/release`, { version: batch.version })
+    const pay = { ...payment, version: batch.version }
+    const attempts = await Promise.all([h.send(`/api/coaster/${path}/paid`, pay, t.morgan), h.send(`/api/coaster/${path}/paid`, pay, t.morgan)])
+    assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409])
+    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 0, reservedMinor: 0, settledMinor: 4000 }])
+    const history = (await h.get('history', t.morgan)).lines.filter(e => ['card-charge-classified', 'card-repayment-settled'].includes(e.action)).sort((a,b) => a.seq-b.seq)
+    assert.deepEqual(history.map(e => [e.action, e.actor_email, e.detail.charge, e.detail.amountMinor]), [
+      ['card-charge-classified', sam, item.card_charge_id, 4000],
+      ['card-repayment-settled', 'morgan@harbourfinch.example', item.card_charge_id, 4000],
+    ])
+    assert.equal((await h.get(path, t.morgan)).batch.status, 'reimbursed')
+    const next = await approvedCash(h, t, t.sam, 'Synthetic Conference', '55.00')
+    assert.equal((await h.post('batches', { claims: [next.id] }, t.morgan)).total_minor, 5500)
+
+    const read = async table => (await h.db.prepare(`SELECT * FROM ${table}`).all()).results
+    await validateLiabilityArchive(read)
+    await assert.rejects(validateLiabilityArchive(async table => {
+      const rows = await read(table)
+      return table === 'c_card_repayments' ? rows.map(row => ({ ...row, amount_minor: 4001 })) : rows
+    }), /coaster_card_liability/)
+    await assert.rejects(h.db.prepare('DELETE FROM c_card_repayments').run(), /settlement is permanent/)
+  } finally { await h.close() }
+})
+
+test('CARD-002 taking out a claim recalculates its deduction and carries the unpaid balance', async () => {
+  const h = await harness()
+  try {
+    const t = await agency(h), report = await personalCharge(h, t, '40.00')
+    const mark = `claims/${report.claim.id}/items/classify`, item = report.items[0].id
+    let version = report.claim.version
+    for (const personal of [true, false, true]) {
+      version = (await h.post(mark, { version, item, personal }, t.sam)).version
+      assert.equal((await balances(h, t.sam)).length, Number(personal))
+    }
+    const first = await approvedCash(h, t, t.sam, 'Synthetic Fare', '30.00')
+    const second = await approvedCash(h, t, t.sam, 'Synthetic Parking', '25.00')
+    let batch = await h.post('batches', { claims: [first.id, second.id] }, t.morgan)
+    const path = `batches/${batch.id}`
+    assert.equal(batch.total_minor, 1500)
+    batch = await h.post(`${path}/remove`, { version: batch.version, claim: first.id }, t.morgan)
+    assert.equal(batch.total_minor, 0)
+    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 4000, reservedMinor: 2500, settledMinor: 0 }])
+    batch = await h.post(`${path}/approve`, { version: batch.version, expectedTotal: 0 }, t.morgan)
+    await h.paid(batch.id, batch.version, { reference: 'Personal card offset', paidOn: '2026-10-03' }, t.morgan)
+    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 1500, reservedMinor: 0, settledMinor: 2500 }])
+    assert.equal((await h.post('batches', { claims: [first.id] }, t.morgan)).total_minor, 1500)
+  } finally { await h.close() }
+})

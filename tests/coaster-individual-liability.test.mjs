@@ -70,7 +70,7 @@ test('Individual-liability SFTP charges reimburse only four approved business pu
     let draft=await h.get(`claims/${f.claim.id}`,f.employee);
     const companyItems=draft.items.filter(i=>i.card_liability==='company');assert.equal(companyItems.length,6);
     assert.equal(draft.claim.total_minor,21000);
-    await h.post(path,{version:draft.claim.version,item:companyItems[0].id,personal:true},f.employee,409);
+    await h.post(path,{version:draft.claim.version,item:'no-card-charge',personal:true},f.employee,409);
     f.claim=draft.claim;f.items=draft.items.filter(i=>i.card_liability==='individual');
     const file=(await h.get('feeds' + '/' + 'program',f.finance)).deliveries.find(d=>d.feed_id===f.feed.id).file_id;
     await h.post(`statements/${file}/reconcile`,{last4:'1111',openingBalance:'0',statementBalance:'210'},f.finance,409);

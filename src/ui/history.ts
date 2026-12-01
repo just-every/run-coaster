@@ -36,6 +36,8 @@ export function describe(e: D, names: Record<string, string> = {}) {
     'import-committed': `${who} imported ${d.source} history · ${d.state}`, 'import-resumed': `${who} resumed the ${d.source} import · ${d.state}`, 'import-undone': `${who} undid the ${d.source} import · ${d.state}`,
     'delegate-revoked': `${who} ended ${names[d.delegate] ?? d.delegate}’s delegate access for ${names[d.grantor] ?? d.grantor}`,
     'batch-reimbursed': `Marked paid by ${who} · reference ${d.reference} on ${day(d.paidOn)}`,
+    'card-charge-classified': `${who} marked the card charge ${d.personal ? 'personal' : 'business'}`,
+    'card-repayment-settled': `${who} recorded a personal card repayment of ${money(d.amountMinor ?? 0, d.currency)} · reference ${d.reference}`,
     'payroll-connected': `${who} connected the Gusto sandbox company`,
     'payroll-disconnected': `${who} disconnected Gusto sandbox`,
     'payroll-employee-mapped': `${who} mapped ${names[d.email] ?? d.email} to a Gusto employee`,

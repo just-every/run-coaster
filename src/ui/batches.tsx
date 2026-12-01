@@ -20,7 +20,7 @@ const sum = (rows: D[]) => rows.reduce((n, r) => n + r.total_minor, 0);
 
 /** Finance turns approved claims into a reviewed batch, releases it, exports it, and records the payment made outside Coaster. */
 export function Batches({ state, reload, id, query }: ViewProps) {
-  const ready = state.claims.filter((c: D) => c.status === 'approved'), shown = ready.filter((c: D) => matches(c, query));
+  const ready = state.claims.filter((c: D) => c.status === 'approved' && c.total_minor > 0), shown = ready.filter((c: D) => matches(c, query));
   const [chosen, setChosen] = useState<string[]>([]);
   const proposals = state.proposals.filter((p: D) => p.kind === 'batch' && p.status === 'proposed');
   const total = ready.filter((c: D) => chosen.includes(c.id)).reduce((n: number, c: D) => n + c.total_minor, 0);
@@ -91,6 +91,7 @@ function BatchPanel({ id, reload, names, templates, owner }: { id: string; reloa
   const linesTotal = lines.reduce((n: number, l: D) => n + l.amountMinor, 0), peopleTotal = people.reduce((n: number, p: D) => n + p.amountMinor, 0);
   const reconciled = linesTotal === batch.total_minor && peopleTotal === batch.total_minor;
   const flagged = lines.filter((l: D) => l.exceptions);
+  const hasCardDeductions = people.some((p: D) => p.cardDeductionMinor > 0);
   return <Side className="side detail batch-detail" label={`Batch ${batchNumber(batch.number)}`}>
     <div className="panel-head"><h2>{batchNumber(batch.number)} · {money(batch.total_minor, c)}</h2>{close}</div>
     <p className="panel-amount">{plural(claims.length, 'claim')} · {plural(people.length, 'person', 'people')}{detail.attribution ? ` · prepared by ${detail.attribution.label}, accepted by ${detail.attribution.decidedBy.name}${detail.attribution.decidedBy.onBehalfOf ? ` on behalf of ${detail.attribution.decidedBy.onBehalfOf.name}` : ''}` : batch.prepared_by ? ` · prepared by ${batch.prepared_by}` : ''}</p>
@@ -101,7 +102,7 @@ function BatchPanel({ id, reload, names, templates, owner }: { id: string; reloa
       : <div className="banner" role="status"><span className="banner-mark" aria-hidden="true">!</span><p><strong>These totals do not reconcile.</strong> Do not pay this batch.</p></div>}
     <section className="panel-block" aria-label="Reimbursements">
       <h3>Reimbursements</h3>
-      <table className="mini"><thead><tr><th>Person</th><th>Claims</th><th className="figure">Amount</th></tr></thead><tbody>{people.map((p: D) => <tr key={p.email}><td>{p.name}</td><td>{p.claims.join(', ')}</td><td className="figure amount">{money(p.amountMinor, c)}</td></tr>)}</tbody></table>
+      <table className="mini"><thead><tr><th>Person</th><th>Claims</th>{hasCardDeductions && <th className="figure">Personal card deduction</th>}<th className="figure">{hasCardDeductions ? 'Net payout' : 'Amount'}</th></tr></thead><tbody>{people.map((p: D) => <tr key={p.email}><td>{p.name}</td><td>{p.claims.join(', ')}</td>{hasCardDeductions && <td className="figure amount">{money(p.cardDeductionMinor, c)}</td>}<td className="figure amount">{money(p.amountMinor, c)}</td></tr>)}</tbody></table>
     </section>
     <section className="panel-block" aria-label="Claims in this batch">
       <h3>Claims</h3>
@@ -125,7 +126,7 @@ function BatchPanel({ id, reload, names, templates, owner }: { id: string; reloa
     {batch.status === 'approved' && batch.released_at && payroll && !payroll.handoff && <section className="panel-block" aria-label="Payment"><h3>Record payment</h3><p className="muted">Released by {names[batch.released_by] ?? batch.released_by}{batch.first_released_by ? ` after ${names[batch.first_released_by] ?? batch.first_released_by}` : ''} on {moment(batch.released_at)}.</p><Form label="Record payment" className="record-form-inline" onSubmit={async v => { await call(`batches/${id}/paid`, { version: batch.version, reference: v.reference, paidOn: v.paidOn }); await done(); }}>
       <Field label="Payment reference" name="reference" placeholder="Bank batch or ACH reference" />
       <Field label="Paid on" name="paidOn" type="date" defaultValue={today()} />
-      <p className="muted field-wide">Coaster does not move money: pay the reimbursements file from your bank, then record it here.</p>
+      <p className="muted field-wide">{hasCardDeductions && batch.total_minor === 0 ? 'Record the offset to settle this zero-payout batch.' : 'Pay the amounts in the reimbursements file from your bank, then record the payment here.'}</p>
     </Form></section>}
     {batch.status === 'reimbursed' && <p className="paid"><Icon name="check" /><span>Paid on {day(batch.paid_on)} · reference {batch.paid_reference}</span></p>}
     <section className="panel-block history" aria-label="History"><h3>History</h3><ol className="timeline">{[...detail.events].reverse().map((e: D, i: number) => <li key={i}><span>{describe(e, names)}</span><time dateTime={e.at}>{moment(e.at)}</time></li>)}</ol></section>
