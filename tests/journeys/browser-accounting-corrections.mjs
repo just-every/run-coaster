@@ -6,6 +6,51 @@ import {join,resolve} from 'node:path'
 import {fresh,freePort,start,command} from '../browser-runtime.mjs'
 import {api,session,setUp,PEOPLE} from '../browser-journey.mjs'
 import {accountingCorrectionsArchive} from '../coding-corrections-archive.mjs'
+import {importCloseStatement} from '../close-statement-kit.mjs'
+
+async function correctClosedCard(origin, employee, manager, finance, categories) {
+ const door=(path,body)=>api(finance.context,origin,path,body)
+ const category=code=>categories.find(c=>c.account_code===code).id
+ const statement=await importCloseStatement(door,category('6500'),PEOPLE.employee,{
+  issuer:'Synthetic March close',start:'20260301',end:'20260331',date:'20260309',credit:false,
+ })
+ const claimPath=`claims/${statement.claims[0]}`
+ const {claim,items:[item]}=await api(employee.context,origin,claimPath)
+ const upload=await api(employee.context,origin,claimPath+'/receipts',{version:claim.version,item:item.id,
+  name:'march-card.png',base64:(await readFile('tests/fixtures/receipts/hotel.png')).toString('base64')})
+ const edited=await api(employee.context,origin,claimPath+'/items',{version:upload.claim.version,item:item.id,
+  kind:'receipt',date:item.spent_on,merchant:item.merchant,amount:'12.34',receipt:upload.receipt,
+  allocations:[{category:category('6500'),amount:'6.17'},{category:category('6200'),amount:'6.17'}]})
+ const submitted=await api(employee.context,origin,claimPath+'/submit',{version:edited.version})
+ await api(manager.context,origin,claimPath+'/decision',{version:submitted.version,revision:submitted.revision,decision:'approved',acknowledge:true})
+ const period=await statement.open()
+ await door(`statements/reconciliations/${period.id}/close`,{})
+
+ const {page}=finance
+ await page.goto(origin+`/app#/${claimPath}`)
+ const coding=page.getByLabel(`Account coding for ${item.merchant}`,{exact:true})
+ const action=coding.getByText('Reverse and replace account 2',{exact:true})
+ await action.click()
+ const form=action.locator('..').locator('form')
+ await form.getByLabel('Posting date',{exact:true}).fill('2026-04-03')
+ await form.getByLabel('New account code',{exact:true}).fill('6955')
+ await form.getByLabel('Correction reason',{exact:true}).fill('Recode travel for April close')
+ await form.getByRole('button',{name:'Post reversal and replacement',exact:true}).click()
+ await coding.getByText('Account 6955 · submitted 6200 · allocation 2',{exact:true}).waitFor()
+ await coding.getByText('Account correction history',{exact:true}).click()
+ await coding.getByText(/Reversal and replacement posted Fri Apr 3, 2026/).waitFor()
+ await page.setViewportSize({width:390,height:1000})
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+
+ await page.goto(origin+'/app#/settings')
+ await page.getByRole('button',{name:'Open period ending 2026-03-31 ····8821',exact:true}).click()
+ const ledger=page.getByRole('region',{name:'Statement period 2026-03-31 ····8821',exact:true})
+ await ledger.getByText('Later account corrections',{exact:true}).click()
+ await ledger.getByText(/Reversal · Fri Apr 3, 2026 · AUD 6\.17/).waitFor()
+ await ledger.getByText(/Replacement · Fri Apr 3, 2026 · AUD 6\.17/).waitFor()
+ await ledger.getByText(/matches the statement balance: AUD 12\.34/).waitFor()
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+}
 
 export async function runAccountingCorrectionJourney(){
  const evidence=resolve(process.env.COASTER_EVIDENCE??'.cache/accounting-corrections-proof')
@@ -77,6 +122,7 @@ export async function runAccountingCorrectionJourney(){
   later=await api(owner.context,server.origin,`batches/${later.id}/approve`,{version:later.version,expectedTotal:3000})
   const file=await owner.context.request.get(server.origin+`/api/coaster/batches/${later.id}/accounting.csv`)
   assert.equal(file.status(),200);assert.match(await file.text(),/"6972"/)
+  await correctClosedCard(server.origin,employee,manager,finance,state.categories)
   await api(owner.context,server.origin,'settings/members',{email:PEOPLE.finance,name:'Morgan Lee',finance:true,active:false})
   await api(owner.context,server.origin,'settings/members/erase',{email:PEOPLE.finance})
   const erased=await api(owner.context,server.origin,`claims/${c.id}`)

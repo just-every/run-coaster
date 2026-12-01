@@ -34,7 +34,7 @@ const postingFacts = (claim: string, item: string): Sql => ({ sql: `SELECT json_
 const valueOf = async (db: D1Database, s: Sql) => (await db.prepare(s.sql).bind(...s.params).first<{facts:string}>())!.facts;
 
 type CardPurchase = { id: string; item_id: string; card_id: string; statement_id: string; closed_at: string; closed_through: string; amount_minor: number; debit_account: string };
-export async function closedCardPurchases(db: D1Database, claim: string) {
+async function closedCardPurchases(db: D1Database, claim: string) {
   return (await db.prepare(`SELECT l.id,i.id AS item_id,l.card_id,l.statement_id,s.closed_at,l.amount_minor,l.debit_account,
     (SELECT MAX(period_end) FROM c_card_statements WHERE card_id=l.card_id AND closed_at IS NOT NULL) AS closed_through
     FROM c_items i JOIN c_card_ledger l ON l.ref=i.card_charge_id AND l.kind='purchase'
@@ -45,7 +45,7 @@ export async function closedCardPurchases(db: D1Database, claim: string) {
 /** Statement close writes a charge's splits in allocation order. Check the entire
  * split before using that order, since a draft may have been edited after close. */
 function matchesPostedSplit(purchases: CardPurchase[], item: Data, revision: number, rows: Correction[]) {
-  if (purchases.length !== item.allocations.length) return false;
+  if (!purchases.length || purchases.length !== item.allocations.length) return false;
   return purchases.every((p, allocation) => {
     const part = item.allocations[allocation];
     if (p.statement_id !== purchases[0].statement_id || p.amount_minor !== part.amount_minor) return false;

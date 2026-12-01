@@ -49,13 +49,13 @@ async function validateCardAdjustments(read, corrections, revisions, events, che
   const adjustments = await read('c_card_ledger_adjustments');
   const byCorrection = new Map(adjustments.map(j => [j.correction_id, j]));
   check(byCorrection.size === adjustments.length);
-  const evidence = new Map();
+  const evidence = new Set();
   for (const event of events.filter(e => e.action === 'expense-account-code-corrected')) {
     const detail = JSON.parse(event.detail);
     if (detail.postedOn === undefined && detail.purchase === undefined) continue;
     const row = byCorrection.get(detail.correction);
     check(row && detail.postedOn === row.posted_on && detail.purchase === row.purchase_id && !evidence.has(detail.correction));
-    evidence.set(detail.correction, event);
+    evidence.add(detail.correction);
   }
   if (!adjustments.length) return;
   const [ledger, statements, charges] = await Promise.all(['c_card_ledger', 'c_card_statements', 'c_card_charges'].map(read));

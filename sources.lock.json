@@ -1184,7 +1184,7 @@
       "executable": false
     },
     "scripts/installer/accounting-corrections-archive.mjs": {
-      "sha256": "51209b73d512ecba641a7185f712b2d41b8acce3779231b44ac0be6a8973da44",
+      "sha256": "49c0f82a4fae56afb7f7e48bc097eca183a5a46ff1ce5511d1deeedf963f2985",
       "executable": false
     },
     "scripts/installer/automatic-coding-archive.mjs": {
@@ -1424,7 +1424,7 @@
       "executable": false
     },
     "src/coaster/accounting/expense-corrections.ts": {
-      "sha256": "f4438e309862c04ee90a05eff1148bdf1b27a3d24ca0bda84d658c24c68986b5",
+      "sha256": "cef4dcfaece78f7a32382ff559bf2d4e5a086954f5cbc38dc46927baf3e6681e",
       "executable": false
     },
     "src/coaster/accounting/qbo/catalog.ts": {
@@ -5404,7 +5404,7 @@
       "executable": false
     },
     "tests/coding-corrections-archive.mjs": {
-      "sha256": "89b9811152fd16de964e6960d9071f62df4e6f8d78ad0d8bcb6ccee15e9f4798",
+      "sha256": "8dbb63908e329ea2779b8117e4069ab4b4a133cb91b859946f089b9140061e42",
       "executable": false
     },
     "tests/d1-edge.ts": {
@@ -7492,7 +7492,7 @@
       "executable": false
     },
     "tests/journeys/browser-accounting-corrections.mjs": {
-      "sha256": "0489426aab8d094c34e89ffba9d78bb4112216b449e94535ecda481f6e615cad",
+      "sha256": "35e51837a631684053d0c43d623af52aa0c220fae1d49df971a32e811d7ab93b",
       "executable": false
     },
     "tests/journeys/browser-agent-discovery.mjs": {
