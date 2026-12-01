@@ -220,6 +220,9 @@ exclusions. Import validates the archive and restores into an empty destination.
 After import, run setup to establish the owner and local configuration. Auth,
 outbox, private settings and transient runtime state are excluded. Remote
 transfer is unsupported by the maintained references and fails visibly.
+For Pantry card posting, reconnect with the original Pantry credential from
+private storage. The archive retains mappings, posting outcomes and the
+fingerprint used to verify that reconnection. See [Pantry setup](PANTRY.md).
 
 Real deployment uses the owner-account procedure and its private credentials.
 `rer deploy --dry-run` validates and builds locally without a

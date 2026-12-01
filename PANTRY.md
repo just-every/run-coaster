@@ -20,14 +20,22 @@ purchases approved before connection. Each purchase debits the approved
 allocations and any tax, credits the card liability for the same total, and
 attaches the original receipt to the journal. Purchases with missing mappings
 or a missing receipt wait in **Recent Pantry postings**. Adding the missing
-mapping or the original receipt lets a later hourly run proceed.
+mapping or the original receipt lets a later hourly run proceed. Pantry's
+integration accepts original attachments up to 1.5 MB. Larger originals stay
+in Coaster and the purchase is listed for review before any journal is sent.
 
 If Pantry saves a record and the response is lost, Coaster retries the same
 request under the same key. Journal and attachment progress are recorded
 independently. A mapping change applies to purchases whose journal request
-has yet to be reserved. Disconnect stops future requests. Keep the original
-credential available until outstanding requests settle. Restored archives
-retain the mappings and posting identities and require a new connection.
+has yet to be reserved. Disconnect stops future requests. Coaster binds the
+mappings and replay keys to the original Pantry origin and credential, so
+keep that credential in private storage for reconnection or restore.
+
+Unapproval queues an offsetting journal on the next hourly run. If Coaster
+lost the first reply, it looks up the original purchase and checks its
+amounts and accounts before reversing. A replacement approval waits while
+the prior journal is unresolved. Review reversal failures under **Recent
+Pantry postings**.
 
 The [Pantry integration reference](https://run-pantry.com/docs/integrations)
 describes the scoped journal and document endpoints.

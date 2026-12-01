@@ -7,8 +7,8 @@ import { all, commit, sha256Hex, type Sql } from '../../session';
 import { Fault, requireThat, text, type Actor, type Data } from '../../types';
 import { pantryOrigin, pantryRequest } from './network';
 
-export type Connection = { origin: string; currency: string; token_sealed: string | null; version: number };
-export const connection = (db: D1Database) => db.prepare(`SELECT c.origin,c.currency,c.version,k.token_sealed
+export type Connection = { origin: string; currency: string; credential_hash: string | null; token_sealed: string | null; version: number };
+export const connection = (db: D1Database) => db.prepare(`SELECT c.origin,c.currency,c.credential_hash,c.version,k.token_sealed
   FROM c_pantry_connection c LEFT JOIN c_pantry_credentials k ON k.id=c.id WHERE c.id=1`).first<Connection>();
 export const connectionState = (version: number): Sql => ({
   sql: 'COALESCE((SELECT version FROM c_pantry_connection WHERE id=1),0)=?', params: [version],
@@ -27,8 +27,9 @@ export async function pantryStatus(db: D1Database, actor: Actor) {
     connection(db),
     db.prepare('SELECT kind,source,account_id FROM c_pantry_mappings ORDER BY kind,source').all(),
     db.prepare('SELECT id,issuer,last4 FROM c_cards ORDER BY issuer,last4').all(),
-    db.prepare(`SELECT p.charge_id,p.claim_id,p.journal_id,p.document_id,p.posted_at,p.last_error,c.number
-      FROM c_pantry_postings p LEFT JOIN c_claims c ON c.id=p.claim_id ORDER BY p.posted_at IS NULL DESC,p.attempted_at DESC,p.charge_id LIMIT 30`).all(),
+    db.prepare(`SELECT p.charge_id,p.claim_id,p.revision,p.journal_id,p.document_id,p.posted_at,p.unapproved_at,p.reversal_id,p.last_error,c.number
+      FROM c_pantry_postings p LEFT JOIN c_claims c ON c.id=p.claim_id
+      ORDER BY p.last_error IS NOT NULL DESC,p.attempted_at DESC,p.charge_id,p.revision DESC LIMIT 30`).all(),
   ]);
   return { connected: !!linked?.token_sealed, origin: linked?.origin, version: linked?.version ?? 0,
     mappings: mappings.results, cards: cards.results, postings: postings.results };
@@ -47,15 +48,21 @@ export async function connectPantry(env: Bindings, actor: Actor, b: Data) {
   const origin = pantryOrigin(env, b.origin), token = text(b.credential, 'Pantry integration credential', 512);
   requireThat(/^[!-~]+$/.test(token), 'Enter a valid Pantry integration credential');
   requireThat(!linked || linked.origin === origin, 'Reconnect the same Pantry installation to preserve posting identities', 409);
+  requireThat(!linked || linked.currency === currency, 'Reconnect the Pantry company in its original currency', 409);
   const hash = await sha256Hex(token);
-  const sameCredential: Sql = { sql: 'NOT EXISTS(SELECT 1 FROM c_pantry_postings WHERE posted_at IS NULL AND credential_hash<>?)', params: [hash] };
+  const existingHash = linked?.credential_hash ?? (linked?.token_sealed
+    ? await sha256Hex(await unseal(env.SESSION_SECRET, tokenContext(origin), linked.token_sealed)) : null);
+  requireThat(!existingHash || hash === existingHash, 'Reconnect with the original Pantry credential for this company', 409);
+  const sameCredential: Sql = { sql: 'NOT EXISTS(SELECT 1 FROM c_pantry_postings WHERE credential_hash<>?)', params: [hash] };
   requireThat(await db.prepare(`SELECT 1 WHERE (${auth.sql}) AND (${sameCredential.sql})`).bind(...auth.params, ...sameCredential.params).first(),
-    'Connection authority changed or an outstanding posting needs its original Pantry credential', 409);
+    'Connection authority changed or Pantry posting history requires its original credential', 409);
   await accountChoices(origin, token);
   const sealed = await seal(env.SESSION_SECRET, tokenContext(origin), token);
   await commit(db, all(auth, connectionState(b.version), sameCredential, businessCurrency), [
-    db.prepare(`INSERT INTO c_pantry_connection(id,origin,currency,version) VALUES(1,?,?,1)
-      ON CONFLICT(id) DO UPDATE SET currency=excluded.currency,version=version+1`).bind(origin, currency),
+    // A legacy, disconnected mapping with no reserved journal has no verified destination.
+    ...(linked && !existingHash ? [db.prepare('DELETE FROM c_pantry_mappings')] : []),
+    db.prepare(`INSERT INTO c_pantry_connection(id,origin,currency,version,credential_hash) VALUES(1,?,?,1,?)
+      ON CONFLICT(id) DO UPDATE SET credential_hash=excluded.credential_hash,version=version+1`).bind(origin, currency, hash),
     db.prepare(`INSERT INTO c_pantry_credentials(id,token_sealed) VALUES(1,?)
       ON CONFLICT(id) DO UPDATE SET token_sealed=excluded.token_sealed`).bind(sealed),
     event(db, actor, 'pantry-connected', {}, { origin, currency }),
@@ -90,6 +97,8 @@ async function connectedAccounts(env: Bindings, linked: Connection, auth: Sql) {
   let token: string;
   try { token = await unseal(env.SESSION_SECRET, tokenContext(linked.origin), linked.token_sealed); }
   catch { throw new Fault(409, 'Reconnect Pantry in this Coaster installation'); }
+  requireThat(!linked.credential_hash || await sha256Hex(token) === linked.credential_hash,
+    'Reconnect with the original Pantry credential for this company', 409);
   const gate = all(auth, connectionState(linked.version));
   requireThat(await env.DB.prepare(`SELECT 1 WHERE ${gate.sql}`).bind(...gate.params).first(), 'Pantry settings or your access changed; reload', 409);
   return accountChoices(pantryOrigin(env, linked.origin), token);

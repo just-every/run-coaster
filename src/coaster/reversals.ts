@@ -78,6 +78,8 @@ export async function unapproveClaim(db: D1Database, actor: Actor, id: string, b
   } else {
     writes.push(db.prepare("UPDATE c_claims SET status='returned',batch_id=NULL,version=version+1,updated_at=? WHERE id=?").bind(at, claim.id));
   }
+  writes.push(db.prepare(`UPDATE c_pantry_postings SET unapproved_at=?,last_error=NULL,version=version+1
+    WHERE claim_id=? AND revision=? AND unapproved_at IS NULL`).bind(at, claim.id, claim.revision));
   writes.push(event(db, actor, 'claim-unapproved', { claim: claim.id, batch: batch?.id }, { revision: claim.revision, reason, to: b.to, approvedBy: approval.actor_email, onBehalfOf: approval.on_behalf_of }));
   await commit(db, all(authority(actor, role), ...state), writes);
   return loadClaim(db, id);

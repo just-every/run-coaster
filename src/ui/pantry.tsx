@@ -72,9 +72,13 @@ export function Pantry({ state }: { state: D }) {
     </>}
     {status && status.postings.length > 0 && <details open={status.postings.some((p: D) => p.last_error)}>
       <summary>Recent Pantry postings</summary>
-      <ul className="ruled-list">{status.postings.map((p: D) => <li key={p.charge_id} style={{ overflowWrap: 'anywhere' }}>
-        {p.number ? 'CL-' + String(p.number).padStart(4, '0') : p.charge_id} · {p.posted_at ? `Posted ${moment(p.posted_at)}` : p.last_error ?? 'Posting in progress'}
+      <ul className="ruled-list">{status.postings.map((p: D) => <li key={`${p.charge_id}:${p.claim_id}:${p.revision}`} style={{ overflowWrap: 'anywhere' }}>
+        {p.number ? 'CL-' + String(p.number).padStart(4, '0') : p.charge_id} · Revision {p.revision} · {
+          p.last_error ?? (p.reversal_id ? 'Reversed' : p.unapproved_at
+            ? p.journal_id ? 'Awaiting reversal' : 'Approval withdrawn'
+            : p.posted_at ? `Posted ${moment(p.posted_at)}` : 'Posting in progress')}
         {p.journal_id && ` · Journal ${p.journal_id}`}{p.document_id && ` · Receipt ${p.document_id}`}
+        {p.reversal_id && ` · Reversal ${p.reversal_id}`}
       </li>)}</ul>
     </details>}
   </Section>;

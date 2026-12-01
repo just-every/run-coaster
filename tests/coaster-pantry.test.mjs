@@ -15,15 +15,25 @@ const cents = value => {
 // Contract fixture for the Pantry network boundary. A reply can be discarded
 // only after the remote record and its idempotency key have both been stored.
 function pantryEdge() {
-  const records = { journals: [], documents: [] }, keys = new Map(), requests = []
+  const records = { journals: [], documents: [] }, keys = new Map(), requests = [], reads = []
   const lose = new Set(['journals', 'documents'])
-  return { origin, accounts, credential, currency: 'AUD', requests,
+  return { origin, accounts, credential, currency: 'AUD', requests, reads, lose,
     async readback() { return records },
     async bytes(document) { return Buffer.from(document.base64, 'base64') },
     async fetch(request) {
     assert.ok(request.headers.get('authorization') === 'Bearer ' + credential)
-    const path = new URL(request.url).pathname.slice(api.length)
-    if (path === 'state') return Response.json({ accounts: Object.values(accounts).map(id => ({ id, type: id === accounts.card ? 'liability' : 'expense' })) })
+    const url = new URL(request.url)
+    const path = url.pathname.slice(api.length)
+    if (request.method === 'GET') {
+      reads.push(path)
+      if (path === 'state') return Response.json({ accounts: Object.values(accounts).map(id => ({ id, type: id === accounts.card ? 'liability' : 'expense' })) })
+      assert.equal(path, 'journals')
+      const entries = records.journals.filter(j => j.memo === url.searchParams.get('memo')).map(j => ({
+        id: j.id, memo: j.memo, status: j.status, entry_date: j.date,
+        lines: j.lines.map(line => ({account_id: line.accountId, debit_cents: line.debit ? cents(line.debit) : 0, credit_cents: line.credit ? cents(line.credit) : 0})),
+      }))
+      return Response.json({ entries, nextCursor: null })
+    }
     assert.equal(request.method, 'POST')
     const key = request.headers.get('idempotency-key'), body = await request.text()
     assert.ok(key)
@@ -36,6 +46,7 @@ function pantryEdge() {
     const data = JSON.parse(body), record = { ...data, id: crypto.randomUUID() }
     if (path === 'journals') {
       assert.equal(data.post, true)
+      record.status = 'posted'
       const total = side => data.lines.reduce((sum, line) => sum + (line[side] ? cents(line[side]) : 0), 0)
       assert.equal(total('debit'), total('credit'))
     } else {
@@ -93,7 +104,7 @@ function localPantry() {
   }
 }
 
-async function provePosting(pantry) {
+async function provePosting(pantry, { withdrawAfterLoss = false } = {}) {
   const { accounts, credential, origin, currency } = pantry
   const h = await harness({ pantryEdge: pantry })
 
@@ -123,6 +134,7 @@ async function provePosting(pantry) {
     await h.post(root + '/connect', connect, t.sam, 403)
     await h.get(root, t.sam, 403)
     await h.post(root + '/connect', { ...connect, currency: currency === 'USD' ? 'AUD' : 'USD' }, t.morgan, 409)
+    assert.equal(pantry.reads?.length ?? 0, 0, 'Pantry receives no request before consent from an allowed role')
     let state = await h.post(root + '/connect', connect, t.morgan)
     assert.equal(state.connected, true)
     assert.ok(!JSON.stringify(state).includes(credential))
@@ -154,6 +166,37 @@ async function provePosting(pantry) {
     state = await h.get(root, t.morgan)
     assert.match(state.postings[0].last_error, /HTTP 502/)
     assert.equal(state.postings[0].journal_id, null)
+    if (withdrawAfterLoss) {
+      pantry.lose.add('journals')
+      claim = await h.post(claimPath + '/unapprove', { version: claim.version, to: 'approver', reason: 'Check the allocation again' }, t.priya)
+      assert.equal(claim.status, 'submitted')
+      await schedule(5)
+      await schedule(6)
+      await schedule(7)
+      const [purchase, reversal] = (await pantry.readback()).journals
+      assert.ok(pantry.reads.includes('journals'), 'a withdrawn purchase is recovered with a read')
+      assert.deepEqual(pantry.requests.map(r => r.path), ['journals', 'journals', 'journals'])
+      assert.deepEqual(pantry.requests[1], pantry.requests[2], 'a lost reversal reply reuses the same body and key')
+      assert.deepEqual(reversal.lines, purchase.lines.map(line => line.debit
+        ? { accountId: line.accountId, credit: line.debit }
+        : { accountId: line.accountId, debit: line.credit }))
+      assert.equal((await pantry.readback()).documents.length, 0)
+      state = await h.get(root, t.morgan)
+      assert.deepEqual([state.postings[0].journal_id, state.postings[0].reversal_id], [purchase.id, reversal.id])
+      assert.ok(state.postings[0].unapproved_at)
+      claim = await h.post(claimPath + '/decision', { version: claim.version, revision: claim.revision, decision: 'approved', acknowledge: true }, t.priya)
+      await schedule(8)
+      await schedule(9)
+      records = await pantry.readback()
+      assert.equal(records.journals.length, 3, 'fresh approval posts a replacement after the old journal was reversed')
+      assert.equal(records.documents.length, 1)
+      assert.equal(records.documents[0].linkedId, records.journals[2].id)
+      assert.notEqual(pantry.requests[0].key, pantry.requests[3].key)
+      const history = (await h.get('history', t.morgan)).lines.filter(l => l.action === 'pantry-card-journal-reversed')
+      assert.equal(history.length, 1)
+      assert.equal(history[0].channel, 'schedule')
+      return
+    }
     state = await h.post(root + '/disconnect', { version: state.version, consent: true }, t.morgan)
     await schedule(5)
     assert.equal(pantry.requests.length, 1, 'disconnect pauses a reserved request')
@@ -197,11 +240,18 @@ async function provePosting(pantry) {
     assert.equal(history.filter(l => l.action === 'pantry-card-journal-posted').length, 1)
     assert.equal(history.filter(l => l.action === 'pantry-card-receipt-attached').length, 1)
     assert.ok(history.every(l => l.channel === 'schedule'))
+    const readsBefore = pantry.reads?.length
+    state = await h.post(root + '/disconnect', { version: state.version, consent: true }, t.morgan)
+    await h.post(root + '/connect', { ...connect, version: state.version, credential: crypto.randomUUID() }, t.morgan, 409)
+    assert.equal(pantry.reads?.length, readsBefore, 'a different credential at the same origin is refused before any egress, even after all writes settle')
   } finally { await h.close() }
 }
 
 test('ACCT-003 final approval posts balanced company-card purchases and exact receipts once through both lost responses',
   () => provePosting(pantryEdge()))
+
+test('ACCT-003 withdrawal after a lost journal response reads back and reverses that journal once, then permits a fresh approval',
+  () => provePosting(pantryEdge(), { withdrawAfterLoss: true }))
 
 test('ACCT-003 local Pantry installation posts a single journal and exact receipt after reply loss',
   { skip: !process.env.PANTRY_TEST_ORIGIN && 'No disposable Pantry installation configured' },

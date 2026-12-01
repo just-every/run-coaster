@@ -32,9 +32,16 @@ export async function pantryRequest(origin: string, token: string, path: string,
   }
 }
 
-export async function writeRecord(origin: string, token: string, path: string, key: string, body: string) {
-  const result = await pantryRequest(origin, token, path, { key, body });
+export function recordId(result: unknown, path: string) {
   const id = (result as { id?: unknown } | null)?.id;
   requireThat(typeof id === 'string' && id.length > 0 && id.length <= 200, `Pantry did not return a ${path} record ID`, 502);
   return id;
+}
+
+export async function writeRecord(origin: string, token: string, path: 'journals' | 'documents', key: string, body: string) {
+  const result = await pantryRequest(origin, token, path, { key, body });
+  if (path === 'journals') {
+    requireThat((result as { status?: unknown } | null)?.status === 'posted', 'Pantry did not confirm a posted journal', 502);
+  }
+  return recordId(result, path);
 }
