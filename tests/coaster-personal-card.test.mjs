@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { agency, harness } from './harness.mjs'
 import { validateLiabilityArchive } from '../scripts/installer/liability-archive.mjs'
+import { extractText } from 'unpdf'
 
 const sam = 'sam@harbourfinch.example'
 const issuer = 'Synthetic Personal Card'
@@ -70,6 +71,11 @@ test('CARD-002 a $40 personal statement charge settles once against a $100 reimb
     assert.deepEqual(accountant.map(l => [l.amount, l.type]), [['100.00', 'receipt'], ['-40.00', 'card-repayment']])
     const [payee] = csvRows((await h.get(`${path}/reimbursements.csv`, t.morgan)))
     assert.deepEqual([payee.employee, payee.amount, payee.personal_card_deduction], [sam, '60.00', '40.00'])
+    const pdf = await h.mf.dispatchFetch(`${h.origin}/api/coaster/${path}/pdf`, { headers: { cookie: t.morgan } })
+    assert.equal(pdf.status, 200)
+    const { text: summary } = await extractText(new Uint8Array(await pdf.arrayBuffer()))
+    assert.match(summary[0], /Personal card deduction: \$40\.00/)
+    assert.match(summary[0], /Total: \$60\.00/)
     const payment = { reference: 'Synthetic payout 001', paidOn: '2026-10-03' }
     await h.post(`${path}/paid`, { ...payment, version: batch.version }, t.morgan, 409)
     batch = await h.post(`${path}/release`, { version: batch.version })
@@ -93,6 +99,15 @@ test('CARD-002 a $40 personal statement charge settles once against a $100 reimb
       return table === 'c_card_repayments' ? rows.map(row => ({ ...row, amount_minor: 4001 })) : rows
     }), /coaster_card_liability/)
     await assert.rejects(h.db.prepare('DELETE FROM c_card_repayments').run(), /settlement is permanent/)
+
+    await h.post('settings/retention', { years: 1 })
+    await (await h.mf.getWorker()).scheduled({ scheduledTime: Date.now() + 370 * 86_400_000, cron: '17 * * * *' })
+    const { proposal } = await h.get('retention')
+    await h.post(`retention/${proposal.id}/confirm`, {})
+    await h.get(path, t.morgan, 404)
+    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 0, reservedMinor: 0, settledMinor: 4000 }])
+    assert.equal((await h.get('history?q=card-repayment-settled', t.morgan)).lines.filter(e => e.action === 'card-repayment-settled').length, 1)
+    await validateLiabilityArchive(read)
   } finally { await h.close() }
 })
 

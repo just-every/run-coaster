@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "4dbc16c29158ee73edf29ec8205d35abf1af79e72711cf25f667ba0642ac3162",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "b931f7b8657c0a8fc409c9b81b30aeab9bb1580e4e4412e13f2c7c9095ee3517",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "a88cfb25b86e22715d1790ce0821668d978c479779679877fee1c73224bee206",
       "executable": false
     },
     "DEMO.md": {
@@ -364,7 +364,7 @@
       "executable": false
     },
     "docs/claims.md": {
-      "sha256": "4acda49572b955d04990e4c9d981b7294d168530eff444acc69bb0507ea7035d",
+      "sha256": "08b73186bd2cb5cecd06a114c94e4e858db1cda64b29df3d1248d881a0872f92",
       "executable": false
     },
     "docs/deploy.md": {
@@ -1632,7 +1632,7 @@
       "executable": false
     },
     "src/coaster/claim-pdf.ts": {
-      "sha256": "8a962aa9cd66e715ea700346d1caa1fea31988a6a3e0057866af4fcffea55c1a",
+      "sha256": "54c712990ea8f2656a7a3076c6fcfba3f6119b449e0baad8f608cb0dfefc292e",
       "executable": false
     },
     "src/coaster/claims.ts": {
@@ -5352,7 +5352,7 @@
       "executable": false
     },
     "tests/coaster-personal-card.test.mjs": {
-      "sha256": "ce727223cf2ce21a929fe019b1bea7e72e3499ceb49a7b956763a5abcba7b4dc",
+      "sha256": "aadb53c379c102e5328d022d2671ea1e2c5b1823032de463926fd46afb5fb012",
       "executable": false
     },
     "tests/coaster-plaid.test.mjs": {
@@ -7480,7 +7480,7 @@
       "executable": false
     },
     "tests/individual-liability-archive.mjs": {
-      "sha256": "c319925476d6c59863d92bb83d12751d55d03a861cf5774b0703c6de8404d1bd",
+      "sha256": "d8d49cc6280fe407aef4eac2a5c02293cce5ca5b6e9c086bd74f67dfe5a55c55",
       "executable": false
     },
     "tests/individual-liability-browser-runtime.mjs": {
