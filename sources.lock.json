@@ -5124,7 +5124,7 @@
       "executable": false
     },
     "tests/coaster-agent-resources.test.mjs": {
-      "sha256": "25e1687c619d105814867b706d6c35f41a8e204b8ce4185d983c2ecb8a70dd2b",
+      "sha256": "01739830f911d5b150fe3eddba66bd7d4c5265fd15eca6ebfdd357f0ff412c39",
       "executable": false
     },
     "tests/coaster-agent-role-parity.test.mjs": {
