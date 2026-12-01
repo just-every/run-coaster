@@ -61,6 +61,9 @@ before calling `coaster.workspace.get`, `coaster.proposals.get`,
 `tools/list`. Mutations carry an `idempotency_key`. Stable refusal codes appear
 in `_meta["com.runeditrun/error"]`. Signed Business policy is adopted through
 `POST /api/rer/agent-policy`; person controls are at `/agents`.
+After a person accepts a batch proposal, `coaster.proposals.get` returns a
+`resource_link` to `coaster://batches/{id}` for its sponsor with current native
+batch-reader access. Follow it with `resources/read` for the app's batch detail.
 See [Agent instructions](docs/agents.md) for native authority and undeclared
 capability boundaries. The narrow legacy preparation API below keeps its own
 personal-key contract.

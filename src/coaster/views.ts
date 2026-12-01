@@ -131,11 +131,10 @@ export async function receiptFile(db: D1Database, actor: Actor, id: string, inli
   } });
 }
 
-/** Finance and auditors read batches. */
-const needBatchReader = (actor: Actor) => requireThat(can(actor, 'readAll'), 'Finance, auditor, admin or bookkeeper access required', 403);
+export const canReadBatch = (actor: Actor) => can(actor, 'readAll');
 
 export async function batchDetail(db: D1Database, actor: Actor, id: string) {
-  needBatchReader(actor);
+  requireThat(canReadBatch(actor), 'Finance, auditor, admin or bookkeeper access required', 403);
   const batch = await loadBatch(db, id);
   const [claims, events] = await db.batch([
     db.prepare('SELECT bc.claim_id,bc.revision,bc.amount_minor,c.number,c.title,c.employee_email,c.status FROM c_batch_claims bc JOIN c_claims c ON c.id=bc.claim_id WHERE bc.batch_id=? ORDER BY c.number').bind(id),

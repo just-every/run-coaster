@@ -71,6 +71,7 @@ Verification modules: `tests/agent-door/owner.mjs`, `tests/agent-door/fixtures.m
 
 | Name | Template | Scope | Classes |
 | --- | --- | --- | --- |
+| Reimbursement batch | `coaster://batches/{id}` | `proposals:read` | `standard`, `sensitive` |
 | Own agent proposal | `coaster://proposals/{id}` | `proposals:read` | `standard`, `sensitive` |
 
 ### Specialist prompt jobs
@@ -91,10 +92,14 @@ batch review and payment controls. Proposal payloads are private, untrusted
 expense content and are conservatively classified sensitive. The context returns
 only the existing personal-agent projection. Hidden and missing proposals have
 the same refusal. Claim and batch preparation return a resource link to the exact
-created proposal. The sole template, `coaster://proposals/{id}`, reads through
-`proposals:read` and the same native proposal service. It returns the existing
-own-proposal fields, with standard and sensitive classification and the
-`com.runeditrun/untrusted` marker on expense content. Company approval can
+created proposal at `coaster://proposals/{id}`. After the sponsor accepts a
+batch proposal, call `coaster.proposals.get` with its proposal ID and follow
+the returned `coaster://batches/{id}` link with `resources/read`. The link
+opens the same batch detail as the app, including its current status, total,
+claims, allocations and history. Each read requires the accepted proposal to
+belong to the sponsor and the sponsor to have native batch-reader access.
+Both resources use `proposals:read`, carry the standard and sensitive classes
+and mark expense content with `com.runeditrun/untrusted`. Company approval can
 withhold resource content; it grants no native acceptance or decision authority.
 Current active membership and key revocation still apply on every read. Native
 conversations and human preparations stay hidden. No receipt-byte reader or

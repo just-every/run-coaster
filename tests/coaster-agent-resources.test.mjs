@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { agency, harness, receipt } from './harness.mjs'
 import { autonomousPolicy, heldPolicy } from '../src/modules/agent-door/conformance/crypto.mjs'
 import { claimArguments, linkedProposal, proposalClient, readProposal } from './agent-door/proposals.mjs'
+import { approve, claim as makeClaim, submit, withAgency } from './journeys/operations-support.mjs'
 
 // A single sanity journey exercises proposal custody through Worker, MCP and native doors.
 test('Proposal resources preserve own projections, held policy and native human custody', async () => {
@@ -20,8 +21,8 @@ test('Proposal resources preserve own projections, held policy and native human 
     const client = proposalClient(request, h.origin, key.token), finance = proposalClient(request, h.origin, financeKey.token)
     const templates = await client('resources/templates/list')
     assert.deepEqual(await client('resources/templates/list'), templates, 'template discovery is deterministic')
-    assert.deepEqual(templates.result.resourceTemplates.map(r => r.uriTemplate), ['coaster://proposals/{id}'])
-    console.log('PROBE BASE-AGENT-003 1: MCP template discovery twice -> one deterministic proposal template')
+    assert.deepEqual(templates.result.resourceTemplates.map(r => r.uriTemplate), ['coaster://batches/{id}', 'coaster://proposals/{id}'])
+    console.log('PROBE BASE-AGENT-003 1: MCP discovers the batch and proposal templates in deterministic order')
     const count = async () => (await h.db.prepare('SELECT COUNT(*) AS n FROM c_proposals').first()).n
     const before = await count()
     const args = claimArguments(t.c.office)
@@ -98,4 +99,51 @@ test('Proposal resources preserve own projections, held policy and native human 
     console.log('PROBE BASE-AGENT-003 erasure: native erasure followed by resource read and capture replay -> 401, no new proposal')
     console.log('PROBE BASE-AGENT-003 custody: held read -> content withheld until native company approval; revoked key and withdrawn membership -> 401 without financial changes')
   } finally { await h.close() }
+})
+
+test('An accepted proposal links its sponsor to the current native reimbursement batch', async () => {
+  await withAgency(async (h, t) => {
+    const request = (url, init) => h.mf.dispatchFetch(url, init)
+    const policy = await request(h.origin + '/agents/api/policy', { method: 'PUT', headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/json' }, body: JSON.stringify({ document: autonomousPolicy() }) })
+    assert.equal(policy.status, 200)
+    const sponsor = async (cookie, label) => {
+      const key = await h.post('agent-keys', { label }, cookie)
+      return proposalClient(request, h.origin, key.token)
+    }
+    const finance = await sponsor(t.morgan, 'synthetic-coaster-3540')
+    const colleague = await sponsor(t.jordan, 'synthetic-coaster-3541')
+    const employee = await sponsor(t.sam, 'synthetic-coaster-3542')
+    const args = claimArguments(t.c.office)
+    const draft = await makeClaim(h, t.sam, args.title, [{ ...args.items[0], receiptFixture: 'bistro' }])
+    const approved = await approve(h, t.priya, await submit(h, t.sam, draft))
+    const { proposal } = await linkedProposal(finance, 'coaster.batches.propose', { claims: [approved.id] })
+    const links = async () => {
+      const response = await finance('tools/call', { name: 'coaster.proposals.get', arguments: { id: proposal.id } })
+      assert.equal(response.result.isError, false)
+      return response.result.content.filter(item => item.type === 'resource_link')
+    }
+    assert.deepEqual(await links(), [])
+    const { batch } = await h.post(`proposals/${proposal.id}/accept`, {}, t.morgan)
+    const batchLinks = await links()
+    assert.deepEqual(batchLinks.map(link => link.uri), [`coaster://batches/${batch.id}`])
+    const [link] = batchLinks
+    const read = client => client('resources/read', { uri: link.uri })
+    const parity = async status => {
+      const detail = await h.get(`batches/${batch.id}`, t.morgan)
+      assert.equal(detail.batch.status, status)
+      assert.equal(detail.batch.total_minor, 1234)
+      assert.deepEqual(readProposal(await read(finance)), detail)
+      assert.deepEqual(await h.get(`batches/${batch.id}`, t.morgan), detail, 'reading leaves the batch and its history unchanged')
+    }
+    await parity('draft')
+    await h.post(`batches/${batch.id}/approve`, { version: batch.version, expectedTotal: 1234 }, t.morgan)
+    await parity('approved')
+    const unavailable = await finance('resources/read', { uri: 'coaster://batches/synthetic-coaster-3599' })
+    assert.equal(unavailable.error.data.code, 'resource_unavailable')
+    assert.deepEqual(await read(colleague), unavailable, 'another finance sponsor cannot open this proposal’s batch')
+    assert.deepEqual(await read(employee), unavailable, 'owning a claim in the batch grants no batch access')
+    await h.post('settings/members', { email: proposal.for_email, name: 'Morgan', active: true, employee: true })
+    assert.deepEqual(await links(), [], 'losing native batch access removes the link')
+    assert.deepEqual(await read(finance), unavailable, 'a previously issued link checks current batch permissions')
+  })
 })

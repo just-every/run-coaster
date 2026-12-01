@@ -103,7 +103,7 @@
       "reason": "device"
     }
   ],
-  "resources": ["coaster://proposals/{id}"],
+  "resources": ["coaster://batches/{id}", "coaster://proposals/{id}"],
   "prompts": ["coaster.batches.prepare", "coaster.claims.prepare"],
   "witness": {
     "tool": "coaster.workspace.get",
