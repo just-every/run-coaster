@@ -7,6 +7,7 @@ const columns = [['postedDate', 'Posted date column'], ['transactionId', 'Transa
 /** Explicit connection of a read-only issuer delivery channel. Credentials are never returned to the browser. */
 export function ProgramFeed({ state }: { state: D }) {
   const [data, setData] = useState<D>(), [error, setError] = useState('');
+  const [recovered, setRecovered] = useState<{ feed: string; date: string }>();
   async function load() { try { setData(await call('feeds/program')); setError(''); } catch (e) { setError((e as Error).message); } }
   useEffect(() => { load(); }, []);
   return <Section title="Scheduled card program feed" label="Scheduled card program feed">
@@ -18,6 +19,19 @@ export function ProgramFeed({ state }: { state: D }) {
       <p>{feed.health.nextExpected ? `Next expected file: ${feed.health.nextExpected.date} at ${feed.deliveryTime} ${feed.deliveryTimezone}; deadline with grace ${feed.health.nextExpected.deadline}.` : 'No active delivery expectation.'}</p>
       <p>Missed delivery dates: {feed.health.missedDates.length ? feed.health.missedDates.join(', ') : 'None'}. {feed.health.coverage === 'unverified' ? 'Coverage unverified: no delivery calendar is configured.' : 'Only validated source delivery periods establish coverage; missing files never mean zero spend.'}</p>
       {feed.error && <p role="alert">{feed.error}</p>}
+      <div role="status">{recovered && recovered.feed === feed.id && `Delivery recovered for ${recovered.date}.`}</div>
+      {feed.enabled && feed.health.recoveryTasks.length > 0 && <>
+        <h4>Delivery recovery tasks</h4>
+        {feed.health.recoveryTasks.map((task: D) => <Form key={task.date} label={`Retry delivery for ${task.date}`} onSubmit={async () => {
+          setRecovered(undefined);
+          const result = await call(`feeds/program/${feed.id}/recovery/${task.date}/retry`, { version: feed.version });
+          if (result.status === 'open') throw new Error(`No verified file has arrived for ${task.date}. Retry after the issuer delivers it.`);
+          setRecovered({ feed: feed.id, date: task.date });
+          await load();
+        }}>
+          <p className="field-wide">Missing delivery for {task.date}. Expected by {new Date(task.deadline).toLocaleString(undefined, { timeZone: feed.deliveryTimezone, timeZoneName: 'short' })}.</p>
+        </Form>)}
+      </>}
       {feed.enabled && <Form label={`Disconnect ${feed.issuer}`} onSubmit={async values => { await call(`feeds/program/${feed.id}/disconnect`, { version: feed.version, consent: values.consent }); await load(); }}><Field label="I confirm this feed must stop future connections and imports" name="consent" type="checkbox" /></Form>}
       <Details label={`Health history for ${feed.issuer}`}><ul>{feed.health.history.map((line: D) => <li key={line.seq}>#{line.seq} · {line.delivery_date} · {line.kind} · {line.at}</li>)}</ul></Details>
       <Details label={`Deliveries from ${feed.issuer}`}><ul>{data.deliveries.filter((d: D) => d.feed_id === feed.id).map((delivery: D) => <li key={delivery.id}>{delivery.name} · sequence {delivery.issuer_sequence} · {delivery.charges} charges · {delivery.received_at} · {delivery.coverage_date ? `covers ${delivery.coverage_date}` : 'period unverified'}</li>)}</ul></Details>

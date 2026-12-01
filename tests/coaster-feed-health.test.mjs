@@ -10,6 +10,110 @@ const reportPath=['reports','feed-coverage'].join('/')+'?from=2031-06-29&to=2031
 const mapped={dateFormat:'YYYY-MM-DD',sign:'purchases-positive',postedDate:'Date',description:'Merchant',amount:'Amount',card:'Card',transactionId:'Transaction',sequence:'Sequence',periodStart:'Period start',periodEnd:'Period end'}
 const file=(seq,date,ref,{amount=String(Number(ref.match(/\d+$/)?.[0]??1)%100+1)+'.17',end=date}={})=>'Date,Merchant,Amount,Card,Transaction,Sequence,Period start,Period end\n'+['2031-06-29',n(2000),amount,'1111',ref,seq,date,end].join(',')+'\n'
 
+test('AGENT-004 finance retries one missed SFTP delivery and closes the task once', async () => {
+  const issuer = await issuerServer()
+  let h
+  try {
+    h = await harness({ clock: Date.parse('2031-06-30T11:00:00Z'), bindings: origin => ({ RER_DEV_ORIGIN: origin }) })
+    await h.post('settings/business', { name: n(2200), currency: 'USD', timezone: 'UTC', receiptThreshold: '10000' })
+    const category = await h.post('settings/categories', { name: n(2201), accountCode: n(2202), taxCode: n(2202) })
+    const finance = await h.person(address(2203), { finance: true })
+    const employee = await h.person(address(2204), { employee: true })
+    const issuerName = n(2205), date = '2031-06-29', otherDate = '2031-06-30'
+    await h.post('statements/cards', { issuer: issuerName, last4: '1111', employee: address(2204) })
+    const connected = await h.post(endpoint, {
+      ...issuer.credentials, issuer: issuerName, category: category.id, consent: true, mapping: mapped,
+      deliveryTime: '09:00', deliveryTimezone: 'UTC', graceMinutes: 60, expectedFrom: '2031-06-28',
+    }, finance)
+    const worker = await h.mf.getWorker()
+    const tick = iso => worker.scheduled({ scheduledTime: new Date(iso), cron: '17 * * * *' })
+    const health = async () => (await h.get(endpoint, finance)).feeds.find(f => f.id === connected.id).health
+    const deliveries = async () => (await h.get(endpoint)).deliveries.map(d => [d.coverage_date, d.charges]).sort()
+    const recoveryPath = (day = date, id = connected.id) => `${endpoint}/${id}/recovery/${day}/retry`
+    const body = { version: connected.version }
+    const firstCharge = n(2207), lateCharge = n(2211)
+    const charges = async () => (await h.db.prepare('SELECT transaction_key,amount_minor FROM c_card_charges ORDER BY transaction_key').all()).results.map(row => [row.transaction_key.split(':').at(-1), row.amount_minor])
+
+    issuer.files.set('first.csv', file(n(2206), '2031-06-28', firstCharge, { amount: '12.00' }))
+    await tick('2031-06-28T09:17:00Z')
+    await tick('2031-06-29T10:17:00Z')
+    assert.deepEqual((await health()).recoveryTasks, [
+      { date, deadline: '2031-06-29T10:00:00.000Z' },
+      { date: otherDate, deadline: '2031-06-30T10:00:00.000Z' },
+    ])
+    assert.deepEqual(await deliveries(), [['2031-06-28', 1]])
+    assert.deepEqual(await charges(), [[firstCharge, 1200]])
+    assert.equal((await h.get(reportPath, finance)).rows[0][3], 'uncovered')
+
+    const initialRequests = issuer.requests.length
+    await h.post(recoveryPath(), body, employee, 403)
+    await h.post(recoveryPath(), body, '', 401)
+    await h.post(recoveryPath(date, n(2208)), body, finance, 404)
+    await h.post(recoveryPath(), { version: 0 }, finance, 409)
+    await h.post(recoveryPath('2031-02-30'), body, finance, 400)
+    await h.post(recoveryPath('2031-07-01'), body, finance, 409)
+    assert.equal((await h.send('/api/coaster/' + recoveryPath(), body, finance, { origin: 'https://example.test' })).status, 403)
+    assert.equal(issuer.requests.length, initialRequests, 'refused retries do not open SFTP')
+
+    // This file has a transaction dated in the gap, but it covers the other day.
+    issuer.files.set('another-day.csv', file(n(2209), otherDate, n(2210), { amount: '33.00' }))
+    assert.deepEqual(await h.post(recoveryPath(), body, finance), { date, status: 'open', importedCharges: 0 })
+    assert.deepEqual((await health()).recoveryTasks.map(task => task.date), [date, otherDate])
+    assert.deepEqual(await charges(), [[firstCharge, 1200]])
+    assert.deepEqual(await deliveries(), [['2031-06-28', 1]])
+
+    // The late file repeats a transaction from the first delivery and adds one missing charge.
+    const seq = n(2212)
+    const lateFile = file(seq, date, firstCharge, { amount: '12.00' }) + file(seq, date, lateCharge, { amount: '24.00' }).split('\n')[1] + '\n'
+    issuer.files.set('late.csv', lateFile)
+    let entered, resume
+    const reading = new Promise(resolve => { entered = resolve })
+    const release = new Promise(resolve => { resume = resolve })
+    issuer.control.beforeRead = async name => { if (name === 'late.csv') { entered(); await release } }
+    const retry = h.post(recoveryPath(), body, finance)
+    try {
+      await Promise.race([reading, retry.then(() => assert.fail('retry finished before reading the late file'))])
+      await h.post(recoveryPath(), body, finance, 409)
+    } finally { resume(); issuer.control.beforeRead = null }
+    assert.deepEqual(await retry, { date, status: 'closed', importedCharges: 1 })
+    assert.deepEqual((await health()).recoveryTasks.map(task => task.date), [otherDate])
+    assert.deepEqual(await charges(), [[firstCharge, 1200], [lateCharge, 2400]])
+    assert.deepEqual(await deliveries(), [['2031-06-28', 1], [date, 1]])
+    assert.deepEqual((await h.get(reportPath, finance)).rows.map(row => row[3]), ['covered', 'uncovered'])
+
+    const afterRecovery = issuer.requests.length
+    assert.deepEqual(await h.post(recoveryPath(), body, finance), { date, status: 'closed', importedCharges: 0 })
+    assert.equal(issuer.requests.length, afterRecovery, 'replaying the closed task performs no provider read')
+    issuer.files.delete('another-day.csv')
+    issuer.files.set('renamed.csv', lateFile)
+    await tick('2031-06-30T11:17:00Z')
+    assert.deepEqual(await charges(), [[firstCharge, 1200], [lateCharge, 2400]])
+    assert.deepEqual(await deliveries(), [['2031-06-28', 1], [date, 1]])
+    const history = (await h.get('history', finance)).lines
+    assert.deepEqual(history.filter(line => line.detail.feed === connected.id && line.detail.date === date).map(line => line.action), [
+      'program-feed-date-missed', 'program-feed-date-covered', 'program-feed-delivery-recovered',
+    ])
+    assert.equal(history.find(line => line.action === 'program-feed-delivery-recovered').actor_email, address(2203))
+    issuer.files.set('another-day.csv', file(n(2209), otherDate, n(2210), { amount: '33.00' }))
+    let enteredAfter, resumeAfter
+    const readingOther = new Promise(resolve => { enteredAfter = resolve })
+    const releaseOther = new Promise(resolve => { resumeAfter = resolve })
+    issuer.control.beforeRead = async name => { if (name === 'another-day.csv') { enteredAfter(); await releaseOther } }
+    const revoked = h.post(recoveryPath(otherDate), body, finance, 409)
+    try {
+      await Promise.race([readingOther, revoked.then(() => assert.fail('retry finished before finance access was revoked'))])
+      await h.post('settings/members', { email: address(2203), name: n(2203), employee: true })
+    } finally { resumeAfter(); issuer.control.beforeRead = null }
+    await revoked
+    assert.deepEqual(await charges(), [[firstCharge, 1200], [lateCharge, 2400]])
+    assert.deepEqual(await deliveries(), [['2031-06-28', 1], [date, 1]])
+    await h.post(`${endpoint}/${connected.id}/disconnect`, { ...body, consent: true })
+    const disconnected = issuer.requests.length
+    await h.post(recoveryPath(otherDate), { version: connected.version + 1 }, h.owner, 409)
+    assert.equal(issuer.requests.length, disconnected, 'a disconnected feed cannot retry an outstanding task')
+  } finally { await h?.close(); await issuer.close() }
+})
+
 test('Mapped SFTP delivery health and authorized coverage reports preserve source dates, deadlines, replay and revocation',async()=>{
   const issuer=await issuerServer();let h
   try {
