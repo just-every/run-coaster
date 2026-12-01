@@ -45,7 +45,7 @@ export function Settings({ state, reload }: ViewProps) {
     try {
       const result = await call('settings/members/invite', { email });
       setNotice(result.delivery === 'local'
-        ? `Invitation saved for ${email}. To test locally, open /signin in your separate development browser profile and choose this person.`
+        ? `Invitation saved for ${email}. To test their access, open your local startup link in a separate browser profile, then visit /signin and choose this person.`
         : `Invitation sent to ${email}.`);
     } catch (error) {
       setNotice((error as Error).message);

@@ -60,7 +60,6 @@ the invited person. This accepts their local invitation with its saved role.
 Keep the owner tab in the original profile. Check the name in the app menu.
 An employee-only account can create and see its own claims. **Approvals**,
 **Batches** and business administration are unavailable to that account.
-Hosted staff follow the email invitation.
 
 To remove someone's access, choose **Change** and untick **Active**. Name a
 **Successor** if they have open approvals, reports or unsubmitted card charges.

@@ -308,7 +308,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "c1f20c070a51b0afd0edd8769387514867e2d4705881a607edd927e2b62a9784",
+      "sha256": "cf2a01ed1b478ba14f3007459aad8a585626e6ddff97fa763470021c57706f24",
       "executable": false
     },
     "API.md": {
@@ -356,7 +356,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "71c50abd7bcc01756d59f8a5ea3fb8f20ba89ce69da7ee504f0ec65eff8f0fe2",
+      "sha256": "830d9d8c554e63f42f7f2661f04be7cd2d5b3548b5484bb23d116c5573cdf50a",
       "executable": false
     },
     "docs/batches.md": {
@@ -392,7 +392,7 @@
       "executable": false
     },
     "docs/setup.md": {
-      "sha256": "87ae84d81dade6f5ba327e6edf181a0a39695bd1cadc955649cd55a3c67edb30",
+      "sha256": "d852b536af86c61d5b474ddd03a477391df5485e8cb2eb1934367b9289057a7c",
       "executable": false
     },
     "docs/site.json": {
@@ -412,7 +412,7 @@
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "df720211e1ccaf412c32ba26484ca3cd803b03472dd7b267c222b8d2a59e43a0",
+      "sha256": "32fb834739042bf01e393215250e9ca1de523fb51f1c996bc775baa87154c67a",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -816,7 +816,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "e739460651161f5c9160c944248d2b80e8883e1c00dfa92d0441a88f717e72d8",
+      "sha256": "40ba8029ef20e85271373e7a4b07b052314a319453f5792cc592555d45c52243",
       "executable": false
     },
     "package.json": {
@@ -972,7 +972,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f01b248a4976060455c41921e6898a55b6b982b8bafb7be2386e9a7f78c2bf40",
+      "sha256": "ae34cafc166207ae9c02352f20308a8fa71d41ffe695efe10ade218748f29f93",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -992,7 +992,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "3b1edb2c5565ba180a12f70b317594523a8c7aa9936e5a59f4218008e0636523",
+      "sha256": "ff4d13d1765fac6bfbbd1426450173764c98f4ceabbc9808fe4a25e73a9d28c6",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -1012,7 +1012,7 @@
       "executable": false
     },
     "scripts/compare-backups.mjs": {
-      "sha256": "df8d3fbe2455b92820111658e210606fc8002f25f57618f985d6618e02458d39",
+      "sha256": "f10f4260249c638c14442c8ada80eed9f8f56f27e6eeab1f1c7ae1207fb4fc4d",
       "executable": false
     },
     "scripts/contract-docs.mjs": {
@@ -1524,7 +1524,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "fc779d1a0c1fca9f3d6f58ceeacb3ed7869033b6258e49d22fc2852e39d934d8",
+      "sha256": "67bd9b43a3341c7dad7a900cf3c500f025130b8d5745b99efdb5f3fb00d110bf",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -5112,7 +5112,7 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "83e6fb6ccaee611b2f0e438ce4d9cdc26b0645dac8721165e62781493127eb2e",
+      "sha256": "ef3d97ee5bc4471b48e150a39c14c98704673600d8119d26f224e5b06b05f0b1",
       "executable": false
     },
     "src/ui/shell.tsx": {
@@ -5256,7 +5256,7 @@
       "executable": false
     },
     "tests/coaster-admin.test.mjs": {
-      "sha256": "f0fa8411d95f8ae3c382aef58fbb0716d38abc21afb014d69a5f01d6565556bd",
+      "sha256": "5f480789a17d0190585d27d5d2dca98a1ccf97293f3ee7769f12296f0856c63a",
       "executable": false
     },
     "tests/coaster-agent-attribution.test.mjs": {
@@ -5297,6 +5297,10 @@
     },
     "tests/coaster-auto-coding.test.mjs": {
       "sha256": "08b0bc3e9649dcb26330ee403f3dbdcc148fa229c87ee44f20ef29a3eb70e767",
+      "executable": false
+    },
+    "tests/coaster-backup-comparison.test.mjs": {
+      "sha256": "44ad5d6bec4454c6d0d5c6e3289aa912196ac3286b5f0ec5d54d10884dc3ca54",
       "executable": false
     },
     "tests/coaster-bank.test.mjs": {
@@ -7768,7 +7772,7 @@
       "executable": false
     },
     "UPGRADING.md": {
-      "sha256": "e9257f0ac593e9d54b2d2ea319244e12cdd4eee690259709bea467130c7a2e3d",
+      "sha256": "89c718b120abd0cd220b6cc153e3a2fd331955ff00b5163bf37109ef3e4775bd",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

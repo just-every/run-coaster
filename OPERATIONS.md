@@ -38,8 +38,8 @@ provider.
 
 Setup and development use explicit owner identity and real local migrations.
 Dev and preview use the same owner and canonical `.wrangler/state`; the local
-development outbox is available only on loopback. Any process with access to
-the machine can read that outbox and sign in as the owner. Private settings are
+development sign-in is available only on loopback and needs the checkout's
+private startup link. Private settings are
 kept in `.dev.vars` with mode 0600 and are not copied into build output.
 
 Use [Backup and restore](docs/backup-and-restore.md) to capture and verify

@@ -229,18 +229,20 @@ api.post('/api/coaster/settings/members/invite', as(async (a, c) => {
   requireThat(a.roles.owner || !member.is_admin, 'Only the owner invites another admin', 403);
   const env = runtimeBindings(c.env);
   try {
-    await operatorAuth(env).invite(c.req.raw, { email: member.email, displayName: member.name, role: member.is_admin ? 'admin' : 'member', returnTo: '/app' });
+    const invitation = await operatorAuth(env).invite(c.req.raw, { email: member.email, displayName: member.name, role: member.is_admin ? 'admin' : 'member', returnTo: '/app' });
+    // Record only invitations accepted by the mail transport (AUDIT-001).
+    await event(db(c), a, 'member-invited', {}, { email: member.email }).run();
+    const local = env.AUTH_LOCAL === 'true' && env.MAIL_PROVIDER === 'development';
+    return { ...invitation, ...(local ? { delivery: 'local' } : {}) };
   } catch (error) {
     if (error instanceof AuthError) {
       if (error.code === 'invitation_conflict') throw new Fault(409, 'This address already has an account or a conflicting invitation. If the person already joined, ask them to sign in.');
       if (error.code === 'mail_unavailable') throw new Fault(503, 'The invitation could not be delivered. Check the installation mail settings and try again.');
+      if (error.code === 'rate_limited') throw new Fault(429, 'Too many invitations. Wait a few minutes before trying again.');
       throw new Fault(error.status, 'The invitation was refused. Check the address and your invitation permissions.');
     }
     throw error;
   }
-  // Record only invitations accepted by the mail transport (AUDIT-001).
-  await event(db(c), a, 'member-invited', {}, { email: member.email }).run();
-  return { status: 'accepted', ...(env.AUTH_LOCAL === 'true' && env.MAIL_PROVIDER === 'development' ? { delivery: 'local' } : {}) };
 }));
 
 api.get('/api/coaster/batches/:id', as(async (a, c) => batchDetail(db(c), a, param(c, 'id'))));

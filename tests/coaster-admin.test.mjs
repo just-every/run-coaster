@@ -215,13 +215,18 @@ test('Staff invitations distinguish local sign-in from unavailable mail', async 
       if (provider === 'development') {
         assert.equal(result.status, 200)
         assert.deepEqual(result.value, { status: 'accepted', delivery: 'local' })
+        for (let attempt = 0; attempt < 4; attempt++) {
+          await h.post('settings/members/invite', { email })
+        }
+        const limited = await h.post('settings/members/invite', { email }, h.owner, 429)
+        assert.match(limited.error, /wait.*before trying again/i)
       } else {
         assert.equal(result.status, 503)
         assert.match(result.value.error, /check the installation mail settings/i)
       }
       assert.equal(h.outbound.length, 0)
       const count = await h.db.prepare("SELECT COUNT(*) AS count FROM c_events WHERE action='member-invited'").first('count')
-      assert.equal(count, provider === 'development' ? 1 : 0)
+      assert.equal(count, provider === 'development' ? 5 : 0)
     } finally {
       await h.close()
     }

@@ -26,12 +26,17 @@ changes from `src/branding.json` and any other source changes in Git before
 recording the commit. Keep the source available in your business repository.
 The archive holds personal data and receipts. Restrict access to it.
 
-Sign-in accounts, sessions, outbox messages, private configuration, provider
+Sign-in accounts, sessions, private configuration, provider
 credentials and agent keys live outside the archive. Keep installation secrets
 in your usual private storage. A restore needs fresh sign-in accounts and
-requires you to reconnect providers and issue new keys. Use a separate owner
-account only if you intend to transfer custody. Reuse staff email addresses
-when inviting them back so they regain access to their existing records.
+requires you to reconnect providers and issue new keys. Use the original
+owner's email when rehearsing a restore. Reuse staff email addresses when
+inviting them back so they regain access to their existing records.
+
+Export disables commercial card feeds and clears their scheduling and lease
+state. It also marks sent QuickBooks Desktop requests as uncertain because
+their responses may be missing. Reconnect the feeds and reconcile any such
+requests in QuickBooks Desktop before sending them again.
 
 This procedure covers local state. `rer export` in this checkout reads the
 local database and object store. For a hosted installation, arrange custody
@@ -59,9 +64,11 @@ restored staff member from **Settings → People** and verify their scope in a
 separate browser context. Make the comparison before inviting staff or changing
 settings, since those actions add history. When recovering an older source
 revision without the comparison script, run the script from a current
-checkout and give it absolute paths to both archives. The comparison streams
-and validates both archives and compares the portable rows and binary contents. It exits 1
-if the contents differ and 2 if an archive cannot be verified.
+checkout with its dependencies installed and give it absolute paths to both
+archives. The comparison validates both archives as it reads them, then checks
+the portable rows and their identifiers, binary contents and erasure checkpoint.
+It exits 1 if the archives differ on any of those checks and 2 if either archive
+fails integrity verification.
 
 Import checks the archive before applying it and requires an empty business
 database. If it refuses, keep the original copy and read the error before

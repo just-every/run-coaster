@@ -15,15 +15,14 @@ to rehearse an actual staff invitation, approval and bookkeeping export.
 | Manager | Leah Woods, `leah@harbour-vine.example`, select Manager |
 | Staff member | Mia Rossi, `mia@harbour-vine.example`, Employee only, reports to Leah |
 
-Use a separate checkout with its own local data. The source adaptation lives
-in `adaptation.patch`. For the upgrade rehearsal, start with
-`git worktree add -b example/harbour-vine ../harbour-vine v0.1.1` from the
-seed checkout, then enter `../harbour-vine`. For a fresh install you can start
-from `v0.1.2`. Use the patch's absolute path in either case.
+Start from the seed checkout that contains this guide. Create a separate
+worktree with its own local data. To recreate the historical upgrade rehearsal
+below, use `v0.1.1` in place of `HEAD` when creating the worktree.
 
 ```sh
-git apply --check /path/to/examples/harbour-and-vine/adaptation.patch
-git apply --index /path/to/examples/harbour-and-vine/adaptation.patch
+git worktree add -b example/harbour-vine ../harbour-vine HEAD
+git -C ../harbour-vine apply --index "$(pwd)/examples/harbour-and-vine/adaptation.patch"
+cd ../harbour-vine
 node scripts/edition-authoring/cli.mjs lock
 node scripts/edition-authoring/cli.mjs check
 git add sources.lock.json
@@ -39,7 +38,7 @@ and then Leah and Mia in **People**. Invite each with the procedure in
 [Team setup](../../docs/setup.md#people).
 
 Use the employee session to make a claim titled **Service supplies**. Add a
-purchase from **Paper Merchant** under **Venue supplies**, choose **Carlton** as
+purchase from **Paper Merchant** under **Venue supplies**, enter **Carlton** as
 the venue, attach a synthetic receipt and submit. On Claims, check the venue on
 the row and search for `Carlton`, which appears separately from the title.
 Leah can approve through **Approvals**. The owner reviews a reimbursement batch

@@ -30,7 +30,7 @@ the archive independently of Git.
 3. From the rehearsal worktree, merge the chosen release:
 
    ```sh
-   git merge --no-commit v0.1.2
+   git merge --no-ff --no-commit v0.1.2
    git status --short
    ```
 
@@ -46,7 +46,9 @@ the archive independently of Git.
    `node scripts/edition-authoring/cli.mjs check`. For a setup manifest change,
    update its digest in `rer-project.json` before regenerating the source lock.
    Use the repository's generated-view commands for any contract changes.
-   Stage the regenerated files, inspect the staged diff and commit the merge.
+   Regenerate and check the source lock after resolving and staging all source
+   changes, even after a clean merge. Stage the regenerated files, inspect the
+   staged diff and commit the merge.
 
 4. In the rehearsal worktree, run `rer install`, then `rer setup` with its
    saved owner and port. Run the relevant tests and `rer check --profile
