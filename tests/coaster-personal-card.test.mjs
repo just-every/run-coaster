@@ -21,11 +21,12 @@ async function personalCharge(h, t, amount) {
   return h.get(`claims/${statement.claims[0]}`, t.sam)
 }
 
-async function approvedCash(h, t, cookie, merchant, amount) {
+async function approvedCash(h, t, cookie, merchant, amount, advance) {
   let claim = await h.post('claims', { title: merchant }, cookie)
   claim = await h.post(`claims/${claim.id}/items`, {
     version: claim.version, kind: 'receipt', date: '2026-10-02', merchant, amount, allocations: [{ category: t.c.office }],
   }, cookie)
+  if (advance) claim = await h.post(`claims/${claim.id}/advance`, { version: claim.version, advance }, cookie)
   claim = await h.post(`claims/${claim.id}/submit`, { version: claim.version }, cookie)
   return h.post(`claims/${claim.id}/decision`, { version: claim.version, revision: claim.revision, decision: 'approved', acknowledge: true }, t.priya)
 }
@@ -124,16 +125,25 @@ test('CARD-002 taking out a claim recalculates its deduction and carries the unp
       assert.equal((await balances(h, t.sam)).length, Number(personal))
     }
     const first = await approvedCash(h, t, t.sam, 'Synthetic Fare', '30.00')
-    const second = await approvedCash(h, t, t.sam, 'Synthetic Parking', '25.00')
+    let advance = await h.post('advances', { purpose: 'Synthetic Trip', amount: '5.00' }, t.sam)
+    advance = await h.post(`advances/${advance.id}/decision`, { version: advance.version, decision: 'approved' }, t.priya)
+    advance = await h.post(`advances/${advance.id}/paid`, {
+      version: advance.version, reference: 'Synthetic advance', paidOn: '2026-10-01',
+    }, t.morgan)
+    const second = await approvedCash(h, t, t.sam, 'Synthetic Parking', '25.00', advance.id)
     let batch = await h.post('batches', { claims: [first.id, second.id] }, t.morgan)
     const path = `batches/${batch.id}`
-    assert.equal(batch.total_minor, 1500)
+    assert.equal(batch.total_minor, 1000)
     batch = await h.post(`${path}/remove`, { version: batch.version, claim: first.id }, t.morgan)
     assert.equal(batch.total_minor, 0)
-    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 4000, reservedMinor: 2500, settledMinor: 0 }])
+    assert.deepEqual((await h.get(path, t.morgan)).lines.map(l => [l.kind, l.amountMinor]), [
+      ['receipt', 2500], ['advance', -500], ['card-repayment', -2000],
+    ])
+    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 4000, reservedMinor: 2000, settledMinor: 0 }])
     batch = await h.post(`${path}/approve`, { version: batch.version, expectedTotal: 0 }, t.morgan)
     await h.paid(batch.id, batch.version, { reference: 'Personal card offset', paidOn: '2026-10-03' }, t.morgan)
-    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 1500, reservedMinor: 0, settledMinor: 2500 }])
-    assert.equal((await h.post('batches', { claims: [first.id] }, t.morgan)).total_minor, 1500)
+    assert.deepEqual(await balances(h, t.sam), [{ currency: 'USD', owedMinor: 2000, reservedMinor: 0, settledMinor: 2000 }])
+    assert.equal((await h.post('batches', { claims: [first.id] }, t.morgan)).total_minor, 1000)
+    await validateLiabilityArchive(async table => (await h.db.prepare(`SELECT * FROM ${table}`).all()).results)
   } finally { await h.close() }
 })

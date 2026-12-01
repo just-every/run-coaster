@@ -247,7 +247,8 @@ exclude it (the exclusion is recorded).
   amount, date and card cannot be changed or removed; coding, description,
   attendees and receipt stay editable while the report is a draft or returned.
 - Undo removes only charges still exactly as imported (on a draft report, no
-  receipt, no edit) and lists the others as kept.
+  receipt, no edit) and lists the others as kept. A charge that its cardholder
+  has classified remains with its classification history and any repayments.
 
 Synthetic fixtures for each format are in `tests/fixtures/statements/`.
 

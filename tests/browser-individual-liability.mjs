@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { harness } from './harness.mjs';
-import { individualProgram } from './individual-liability-kit.mjs';
+import { individualProgram, companyCardReport, cashReimbursement } from './individual-liability-kit.mjs';
 import { payrollBrowserRuntime, noOverflow, tooltipProof } from './individual-liability-browser-runtime.mjs';
 
 const evidence=resolve(process.env.COASTER_EVIDENCE??'.cache/individual-liability');
@@ -14,6 +14,8 @@ try {
   const h=await harness({clock:Date.parse('2031-06-10T10:00:00Z'),bindings:origin=>({RER_DEV_ORIGIN:origin})});let f;
   try {
     f=await individualProgram(h);
+    const companyReport = await companyCardReport(h, f);
+    let cardBatch;
     // Assert the user journey once; the phone captures show the same changed screens.
     for(const width of [1440,390]){
       const contexts=[];
@@ -50,8 +52,31 @@ try {
         await expect(finance.getByRole('heading',{name:/RB-0001/,level:2})).toBeVisible();
         if(width===1440)assert.equal((await h.get(`batches/${f.batch.id}`,f.finance)).lines.length,4);
         await shot(finance,'employee-reimbursement-batch');
+
+        await employee.goto(h.origin+`/app#/claims/${companyReport.claim.id}`);
+        if (width === 1440) {
+          await employee.getByRole('button', { name: 'Mark personal Personal bookshop', exact: true }).click();
+        }
+        await expect(employee.getByRole('button', { name: 'Mark business Personal bookshop', exact: true })).toBeVisible();
+        await employee.goto(h.origin+'/app#/claims');
+        const balance = employee.getByRole('region', { name: 'Personal card balance' });
+        await expect(balance.getByText('$40.00 owed', { exact: true })).toBeVisible();
+        await shot(employee,'personal-card-balance');
+
+        if (width === 1440) {
+          const approved = await cashReimbursement(h, f);
+          cardBatch = await h.post('batches', { claims: [approved.id] }, f.finance);
+          assert.equal(cardBatch.total_minor, 6000);
+        }
+        await finance.goto(h.origin+`/app#/batches/${cardBatch.id}`);
+        const payouts = finance.getByRole('region', { name: 'Reimbursements', exact: true });
+        await expect(payouts.getByRole('columnheader', { name: 'Personal card deduction' })).toBeVisible();
+        await expect(payouts.getByRole('columnheader', { name: 'Net payout' })).toBeVisible();
+        await expect(payouts.getByRole('cell', { name: '$40.00', exact: true })).toBeVisible();
+        await expect(payouts.getByRole('cell', { name: '$60.00', exact: true })).toBeVisible();
+        await shot(finance,'personal-card-reimbursement-batch');
       } finally {await Promise.all(contexts.map(c=>c.close()));}
     }
-    console.log('Individual-liability native screens at 1440 and 390; classification, employee batch and icon tooltip verified');
+    console.log('Card liability screens at 1440 and 390 passed for individual classification, company-card balance and net reimbursement');
   }finally{await h.close();await f?.issuer.close();}
 }finally{await browser.close();}

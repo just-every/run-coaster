@@ -84,7 +84,6 @@ export async function validateLiabilityArchive(read) {
     if (r.paid_on) {
       const settlementKey = JSON.stringify([r.charge_id, r.batch_id]), line = settlements.get(settlementKey);
       check(line && line.paidOn === r.paid_on && line.currency === source.currency);
-      if (batch) check(line.reference === batch.paid_reference);
       paid.set(settlementKey, (paid.get(settlementKey) ?? 0) + r.amount_minor);
     }
   }

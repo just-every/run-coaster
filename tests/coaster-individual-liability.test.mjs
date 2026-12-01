@@ -67,10 +67,14 @@ test('Individual-liability SFTP charges reimburse only four approved business pu
     await h.post('statements' + '/' + 'cards',{issuer:'synthetic-coaster-1241',last4:'1111',employee:f.address});
     const company=await h.post('feeds' + '/' + 'program',{...f.config,issuer:'synthetic-coaster-1241',liability:'company'},f.finance);
     await f.tick('2031-06-10T12:17:00Z');
-    let draft=await h.get(`claims/${f.claim.id}`,f.employee);
+    const draft=await h.get(`claims/${f.claim.id}`,f.employee);
     const companyItems=draft.items.filter(i=>i.card_liability==='company');assert.equal(companyItems.length,6);
     assert.equal(draft.claim.total_minor,21000);
-    await h.post(path,{version:draft.claim.version,item:'no-card-charge',personal:true},f.employee,409);
+    let cash=await h.post('claims',{title:'Ordinary cash expense'},f.employee);
+    cash=await h.post(`claims/${cash.id}/items`,{version:cash.version,kind:'receipt',date:'2031-06-10',merchant:'Synthetic cash purchase',amount:'5.00',category:f.category.id},f.employee);
+    const cashDetail=await h.get(`claims/${cash.id}`,f.employee);
+    await h.post(`claims/${cash.id}/items/classify`,{version:cash.version,item:cashDetail.items[0].id,personal:true},f.employee,409);
+    assert.deepEqual((await h.get(`claims/${cash.id}`,f.employee)).items,cashDetail.items);
     f.claim=draft.claim;f.items=draft.items.filter(i=>i.card_liability==='individual');
     const file=(await h.get('feeds' + '/' + 'program',f.finance)).deliveries.find(d=>d.feed_id===f.feed.id).file_id;
     await h.post(`statements/${file}/reconcile`,{last4:'1111',openingBalance:'0',statementBalance:'210'},f.finance,409);

@@ -22,7 +22,7 @@ export async function loadBatch(db: D1Database, id: unknown): Promise<Batch> {
   requireThat(batch, 'Batch not found', 404);
   return batch;
 }
-const batchState = (id: string, version: number, status: string): Sql => ({ sql: 'EXISTS(SELECT 1 FROM c_batches WHERE id=? AND version=? AND status=?)', params: [id, version, status] });
+export const batchState = (id: string, version: number, status: string): Sql => ({ sql: 'EXISTS(SELECT 1 FROM c_batches WHERE id=? AND version=? AND status=?)', params: [id, version, status] });
 
 /** Keys every expense of these claims reimburses under; refuses any key already taken. */
 async function reimbursementKeys(db: D1Database, claims: Claim[]) {
@@ -250,11 +250,10 @@ export const csv = (rows: unknown[][]) => rows.map(r => r.map(cell).join(',')).j
 
 /** Accounting lines (one per category split) and per-employee totals, both from the approved revisions. */
 export async function batchLines(db: D1Database, id: string) {
-  const { results } = await db.prepare(`SELECT bc.claim_id, bc.revision, bc.amount_minor, c.number, c.employee_email, m.name AS employee_name, r.snapshot, r.submitted_by, d.actor_email AS approver, d.on_behalf_of, d.at AS approved_at, d.reason AS approval_reason, a.number AS advance_number, a.paid_on AS advance_paid_on, c.total_minor AS claim_total_minor FROM c_batch_claims bc JOIN c_claims c ON c.id=bc.claim_id LEFT JOIN c_advances a ON a.claim_id=bc.claim_id LEFT JOIN c_members m ON m.email=c.employee_email JOIN c_revisions r ON r.claim_id=bc.claim_id AND r.revision=bc.revision LEFT JOIN c_decisions d ON d.claim_id=bc.claim_id AND d.revision=bc.revision AND ${finalApproval('d')} WHERE bc.batch_id=? ORDER BY c.number`).bind(id).all<Data>();
+  const { results } = await db.prepare(`SELECT bc.claim_id, bc.revision, bc.amount_minor, c.number, c.employee_email, m.name AS employee_name, r.snapshot, r.submitted_by, d.actor_email AS approver, d.on_behalf_of, d.at AS approved_at, d.reason AS approval_reason, a.number AS advance_number, a.paid_on AS advance_paid_on, c.total_minor AS claim_total_minor,
+    COALESCE((SELECT SUM(cr.amount_minor) FROM c_card_repayments cr WHERE cr.batch_id=bc.batch_id AND cr.claim_id=bc.claim_id),0) AS card_deduction_minor
+    FROM c_batch_claims bc JOIN c_claims c ON c.id=bc.claim_id LEFT JOIN c_advances a ON a.claim_id=bc.claim_id LEFT JOIN c_members m ON m.email=c.employee_email JOIN c_revisions r ON r.claim_id=bc.claim_id AND r.revision=bc.revision LEFT JOIN c_decisions d ON d.claim_id=bc.claim_id AND d.revision=bc.revision AND ${finalApproval('d')} WHERE bc.batch_id=? ORDER BY c.number`).bind(id).all<Data>();
   const lines: Data[] = [], people = new Map<string, Data>();
-  const cardDeductions = new Map((await db.prepare(`SELECT claim_id,SUM(amount_minor) AS amountMinor
-    FROM c_card_repayments WHERE batch_id=? GROUP BY claim_id`).bind(id).all<{claim_id:string;amountMinor:number}>()).results
-    .map(r => [r.claim_id, r.amountMinor]));
   const selections=(await db.prepare('SELECT * FROM c_coding_batch_selections WHERE batch_id=?').bind(id).all<Data>()).results;
   // Accountable-plan treatment (CLAIM-008): expenses finance marked non-accountable and taxable stipends are taxable pay;
   // a contractor's reimbursements are flagged for 1099 review. Coaster only labels them; taxability stays with the accountant.
@@ -289,7 +288,7 @@ export async function batchLines(db: D1Database, id: string) {
     }
     // A cash advance the claim draws down (CLAIM-004) posts as one negative line to the owner's advance account, so the
     // lines add up to what the batch pays.
-    const cardDeduction = cardDeductions.get(row.claim_id) ?? 0;
+    const cardDeduction = row.card_deduction_minor;
     const advanceApplied = row.advance_number ? row.claim_total_minor - row.amount_minor - cardDeduction : 0;
     if (advanceApplied) lines.push({ claimId:row.claim_id, revision:row.revision, claim: claimNumber(row.number), employee: row.employee_email, date: row.advance_paid_on, merchant: '', description: `Cash advance ${advanceNumber(row.advance_number)} applied`, kind: 'advance', billable: false, customer: '', project: '', category: 'Cash advance applied', account: advanceAccount, tax: '', costCentre: '', amountMinor: -advanceApplied, receipt: '', receiptId: '', employeeName: row.employee_name ?? row.employee_email, exceptions: '', explanation: '', approver: row.approver, approvedAt: row.approved_at, memo, taxable: false, form1099 });
     if (cardDeduction) lines.push({ claimId:row.claim_id, revision:row.revision, claim:claimNumber(row.number), employee:row.employee_email, date:row.approved_at?.slice(0,10), merchant:'', description:'Personal card repayment', kind:'card-repayment', billable:false, customer:'', project:'', category:'Personal card repayment', account:'Employee card receivable', tax:'', costCentre:'', amountMinor:-cardDeduction, receipt:'', receiptId:'', employeeName:row.employee_name ?? row.employee_email, exceptions:'', explanation:'', approver:row.approver, approvedAt:row.approved_at, memo:'', taxable:false, form1099 });

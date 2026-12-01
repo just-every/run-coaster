@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { fresh, command } from './browser-runtime.mjs';
 import { records, rows, tampered } from './browser-archive.mjs';
 import { harness } from './harness.mjs';
-import { individualProgram, classifyAndBatch } from './individual-liability-kit.mjs';
+import { individualProgram, classifyAndBatch, companyCardReport, cashReimbursement } from './individual-liability-kit.mjs';
 
 export async function individualArchive() {
   const evidence=resolve(process.env.COASTER_EVIDENCE??'.cache/individual-liability');
@@ -15,18 +15,9 @@ export async function individualArchive() {
     const [source,destination]=roots;
     h=await harness({clock:Date.parse('2031-06-10T10:00:00Z'),persistencePath:join(source,'.wrangler/state/v3'),databaseId:'local-foundation-only',bindings:origin=>({RER_DEV_ORIGIN:origin})});
     f=await individualProgram(h);const individual=await classifyAndBatch(h,f);
-    const issuer='Synthetic personal card archive';
-    await h.post('statements/cards',{issuer,last4:'2222',employee:f.address});
-    const input={issuer,format:'csv',name:'personal.csv',category:f.category.id,
-      content:'Date,Merchant,Amount\n2031-06-09,Personal bookshop,40.00\n',
-      mapping:{dateFormat:'YYYY-MM-DD',sign:'purchases-positive',postedDate:'Date',description:'Merchant',amount:'Amount',wholeFileLast4:'2222'}};
-    const file=await h.post('statements/commit',{...input,fingerprint:(await h.post('statements/preview',input,f.finance)).fingerprint},f.finance);
-    const report=await h.get(`claims/${file.claims[0]}`,f.employee), item=report.items.find(i=>i.card_liability==='company');
+    const report=await companyCardReport(h,f), item=report.items.find(i=>i.card_liability==='company');
     await h.post(`claims/${report.claim.id}/items/classify`,{version:report.claim.version,item:item.id,personal:true},f.employee);
-    let cash=await h.post('claims',{title:'Archive reimbursement'},f.employee);
-    cash=await h.post(`claims/${cash.id}/items`,{version:cash.version,kind:'receipt',date:'2031-06-09',merchant:'Business supplies',amount:'100.00',allocations:[{category:f.category.id}]},f.employee);
-    cash=await h.post(`claims/${cash.id}/submit`,{version:cash.version},f.employee);
-    cash=await h.post(`claims/${cash.id}/decision`,{version:cash.version,revision:cash.revision,decision:'approved',acknowledge:true},f.manager);
+    const cash=await cashReimbursement(h,f);
     const draft=await h.post('batches',{claims:[cash.id]},f.finance);
     const reviewed=await h.post(`batches/${draft.id}/approve`,{version:draft.version,expectedTotal:6000},f.finance);
     await h.paid(draft.id,reviewed.version,{reference:'Synthetic office 02',paidOn:'2031-06-10'},f.finance);

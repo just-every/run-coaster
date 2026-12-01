@@ -1,7 +1,7 @@
-import { authority, commit, need } from './session';
+import { all, authority, commit, need } from './session';
 import { needRow, rowAuthority } from './permissions';
 import { event } from './events';
-import { batchLines, batchNumber, csv, loadBatch, type Batch } from './batches';
+import { batchLines, batchNumber, batchState, csv, loadBatch, type Batch } from './batches';
 import { business } from './settings';
 import { nextDay, startOf } from './audit';
 import { xlsx } from './xlsx';
@@ -112,7 +112,9 @@ export async function batchFile(db: D1Database, actor: Actor, id: string, kind: 
   requireThat(batch.status !== 'draft', 'Review the batch before exporting it', 409);
   requireThat(kind === 'accounting' || kind === 'reimbursements', 'Unknown export', 404);
   const file = await render(db, [batch], kind, format, template, origin), name = batchNumber(batch.number);
-  await commit(db, rowAuthority(actor, 'exportFiles'), [event(db, actor, 'batch-exported', { batch: id }, { file: kind, format, template: template ?? null, rows: file.rows, totalMinor: batch.total_minor })]);
+  await commit(db, all(rowAuthority(actor, 'exportFiles'), batchState(id, batch.version, batch.status)), [
+    event(db, actor, 'batch-exported', { batch: id }, { file: kind, format, template: template ?? null, rows: file.rows, totalMinor: batch.total_minor }),
+  ]);
   return download(file.body, file.type, `${name}-${kind}.${format}`);
 }
 
@@ -126,6 +128,12 @@ export async function periodFile(db: D1Database, actor: Actor, kind: string, for
   requireThat(to >= from, 'The period must end on or after it starts');
   const { results } = await db.prepare("SELECT * FROM c_batches WHERE status<>'draft' AND reviewed_at>=? AND reviewed_at<? ORDER BY number").bind(startOf(from, settings.timezone), startOf(nextDay(to), settings.timezone)).all<Batch>();
   const file = await render(db, results, kind, format, q.template || undefined, origin);
-  await commit(db, rowAuthority(actor, 'exportFiles'), [event(db, actor, 'period-exported', {}, { file: kind, format, template: q.template || null, from, to, batches: results.length, rows: file.rows, totalMinor: results.reduce((n, b) => n + b.total_minor, 0) })]);
+  const reviewed = { sql: `NOT EXISTS(SELECT 1 FROM json_each(?) e WHERE NOT EXISTS(
+    SELECT 1 FROM c_batches b WHERE b.id=json_extract(e.value,'$.id') AND b.version=json_extract(e.value,'$.version') AND b.status<>'draft'))`,
+    params: [JSON.stringify(results.map(b => ({ id: b.id, version: b.version })))],
+  };
+  await commit(db, all(rowAuthority(actor, 'exportFiles'), reviewed), [
+    event(db, actor, 'period-exported', {}, { file: kind, format, template: q.template || null, from, to, batches: results.length, rows: file.rows, totalMinor: results.reduce((n, b) => n + b.total_minor, 0) }),
+  ]);
   return download(file.body, file.type, `coaster-${kind}-${from}-to-${to}.${format}`);
 }
