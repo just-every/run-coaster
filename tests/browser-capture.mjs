@@ -72,7 +72,7 @@ export async function assertHotelFolioUpload(browser,root,origin) {
       const tax = row.getByLabel('Lodging tax',{exact:true})
       if (ambiguous) {
         assert.equal(await room.count(), 0)
-        if (await tax.count()) assert.equal(await tax.inputValue(),'')
+        assert.equal(await tax.inputValue(),'')
         await row.getByText('Correct receipt values',{exact:true}).click()
         await row.getByLabel('Correct total',{exact:true}).fill('412.80')
         await row.getByRole('button',{name:'Save receipt corrections',exact:true}).click()
@@ -80,9 +80,21 @@ export async function assertHotelFolioUpload(browser,root,origin) {
         assert.equal(await row.getByLabel('Amount paid',{exact:true}).inputValue(),'412.80')
       }
       await room.waitFor()
-      if (await tax.count()) assert.equal(await tax.inputValue(),'54.80')
-      else await row.getByText('Lodging tax from the folio · 54.80',{exact:false}).waitFor()
+      assert.equal(await tax.inputValue(),'54.80')
     }
     await assertAccessible(page,'hotel folio upload and review')
+    const original = inbox.locator('.receipt-inbox-list > li').filter({has:page.getByRole('link',{name:'two-night-stay.pdf',exact:true})})
+    await original.getByLabel('Conversion rate',{exact:true}).fill('1.5')
+    await original.getByLabel('Expense category',{exact:true}).selectOption({label:'Travel'})
+    const saved = page.waitForResponse(response => response.url() === origin+'/api/coaster/expenses' && response.request().method() === 'POST')
+    await original.getByRole('button',{name:'Add to report',exact:true}).click()
+    const response = await saved
+    assert.equal(response.status(), 200)
+    const { id } = await response.json()
+    const { items } = await api(context,origin,`claims/${id}`)
+    const expense = items.find(item => item.merchant === 'Blake Street Hotel')
+    assert.equal(expense.original_minor, 41280)
+    assert.equal(expense.original_sales_tax_minor, 5480)
+    assert.equal(expense.allocations[0].original_minor, 35800)
   } finally { await context.close() }
 }

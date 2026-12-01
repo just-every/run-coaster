@@ -30,8 +30,8 @@ const unlinked: Sql = { sql: '1', params: [] };
 const epoch = async (db: D1Database) => (await db.prepare('SELECT version FROM c_card_match_epoch WHERE id=1').first<{version:number}>())!.version;
 const unchanged = (version: number): Sql => ({sql:'EXISTS(SELECT 1 FROM c_card_match_epoch WHERE id=1 AND version=?)',params:[version]});
 const noAttachment = (id: string): Sql => ({sql:'NOT EXISTS(SELECT 1 FROM c_items i JOIN c_receipts a ON a.id=i.receipt_id WHERE a.capture_receipt_id=?)',params:[id]});
-export const privateMatchLine = (db: D1Database, id: string, sequence: number, kind: string, by: string, behalf: string | null, data: unknown = null) =>
-  db.prepare("INSERT INTO c_capture_lifecycle(receipt_id,sequence,kind,reason,at,actor_email,on_behalf_of,channel,match_data) VALUES(?,?,?,'',?,?,?,'app',?)").bind(id,sequence,kind,now(),by,behalf,data===null?null:JSON.stringify(data));
+export const privateMatchLine = (db: D1Database, id: string, sequence: number, kind: string, by: string, behalf: string | null, data: unknown = null, at = now()) =>
+  db.prepare("INSERT INTO c_capture_lifecycle(receipt_id,sequence,kind,reason,at,actor_email,on_behalf_of,channel,match_data) VALUES(?,?,?,'',?,?,?,'app',?)").bind(id,sequence,kind,at,by,behalf,data===null?null:JSON.stringify(data));
 
 export async function saveMatchRule(db: D1Database, actor: Actor, b: Data) {
   needRow(actor,'policy'); requireThat(actor.kind==='person','A native owner, admin or finance sign-in is required',403);

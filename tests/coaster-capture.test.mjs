@@ -110,6 +110,23 @@ test('CAPTURE-003 upload reads a complete hotel stay locally and withholds confl
     assert.equal(noCurrencyReading.prefill.amount, '412.80')
     assert.equal(noCurrencyReading.prefill.currency, undefined)
     assert.equal(noCurrencyReading.fields.currency.review, true)
+
+    const standing = 'settings/receipt-reading/matching'
+    const notice = original.matchChoice.notice
+    await h.post(standing, { version: 0, enabled: true, consent: true, notice }, team.sam)
+    const optedIn = await upload(h, team.sam, 'standing-folio.pdf', pdf)
+    assert.equal(optedIn.matchChoice.enabled, true)
+    assert.deepEqual(optedIn.matchChoice.details, { merchant, date, totalMinor: 41280, currency, last4: null })
+    assert.equal(optedIn.lifecycleSequence, 1)
+    assert.equal((await upload(h, team.alex, 'other-employee-folio.pdf', pdf)).matchChoice.enabled, false)
+    const chosen = await upload(h, team.sam, 'standing-conflict.pdf', await hotelFolio({ ambiguous: true }))
+    assert.equal(chosen.matchChoice.enabled, false)
+    await h.post(`receipt-inbox/${chosen.id}/reading/corrections`, {
+      expectedSequence: 0, expectedReadingSequence: 1, values: { total: '412.80' },
+    }, team.sam)
+    assert.equal((await h.get('receipt-inbox', team.sam)).receipts.find(r => r.id === chosen.id).matchChoice.enabled, true)
+    await h.post(standing, { version: 1, enabled: false }, team.sam)
+    assert.equal((await upload(h, team.sam, 'standing-revoked.pdf', pdf)).matchChoice.enabled, false)
     assert.equal(h.outbound.length, outbound, 'local reading and confirmation make no outbound requests')
   } finally { await h.close() }
 })

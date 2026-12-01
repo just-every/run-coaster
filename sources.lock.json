@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cfd8021f3cddf708ecd8569ee1fbcb05714d4f8da0f69d7dd90891e0e6669f60",
+      "sha256": "4b17c5defd79d04051351f69cc152a4eea03d85d04bb04663058232d7800b520",
       "executable": false
     },
     "DEMO.md": {
@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "src/coaster/receipts/card-matching.ts": {
-      "sha256": "cabf5312e0e6796f507beba7ea3d79fc8d300e1508523a4f487d804bb405c2e3",
+      "sha256": "e188bf06b1c3fbd003044289d9297174b2ae7b93334d5c5c49c02618d061dfaa",
       "executable": false
     },
     "src/coaster/receipts/cash-drafts.ts": {
@@ -2076,7 +2076,7 @@
       "executable": false
     },
     "src/coaster/receipts/inbox.ts": {
-      "sha256": "8826a5c66471157f3df18a1c05415d402ec69223a33dd5072dd6e92ee1848690",
+      "sha256": "33786f469156be0921fff90199ab869c53b5ec2df0181b1d8efb81097eab6e52",
       "executable": false
     },
     "src/coaster/receipts/lifecycle.ts": {
@@ -2160,7 +2160,7 @@
       "executable": false
     },
     "src/coaster/receipts/reading/standing.ts": {
-      "sha256": "d2807144d3de0c38f04959e803be4b123eff00426e3af41f98eec943492d37db",
+      "sha256": "63b69da165fb0c6167d0268b3431a748b2e9578318b9c1cbb6e730881408374c",
       "executable": false
     },
     "src/coaster/receipts/reasons.d.mts": {
@@ -5196,7 +5196,7 @@
       "executable": false
     },
     "tests/browser-capture.mjs": {
-      "sha256": "1b334386a36915bc0f9a5598d4efdf5c93c3fb8ee2545f4b281619804adb3fef",
+      "sha256": "d4e2be5e132caa3d7736a516b96a605c5134e0af129a64f7d7a370c498bb2e5d",
       "executable": false
     },
     "tests/browser-individual-liability.mjs": {
@@ -5296,7 +5296,7 @@
       "executable": false
     },
     "tests/coaster-capture.test.mjs": {
-      "sha256": "3e734b63f5116f0be918d0134e07771a54507354930e8b426304d46a036d9df1",
+      "sha256": "8f0b4cd62bc4a30ddb6391f8462d8287a2be5e1c5d4a9eeea066c56f897658ed",
       "executable": false
     },
     "tests/coaster-card-chases.test.mjs": {
@@ -7540,7 +7540,7 @@
       "executable": false
     },
     "tests/journeys/browser-receipt-custody.mjs": {
-      "sha256": "16789415cd7d970ac83cd264a9147e7cd12e1b087776591941a1c1b1f6955311",
+      "sha256": "52c7819e38c0770ec501f2630795446c531434694ed55e897d158ec519e95878",
       "executable": false
     },
     "tests/journeys/browser-signal-investigation.mjs": {

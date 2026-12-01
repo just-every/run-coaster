@@ -35,6 +35,7 @@ export async function runReceiptCustodyJourney({ evidence = resolve('.cache/coas
       }
       await assertReceiptRolePrivacy(browser, root, server.origin, originals, owner)
       await expandedReasonJourney(browser, root, server.origin, owner)
+      await api(owner.context, server.origin, 'settings/business', { name: 'Harbour & Finch Studio', currency: 'AUD', timezone: 'Australia/Sydney', perDiem: '', receiptThreshold: '', salesTaxAccount: 'Lodging tax' })
       await assertHotelFolioUpload(browser, root, server.origin)
     } finally { await owner.context.close() }
     const employee = await session(browser, root, server.origin, 'employee', 390)
