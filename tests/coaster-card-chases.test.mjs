@@ -43,6 +43,44 @@ test('FOLLOWUP-003 the finance queue forecasts the next eligible chase and drops
   } finally { await h.close(); }
 });
 
+test('FOLLOWUP-003 the finance queue follows each cardholder’s escalation chain', async () => {
+  const h = await harness({ clock: Date.parse('2032-06-02T13:18:00Z') });
+  try {
+    const f = await cardChaseFixture(h, { year: 2032 });
+    const sam = 'sam@harbourfinch.example', alex = 'alex@harbourfinch.example';
+    const morgan = 'morgan@harbourfinch.example', priya = 'priya@harbourfinch.example';
+    const { id: department } = await h.post('settings/departments', { name: 'Operations', head: priya });
+    await h.post('settings/members', { email: sam, name: 'sam', employee: true, approver: priya, department });
+    await h.post('settings/escalation-chains', { steps: [{ kind: 'manager' }, { kind: 'finance', email: morgan }] }, f.morgan);
+    await h.post('settings/escalation-chains', { department, steps: [{ kind: 'manager' }] }, f.morgan);
+    await h.post('settings/escalation-chains', { department, steps: [{ kind: 'finance', email: morgan }] }, f.morgan);
+    await h.post('settings/reminders', { days: '1', quietFrom: '20', quietUntil: '8', escalateAfter: '1' }, f.morgan);
+    await h.post('statements/cards', { issuer: 'Synthetic Card', last4: '1202', employee: alex });
+    const input = {
+      format: 'csv', name: 'alex-statement.csv', issuer: 'Synthetic Card', category: f.category,
+      content: 'Date,Merchant,Amount,Id\n2032-06-01,Alex supplies,10.00,alex-supplies',
+      mapping: { dateFormat: 'YYYY-MM-DD', sign: 'purchases-positive', postedDate: 'Date', description: 'Merchant',
+        amount: 'Amount', transactionId: 'Id', wholeFileLast4: '1202' },
+    };
+    const { fingerprint } = await h.post('statements/preview', input, f.morgan);
+    await h.post('statements/commit', { ...input, fingerprint }, f.morgan);
+
+    const forecast = async () => Object.fromEntries((await h.get('reports/card-expense-chases', f.morgan)).rows
+      .map(row => [row.person, row.nextChase]));
+    const escalationAt = day => ({ kind: 'escalation', at: `2032-06-${day}T13:17:00.000Z` });
+    assert.equal((await f.tick('2032-06-02', 13)).length, 2);
+    assert.deepEqual(await forecast(), { [sam]: escalationAt('03'), [alex]: escalationAt('03') });
+    const before = h.messages.length;
+    await f.tick('2032-06-03', 13);
+    const deliveries = h.messages.slice(before).filter(message => message.subject === 'Escalated: Complete card expense evidence');
+    assert.deepEqual(deliveries.map(message => message.to[0]).sort(), [morgan, priya]);
+    assert.ok(deliveries.some(message => message.to[0] === morgan && message.text.includes(sam)));
+    assert.deepEqual(await forecast(), { [sam]: null, [alex]: escalationAt('04') });
+    await f.tick('2032-06-04', 13);
+    assert.deepEqual(await forecast(), { [sam]: null, [alex]: null });
+  } finally { await h.close(); }
+});
+
 test('Posted card evidence sends three distinct seven-day mail steps from posting, even below the receipt threshold, and closes on native attachment', async () => {
   const h = await harness();
   try {

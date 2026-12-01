@@ -7,7 +7,8 @@ import { claimNumber } from './claims';
 import { localDate } from './reports';
 import { businessDayAfter, businessDaysBetween, isBusinessDay } from './business-days';
 import { operatorMail } from '../mail.server.mjs';
-import { escalate, escalationDays, escalationRoute } from './escalations';
+import { escalate, escalationDays } from './escalations';
+import { escalationRoutes } from './escalation-chains';
 import type { Bindings } from '../auth.server';
 import { now, requireThat, type Actor, type Data } from './types';
 
@@ -95,20 +96,24 @@ export async function cardExpenseChaseQueue(db: D1Database, actor: Actor, at = n
       }>(),
   ]);
   const progress = new Map(history.results.map(row => [row.key, row]));
-  const routes = new Map<string, ReturnType<typeof escalationRoute>>();
+  const levels = escalationDays(settings, 'card-evidence:');
+  const people = new Set<string>();
+  if (levels.length) {
+    for (const { key, person } of items) {
+      const record = progress.get(key);
+      if ((record?.reminder_step ?? 0) >= settings.reminder_days.length && (record?.escalation_level ?? 0) < levels.length) people.add(person);
+    }
+  }
+  const routes = await escalationRoutes(db, [...people]);
   const runs = new Map<string, string>();
-  const rows = await Promise.all(items.map(async ({ key, person, claim, number, postedOn, missing, charge, merchant, amountMinor, currency, employeeName, status }) => {
+  const rows = items.map(({ key, person, claim, number, postedOn, missing, charge, merchant, amountMinor, currency, employeeName, status }) => {
     const record = progress.get(key);
     let days = settings.reminder_days[record?.reminder_step ?? 0];
     let kind: 'reminder' | 'escalation' = 'reminder';
     if (days === undefined) {
       kind = 'escalation';
-      const levels = escalationDays(settings, key), sent = record?.escalation_level ?? 0;
-      if (sent < levels.length) {
-        const route = routes.get(person) ?? escalationRoute(db, person);
-        routes.set(person, route);
-        if (sent < (await route).levels) days = levels[sent];
-      }
+      const sent = record?.escalation_level ?? 0;
+      if (sent < (routes.get(person)?.levels ?? 0)) days = levels[sent];
     }
     let nextChase: { at: string; kind: typeof kind } | null = null;
     if (days !== undefined) {
@@ -121,7 +126,7 @@ export async function cardExpenseChaseQueue(db: D1Database, actor: Actor, at = n
     const visibleClaim = status !== 'draft' || actor.email === person ? { id: claim, number } : null;
     return { charge, claim: visibleClaim, merchant, amountMinor, currency, person, employeeName, postedOn, missing,
       lastReminderAt: record?.last_reminder_at ?? null, nextChase };
-  }));
+  });
   return { timezone: settings.timezone, rows };
 }
 

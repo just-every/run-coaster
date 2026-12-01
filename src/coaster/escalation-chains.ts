@@ -8,10 +8,26 @@ import { email, now, requireThat, type Actor, type Data } from './types';
 export type ChainStep = { kind: 'department-head' | 'manager' | 'finance'; email?: string };
 export type EscalationChain = { department_id: string; version: number; steps: ChainStep[]; set_by: string; set_at: string };
 
-export async function chainFor(db: D1Database, person: string): Promise<EscalationChain | null> {
-  const row = await db.prepare(`SELECT c.* FROM c_escalation_chains c WHERE c.version=(SELECT MAX(version) FROM c_escalation_chains x WHERE x.department_id=c.department_id)
-    AND c.department_id IN ('',COALESCE((SELECT department_id FROM c_members WHERE email=?),'')) ORDER BY c.department_id DESC LIMIT 1`).bind(person).first<Omit<EscalationChain, 'steps'> & { steps: string }>();
-  return row ? { ...row, steps: JSON.parse(row.steps) } : null;
+/** Resolve the approving manager and latest applicable chain for the worker and the finance queue. */
+export async function escalationRoutes(db: D1Database, people: string[]) {
+  type Route = { manager: string | null; chain: EscalationChain | null; levels: number };
+  const routes = new Map<string, Route>();
+  if (!people.length) return routes;
+  const { results } = await db.prepare(`SELECT p.value AS person,a.email AS manager,c.department_id,c.version,c.steps,c.set_by,c.set_at
+    FROM json_each(?) p
+    LEFT JOIN c_members m ON m.email=p.value
+    LEFT JOIN c_members a ON a.email=m.approver_email AND a.active=1
+    LEFT JOIN c_escalation_chains c ON c.rowid=(
+      SELECT rowid FROM c_escalation_chains WHERE department_id IN ('',COALESCE(m.department_id,''))
+      ORDER BY department_id DESC,version DESC LIMIT 1
+    )`).bind(JSON.stringify(people)).all<Omit<EscalationChain, 'steps'> & {
+      person: string; manager: string | null; steps: string | null;
+    }>();
+  for (const { person, manager, steps, ...version } of results) {
+    const chain = steps === null ? null : { ...version, steps: JSON.parse(steps) as ChainStep[] };
+    routes.set(person, { manager, chain, levels: chain?.steps.length ?? (manager ? 2 : 1) });
+  }
+  return routes;
 }
 
 /** Everyone who must be told at this step, never the person who owes the item; empty when the step names nobody. */
