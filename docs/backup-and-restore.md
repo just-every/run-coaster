@@ -1,32 +1,81 @@
-Your whole installation can be exported to one file and restored into a new, empty installation: claims, every revision and decision, receipt bytes (including the R2 receipt inbox and its provenance), batches, history and imported Expensify history.
+An accounting CSV is a report for the bookkeeper. Use a `.rer` archive to
+back up the local workspace. It carries portable business records, including
+business settings, accounting dimensions and their values, payment schedules,
+export templates, claims, revisions, decisions, batches and receipt bytes.
 
-## Back up
+## Back up an adapted checkout
 
-From the Coaster folder:
+From the adapted checkout, stop the app before exporting:
 
 ```sh
-rer export --output exports/installation.rer
+rer dev --stop
+rer preview --stop
+rer export --output exports/pre-upgrade.rer
+git rev-parse HEAD
+git status --short
 ```
 
-The archive is private: it holds your receipts and people's details. Keep it somewhere safe, and keep several.
+Keep the archive in private storage alongside the exact source revision that
+produced it. Commit any intended source changes, such as branding and setup
+copy, to the business's private source branch before the backup. Source files
+are separate from the archive. Keep owner and provider configuration in the
+business's secret store, separately from both Git and the archive. The archive
+contains private receipts and employee details.
 
-The archive does not include sign-in accounts, sessions, the local outbox or private settings such as secrets. Those belong to the installation, not to the business's records.
+Coaster roles are restored by email. Use the original owner email on the
+destination and have people sign in again. The archive excludes authentication
+accounts and sessions, the local outbox, private settings, agent and API keys,
+and provider connections. Restore disables scheduled program feeds until
+their credentials and settings are reviewed. Keep integration configuration
+available for reconnection and reissue keys where needed.
 
-## Restore
+## Rehearse a restore
 
-Restore into an empty installation, for example a fresh copy on a new computer:
+Use an empty checkout at the adapted commit that created the archive. A fresh
+copy of the published Coaster seed can have a different schema and different
+branding. Install the locked dependencies, then restore the archive before
+entering business settings or creating claims:
 
 ```sh
-npx -y @runeditrun/rer setup just-every/run-coaster
-cd run-coaster
-rer import --input exports/installation.rer --yes
+rer install
+rer import --input /absolute/private/path/pre-upgrade.rer --yes
+rer setup
 rer dev
 ```
 
-`rer import` checks the archive before it writes anything. A damaged archive, or one whose claims, batches and receipts do not agree, is refused and nothing changes. It only restores into an installation with no records yet.
+Use the original owner's mailbox when setup prompts for it. In the running
+copy, check the adapted name and copy, business settings, a known claim and
+receipt, and a reviewed batch's accounting CSV. Compare the values and totals
+with the source, including any custom columns. Import checks the archive's
+integrity and consistency before restoring. Use the refusal diagnostic if
+the archive is rejected.
 
-After the restore, every claim, receipt, batch and history line is identical, and the owner can still undo an Expensify move-in made before the backup.
+## Upgrade while retaining local data
 
-## Start over
+Start with a verified restore rehearsal and keep the pre-upgrade archive and
+its source revision. Stop dev and preview, integrate the seed update into
+the business branch, and resolve any conflicts in source. Keep existing
+numbered migrations byte-for-byte and add new schema changes as forward
+migrations. Review the update for changed pins, settings, and migrations,
+then run the following in the restored rehearsal checkout with its state
+still in place:
 
-`rer reset --yes` removes this computer's Coaster data after listing exactly what it removes. Export first if you want to keep it. Your export archives are kept.
+```sh
+rer install
+rer setup
+rer dev
+```
+
+Keep the saved owner and origin when rerunning setup. Repeat the restore
+checks after the upgrade, then stop the app and make a new archive with a
+new filename. Apply the same source update and setup to the original checkout
+after the rehearsal succeeds. To recover from an upgrade problem, restore
+the pre-upgrade archive into another empty checkout at its original commit.
+Keep the failed checkout available for diagnosis.
+
+These commands cover local state. For a hosted installation, use the
+provider's backup and recovery procedure for its database and receipt bucket.
+
+`rer reset --yes` removes local state, including owner and private setup
+files, and keeps the exports directory. Use a separate empty checkout for
+restore testing so the original remains available.

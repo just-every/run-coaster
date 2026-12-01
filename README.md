@@ -119,6 +119,10 @@ remote-transfer support.
 Read `CONTRACT.md` for the first-release clauses, `ACCEPTANCE.md` for how they are
 proven, `API.md` for the HTTP and agent API and `IMPORTING.md` for the move-in kit.
 
+For an adapted checkout, see [Backup and restore](docs/backup-and-restore.md)
+for the source revision, private configuration and data archive needed to
+rehearse an upgrade.
+
 ## Foundation notes
 
 This is a technical foundation, not a finished product. It includes Hono,

@@ -356,7 +356,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "4a9719b984e8960aa014417758ec64fe84b7a3ffdc8aae5700599a8572160f4d",
+      "sha256": "d647c7539650655f6d6f12d8391784143fe5e8ec611b4989905f717a61e48809",
       "executable": false
     },
     "docs/batches.md": {
@@ -396,7 +396,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "7420de88279b404a4703265c8ff39cad2882f43ed128003a07b59820051a6e00",
+      "sha256": "e0fbcecb2072e15f746c0866f5a391d5851d780c0429b7f119e42d9e4c78b260",
       "executable": false
     },
     "edition.json": {
@@ -964,7 +964,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "99806a1c692da2fd73447abd5fb9c254c0b8a4e13a28d896c9d03ffb6a69bfa7",
+      "sha256": "8f4b04e24927d1dbca4a2287c3ab899d79c8269b52a654142b37e6029431563e",
       "executable": false
     },
     "release-history/0.1.0.json": {
