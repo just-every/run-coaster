@@ -21,7 +21,10 @@ import { assertRestoredReceiptBytes, records, rejectInconsistentArchives, rows }
 
 // Every phase remains reachable through this public browser test entry point.
 const phases = {
-  branding: async () => (await import('./journeys/browser-branding.mjs')).brandingJourney(),
+  branding: async () => {
+    await (await import('./journeys/browser-branding.mjs')).brandingJourney()
+    await (await import('./journeys/browser-company-setup.mjs')).companySetupJourney()
+  },
   'individual-liability': async () => {
     await import('./browser-individual-liability.mjs')
     await (await import('./individual-liability-archive.mjs')).individualArchive()
@@ -145,10 +148,13 @@ try {
   assert.equal((await fetch(server.origin+'/health')).status,200)
   assert.equal((await fetch(server.origin+'/api/coaster/state')).status,401)
   await server.close();server=undefined
+  // Isolate the sender refusal from rer's earlier company-default preflight.
   // Reserved fixture domains must never stand in for a verified production sender.
-  const refusedSender=await command(root,['deploy'],{expected:4,env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:'Coaster <synthetic-coaster-1@coaster.example.test>'}})
-  assert.match(refusedSender,/MAIL_FROM is invalid or a placeholder sender/)
+  const refusedSender=await command(root,['deploy','--allow-seed-defaults'],{expected:4,env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:'Coaster <synthetic-coaster-1@coaster.example.test>'}})
+  assert.match(refusedSender,/MAIL_FROM .* uses the domain coaster\.example\.test, which is reserved for examples and tests/)
   assert.match(refusedSender,/Nothing was built or uploaded/)
+  const refusedDefaults=await command(root,['deploy'],{expected:4,env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:'Coaster <synthetic-coaster-1@coaster.example.test>'}})
+  assert.match(refusedDefaults,/expenseCategories in src\/first-run\.json/)
   const dry=await command(root,['deploy','--dry-run'],{env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:''}})
   assert.match(dry,/Your application is built/)
   assert.match(dry,/no Cloudflare requests were made and nothing was changed remotely/)

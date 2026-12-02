@@ -5,6 +5,7 @@ import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
+import { companyExpenseContent, companyExpensesReady } from './coaster/first-run'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
 const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
@@ -87,7 +88,10 @@ export async function authResponse(request: Request, original: Bindings): Promis
  }
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
-  const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
+  const setup = await firstRunResponse(request, env, operatorAuth(env), {
+   theme,
+   workspaceReady: companyExpenseContent && env.RER_DEMO !== '1' ? () => companyExpensesReady(env.DB) : undefined,
+  })
   if (setup) return setup
  }
  // Signed-out visitors to the workspace sign in first; the app itself is the Start route.

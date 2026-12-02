@@ -1,7 +1,9 @@
 import { cloudflare } from '@cloudflare/vite-plugin'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, type Plugin } from 'vite'
 import { archiveOutputGuard } from '@runeditrun/rer/archive-output'
 import { seedIcons } from '@runeditrun/rer/seed-icons'
 import { demoSockets } from './src/modules/demo/vite.mjs'
@@ -14,7 +16,30 @@ const serve = { main: './src/server.dev.ts', vars: { ...local('RER_DEV_ORIGIN'),
 
 // `vite dev` serves only the folders the app is built from (and what they
 // import, plus the public run site declaration its identity reads), never the rest of the checkout: not rer's private folders (the dev
-// key, installer state), export archives, settings or local data.
-const server = { fs: { allow: ['src', 'public', 'node_modules', 'deploy-site.json'], deny: ['**/.rer/**', '**/.seed/**', '**/exports/**', '**/*.rer'] } }
+// key, installer state), export archives, settings, local data or the private
+// company roster bundled into the server entry.
+const server = { fs: { allow: ['src', 'public', 'node_modules', 'deploy-site.json'], deny: ['**/.rer/**', '**/.seed/**', '**/exports/**', '**/*.rer', '**/src/first-run.json'] } }
 
-export default defineConfig(({ command, isPreview }) => ({ server, plugins: [heifVitePlugin(), seedIcons(), demoSockets(), cloudflare({ inspectorPort: false, viteEnvironment: { name: 'ssr' }, persistState: { path: process.env.RER_STATE_DIR ?? '.wrangler/state' }, ...(command === 'serve' && !isPreview ? { config: serve } : process.env.RER_DEV_ORIGIN ? { config: { vars: local('RER_DEV_ORIGIN') } } : {}) }), tanstackStart(), react(), archiveOutputGuard()] }))
+// The module runner needs the same file that the HTTP filesystem deny list
+// protects. Resolve its import inside SSR only, without serving the file.
+function companySetupSource(): Plugin {
+  const module = '\0coaster-company-setup'
+  const source = fileURLToPath(new URL('./src/first-run.json', import.meta.url))
+  const importerPath = fileURLToPath(new URL('./src/coaster/first-run.ts', import.meta.url))
+  return {
+    name: 'coaster-company-setup',
+    apply: 'serve',
+    applyToEnvironment: environment => environment.name === 'ssr',
+    enforce: 'pre',
+    resolveId(id, importer) {
+      if (id === '../first-run.json' && importer === importerPath) return module
+    },
+    async load(id) {
+      if (id !== module) return
+      this.addWatchFile(source)
+      return `export default ${JSON.stringify(JSON.parse(await readFile(source, 'utf8')))}`
+    },
+  }
+}
+
+export default defineConfig(({ command, isPreview }) => ({ server, plugins: [companySetupSource(), heifVitePlugin(), seedIcons(), demoSockets(), cloudflare({ inspectorPort: false, viteEnvironment: { name: 'ssr' }, persistState: { path: process.env.RER_STATE_DIR ?? '.wrangler/state' }, ...(command === 'serve' && !isPreview ? { config: serve } : process.env.RER_DEV_ORIGIN ? { config: { vars: local('RER_DEV_ORIGIN') } } : {}) }), tanstackStart(), react(), archiveOutputGuard()] }))

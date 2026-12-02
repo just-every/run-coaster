@@ -20,14 +20,14 @@ const escape = (value: string) => value.replace(/[&<>"']/g, character => ({ '&':
 
 // This HTTP form works without JavaScript. Authentication is checked at the
 // mutation itself, independently of document or client-side route guards.
-export async function firstRunResponse(request: Request, bindings: SetupBindings, auth: OperatorAuth, options: { theme?: FrameTheme } = {}): Promise<Response | null> {
+export async function firstRunResponse(request: Request, bindings: SetupBindings, auth: OperatorAuth, options: { theme?: FrameTheme; workspaceReady?: () => Promise<boolean> } = {}): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname
   if (path !== '/setup' && path !== '/app' && !path.startsWith('/app/')) return null
   // Admit the configured origin and Host before returning any owner document.
   if (url.origin !== bindings.AUTH_ORIGIN || (request.headers.has('host') && request.headers.get('host')?.toLowerCase() !== url.host.toLowerCase())) return rejectedResponse(request, failure('invalid_host', 403))
   try {
     const session = await auth.getSession(request)
-    if (path !== '/setup') return session && await needsFirstRun(bindings, session) ? rejectedResponse(request, redirect('/setup')) : null
+    if (path !== '/setup') return session && await needsFirstRun(bindings, session) && !await options.workspaceReady?.() ? rejectedResponse(request, redirect('/setup')) : null
     if (!['GET', 'HEAD', 'POST'].includes(request.method)) return rejectedResponse(request, new Response(null, { status: 405, headers: { ...securityHeaders(), allow: 'GET, HEAD, POST' } }))
     if (request.method === 'POST') {
       if (request.headers.get('origin') !== bindings.AUTH_ORIGIN || request.headers.get('sec-fetch-site') === 'cross-site') return rejectedResponse(request, failure('invalid_origin', 403))
@@ -45,7 +45,7 @@ export async function firstRunResponse(request: Request, bindings: SetupBindings
       return redirect('/app')
     }
     if (!session) return redirect('/signin?returnTo=%2Fsetup')
-    if (!await needsFirstRun(bindings, session)) return redirect('/app')
+    if (!await needsFirstRun(bindings, session) || await options.workspaceReady?.()) return redirect('/app')
     const frame = await themeFrame(options.theme)
     const body = `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Finish setup</title>${fontHead}${frame.head}</head><body><main>${frame.brand}<h1>Finish setup</h1><p>Review the owner of this installation before opening the app.${auth.changeDisplayName ? ' You can correct your name here now, or later in settings.' : ''}</p>${auth.changeDisplayName ? '' : `<dl><dt>Name</dt><dd>${escape(session.operator.displayName)}</dd></dl>`}<dl><dt>Email</dt><dd>${escape(session.operator.email)}</dd></dl><form method="post" action="/setup">${auth.changeDisplayName ? `<label>Your name <input name="displayName" required maxlength="120" autocomplete="name" value="${escape(session.operator.displayName)}"></label>` : ''}<p><label><input type="checkbox" name="confirm" value="yes" required> I confirm this owner account is ready to use.</label></p><button type="submit">Finish setup</button></form></main></body></html>`
     // Native form POSTs need their origin for the unchanged CSRF check above.
