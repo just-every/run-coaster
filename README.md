@@ -77,8 +77,11 @@ initial configuration in History.
 
 Use `company.expenseCategories` for up to 30 entries with `name` and optional
 `accountCode` and `taxCode`. If omitted, Coaster starts with Meals, Travel,
-Lodging and Supplies. Finance fills any missing codes before using the CSV in
-the ledger. The usual receipt threshold and US mileage defaults apply.
+Lodging and Supplies. Staff can save drafts while the owner fills any missing
+account and tax codes. Submission requires those codes because Coaster freezes
+them for accounting. USD workspaces start with the $75 receipt threshold and
+IRS mileage rates. Other currencies with two decimal places start with receipts
+expected at every amount and no mileage rates.
 RER reports empty or defaulted company setup answers during production
 preflight. The owner can supply their own categories and roster or explicitly
 accept starter defaults with RER's `--allow-seed-defaults` option.
@@ -90,6 +93,8 @@ approver go to the owner. The person matching `OWNER_EMAIL` can also supply a
 name and a separate manager for the owner's own claims. Use **Settings → People
 → Invite** to give new staff native sign-in access. Coaster setup does not send
 invitations or create claims or payments.
+Rer writes these answers into the company checkout's tracked source. Keep the
+company repository private when it contains a staff roster.
 
 A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.

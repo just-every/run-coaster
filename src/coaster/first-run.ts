@@ -51,7 +51,10 @@ export async function applyCompanyExpenses(env: Bindings, content: FirstRunConte
   if (!await db.prepare(`SELECT 1 WHERE ${emptyWorkspace}`).first()) return;
   const name = text(content.name, 'Business name', 200);
   const currency = text(content.currency, 'Currency', 3);
-  requireThat(/^[A-Z]{3}$/.test(currency), 'Currency must be a three-letter code such as USD');
+  requireThat(Intl.supportedValuesOf('currency').includes(currency)
+    && new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits === 2,
+  'Company currency must be an ISO currency with two decimal places, such as USD, CAD or EUR');
+  const receiptThreshold = currency === 'USD' ? DEFAULT_RECEIPT_THRESHOLD_MINOR : 0;
   const timezone = text(content.timeZone, 'Time zone', 64);
   const categories = content.expenseCategories;
   requireThat(Array.isArray(categories) && categories.length > 0 && categories.length <= 30, 'Supply 1 to 30 expense categories');
@@ -67,7 +70,7 @@ export async function applyCompanyExpenses(env: Bindings, content: FirstRunConte
   try {
     await commit(db, { sql: emptyWorkspace, params: [], after: { sql: 'EXISTS (SELECT 1 FROM c_business WHERE id=1)', params: [] } }, [
       db.prepare('INSERT INTO c_business(id,name,currency,timezone,receipt_threshold_minor,updated_at) VALUES(1,?,?,?,?,?)')
-        .bind(name, currency, timezone, DEFAULT_RECEIPT_THRESHOLD_MINOR, at),
+        .bind(name, currency, timezone, receiptThreshold, at),
       db.prepare(`INSERT INTO c_categories(id,name,account_code,tax_code,receipt_always)
         SELECT value->>'id', value->>'name', value->>'account', value->>'tax', value->>'receipt' FROM json_each(?)`).bind(JSON.stringify(rows)),
       db.prepare(`INSERT INTO c_members(email,name,is_employee,is_manager,is_finance,approver_email,updated_at)

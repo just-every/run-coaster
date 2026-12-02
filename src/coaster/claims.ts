@@ -225,6 +225,10 @@ async function submission(db: D1Database, claim: Claim, by: string, auth: Sql, h
   const coding = await checkedCoding(db,await claimItems(db, claim.id));
   const items = coding.items;
   requireThat(items.length > 0, 'Add at least one expense before submitting');
+  const uncoded = new Set(items.flatMap(item => item.allocations
+    .filter(part => !part.account_code || !part.tax_code)
+    .map(part => part.category_name)));
+  requireThat(!uncoded.size, `Ask the owner to set the account and tax codes for ${[...uncoded].join(', ')} before submitting`, 409);
   const cardGuards = await noCardDuplicates(db, claim.employee_email, items);
   const configured = await configuredChain(db, claim.employee_email);
   const member = await db.prepare('SELECT approver_email FROM c_members WHERE email=? AND active=1').bind(claim.employee_email).first<{ approver_email: string | null }>();

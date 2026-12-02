@@ -964,7 +964,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "7c24ac8898873a6f34d3b3235ee395ea88659eae7210536a8278a098e2e8d1fb",
+      "sha256": "cc16c65d8296492803acec33aac08743a46cd87f42a379e3098c7bea2860306b",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1220,7 +1220,7 @@
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "96e746aac244a65c6e260f5611843bb538e7a1fd380f55d5b5fb79258ecaf900",
+      "sha256": "0e917fedea819b9052e8e5b47cd466d62c3f99f5161f03dfe0bf08fb631b1b71",
       "executable": false
     },
     "scripts/installer/program-feed-archive.mjs": {
@@ -1632,7 +1632,7 @@
       "executable": false
     },
     "src/coaster/claims.ts": {
-      "sha256": "c69572547b0dff60d02661253eb35e71be988af18c73b2064392baa58d4d5c73",
+      "sha256": "94637a79a65cb411dffeec30d1bc13852230444a075f3967c7e52c8945105479",
       "executable": false
     },
     "src/coaster/coding/automatic/engine.ts": {
@@ -1800,7 +1800,7 @@
       "executable": false
     },
     "src/coaster/first-run.ts": {
-      "sha256": "fb88c22dfa6672396ff261b2124354d7150f428e2ef6495d2d83cfed001480f5",
+      "sha256": "1052de772c28450bd9255ff0335a2e8635692470b1a8170e95dfac13e4a1a6a2",
       "executable": false
     },
     "src/coaster/fx.ts": {
@@ -4964,7 +4964,7 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "42c75837de1c000f7c92fda1ead9b5193474ff1bbe6542e13f942719725b1c84",
+      "sha256": "2c0b9af28f80f1309d042fdafee3ecde7656f8edc79f2df14a5c3e1a3fbbb3c9",
       "executable": false
     },
     "src/ui/shell.tsx": {
@@ -5088,7 +5088,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "c8c713cd114d21c9e536a969218de3276f7a7a3617b2b3ac81c70f4b4691bfe7",
+      "sha256": "b703b1444d43fa6db9b5ce6bc74fc4ca600e9dd10330f01cb1cc43d07d2ec34e",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
@@ -5191,6 +5191,10 @@
       "sha256": "9934a8dd81458d60d94c4969bcdb7f2702170e378e91d4879387932cfe208b56",
       "executable": false
     },
+    "tests/coaster-first-run.test.mjs": {
+      "sha256": "61ae092b733c2fb6642076f3f3cf1edc9af09ea7d6239cb6a3d2d8d13a464965",
+      "executable": false
+    },
     "tests/coaster-fx.test.mjs": {
       "sha256": "f9d409949845ec9ae987598378663294b98d11f5ea5db69dbce5ae219a2d9d8a",
       "executable": false
@@ -5248,7 +5252,7 @@
       "executable": false
     },
     "tests/coaster-worker.ts": {
-      "sha256": "7bc5cd19975abce7e71b44bf5d066df3a0ac18c91e2b82d8dc1231ac74ec7db6",
+      "sha256": "d7ea0cb515fa8a2b3962106d9509a189ddfe56475e4e99d089ac40be18412322",
       "executable": false
     },
     "tests/coaster-workflow.test.mjs": {
@@ -7375,6 +7379,10 @@
       "sha256": "32f57ffa46916cc5603faeaf668a4a278ccdc57df734f69d483b4f5b05004d82",
       "executable": false
     },
+    "tests/journeys/browser-company-setup.mjs": {
+      "sha256": "d1b8127f971b3904bb3eb1a8d0ef4d6affab4d19000b0e6b4f50ae44804f546d",
+      "executable": false
+    },
     "tests/journeys/browser-desktop-connection.mjs": {
       "sha256": "3044f823d65baee07abf56a6c2707e4ab03bc8b3650ce74fa417d46c300ce2c8",
       "executable": false
@@ -7628,7 +7636,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "c1db79c84235883362939e00089a4a2d5ff13a462b879d3ae59cee6876afde6c",
+      "sha256": "ff145198b36c5ca3b12a264282ceaef7ff141a648fa4d40af2ce304742737e71",
       "executable": false
     },
     "vite.site.config.ts": {

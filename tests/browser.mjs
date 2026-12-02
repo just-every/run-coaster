@@ -21,7 +21,10 @@ import { assertRestoredReceiptBytes, records, rejectInconsistentArchives, rows }
 
 // Every phase remains reachable through this public browser test entry point.
 const phases = {
-  branding: async () => (await import('./journeys/browser-branding.mjs')).brandingJourney(),
+  branding: async () => {
+    await (await import('./journeys/browser-branding.mjs')).brandingJourney()
+    await (await import('./journeys/browser-company-setup.mjs')).companySetupJourney()
+  },
   'individual-liability': async () => {
     await import('./browser-individual-liability.mjs')
     await (await import('./individual-liability-archive.mjs')).individualArchive()
@@ -149,9 +152,9 @@ try {
   const refusedSender=await command(root,['deploy','--allow-seed-defaults'],{expected:4,env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:'Coaster <synthetic-coaster-1@coaster.example.test>'}})
   assert.match(refusedSender,/MAIL_FROM .* uses the domain coaster\.example\.test, which is reserved for examples and tests/)
   assert.match(refusedSender,/Nothing was built or uploaded/)
+  const refusedDefaults=await command(root,['deploy'],{expected:4,env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:'Coaster <synthetic-coaster-1@coaster.example.test>'}})
+  assert.match(refusedDefaults,/expenseCategories in src\/first-run\.json/)
   const dry=await command(root,['deploy','--dry-run'],{env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:''}})
-  assert.match(dry,/Without --dry-run this production deploy is refused/)
-  assert.match(dry,/expenseCategories in src\/first-run\.json/)
   assert.match(dry,/Your application is built/)
   assert.match(dry,/no Cloudflare requests were made and nothing was changed remotely/)
   assert.match(dry,/Target secrets and remote readiness were not checked/)
