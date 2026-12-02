@@ -69,7 +69,26 @@ Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
 names using `rer setup --answers PATH --non-interactive`,
 for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
-private inputs and never go in command arguments. A setup rerun with the saved
+private inputs and never go in command arguments. For a company installation,
+include a `company` object in the answers. Coaster opens the private Claims
+workspace after sign-in and sets the business name, currency and time zone.
+On a new workspace, it adds the first expense categories and records the
+initial configuration in History.
+
+Use `company.expenseCategories` for up to 30 entries with `name` and optional
+`accountCode` and `taxCode`. If omitted, Coaster starts with Meals, Travel,
+Lodging and Supplies. Finance fills any missing codes before using the CSV in
+the ledger. The usual receipt threshold and US mileage defaults apply.
+
+Coaster takes named people with a work email and the exact role `employee`,
+`manager` or `finance`. A person's optional `approver` is the email of a
+different manager in that roster or the owner. Staff without an explicit
+approver go to the owner. The person matching `OWNER_EMAIL` can also supply a
+name and a separate manager for the owner's own claims. Use **Settings → People
+→ Invite** to give new staff native sign-in access. Coaster setup does not send
+invitations or create claims or payments.
+
+A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
 Review reset's exact removal inventory before confirmation; export domain data

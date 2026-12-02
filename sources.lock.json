@@ -316,7 +316,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "4cbecd2b4c18481e5262d6cc2952900537aa1eae199c61e5ba26c2fa512670b0",
+      "sha256": "3a6112834dfbbea14b8e9bb8229465b1f2dd59a684d82d77a54e02f910cfa55f",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -812,7 +812,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ab0bef1a389f8f041aa743a668fb34fd19933109d13ac4249c8d497a4835af59",
+      "sha256": "cf429f65f6db651aa07a615c80e6d0b09672a4e664e26fc79f021f2e984132f1",
       "executable": false
     },
     "packaging.json": {
@@ -820,7 +820,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "c750075b757f1317ec49a9ac4d8f65369eeec40f146d1ef8226fa268015ace29",
+      "sha256": "ff881192ebea694abce48240408fed78f94e8b8cc1d3008051f071ae622c15ac",
       "executable": false
     },
     "PROGRAM-FEEDS.md": {
@@ -964,7 +964,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "99806a1c692da2fd73447abd5fb9c254c0b8a4e13a28d896c9d03ffb6a69bfa7",
+      "sha256": "8c30e7be616754ab9ccb7250186980757a8baf2ad39499b8848cead961f90c90",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1292,7 +1292,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "d18b18ad07590c611457e880147d3df78bef360ea583336d5a56946a447f3d10",
+      "sha256": "6836bd0a599d29aa99630937dd27c4f5809399e7bae61f2c30733590f796afc4",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1348,7 +1348,7 @@
       "executable": false
     },
     "src/base/lobby.ts": {
-      "sha256": "ca827c50f357a110153d94d5afa5116c99303abf2c2b5a292d4467636f134b07",
+      "sha256": "f79e8936369fa1eca6e8639df2f36ad63842782a36fb2c3b921637285b59b1d8",
       "executable": false
     },
     "src/base/page-style.ts": {
@@ -1380,7 +1380,7 @@
       "executable": false
     },
     "src/base/setup.ts": {
-      "sha256": "151782b3a1d0984ef1e2d5938bba013a63a5fb679d7fd76e3c42632d47b5061f",
+      "sha256": "260d668b9319d161197f01e7da22c8ab79e7963751f5fbf568a30ccda296a300",
       "executable": false
     },
     "src/base/static-assets.ts": {
@@ -1736,7 +1736,7 @@
       "executable": false
     },
     "src/coaster/events.ts": {
-      "sha256": "ab11ca95a1aeab98f80a172f8c3b7fe30428a96a7bbeb7b48aca5b58a2a324f5",
+      "sha256": "2af799745b8195c65f157e07feab6ef11241dbb1550765ffe6f34ed810e95d65",
       "executable": false
     },
     "src/coaster/exceptions.ts": {
@@ -1797,6 +1797,10 @@
     },
     "src/coaster/feeds/transport.ts": {
       "sha256": "9c5779025ac38e4eaa82cdf7e01a4e8aed1eca447e489855c9774772c02bf464",
+      "executable": false
+    },
+    "src/coaster/first-run.ts": {
+      "sha256": "fb88c22dfa6672396ff261b2124354d7150f428e2ef6495d2d83cfed001480f5",
       "executable": false
     },
     "src/coaster/fx.ts": {
@@ -2204,7 +2208,7 @@
       "executable": false
     },
     "src/coaster/settings.ts": {
-      "sha256": "b2465d005f7aa8912f5265fbae3dc25de027f31d6ca32c452bde156333dd6ab9",
+      "sha256": "35475975288ee353c436200289280254006176bac104c6c910cc00fcae393ba6",
       "executable": false
     },
     "src/coaster/spend-lines.ts": {
@@ -2265,6 +2269,10 @@
     },
     "src/family/expenses/README.md": {
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
+      "executable": false
+    },
+    "src/first-run.json": {
+      "sha256": "c80957c97250a130237f8e468cc7638f44d7721c25fae951c051a9612c4c71c1",
       "executable": false
     },
     "src/foundation/runtime/icon-head.ts": {
@@ -4496,7 +4504,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "8fe6c8545ff8510ff50ec066edec4d97113aa06d5069d687bed063680cccc521",
+      "sha256": "a4153ce2c516b935ad25fd8dae7903030c90605b043943e7b64cad00de4c8354",
       "executable": false
     },
     "src/site/docs/build/manifest.ts": {
@@ -4956,7 +4964,7 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "2512d9ffefe4231e4bc73b1bc031f90734852bd5dd4df74aca5e8b0079b8e794",
+      "sha256": "42c75837de1c000f7c92fda1ead9b5193474ff1bbe6542e13f942719725b1c84",
       "executable": false
     },
     "src/ui/shell.tsx": {

@@ -729,6 +729,15 @@
       },
       "modes": {
         "src/base/lobby.ts": "100644"
+      },
+      "adapted": {
+        "src/base/lobby.ts": "11f94fec479228d71ba6d7dd6ea7796c0d42c544"
+      },
+      "acknowledged": {
+        "src/base/lobby.ts": {
+          "sha256": "f79e8936369fa1eca6e8639df2f36ad63842782a36fb2c3b921637285b59b1d8",
+          "mode": "100644"
+        }
       }
     },
     {
@@ -817,6 +826,15 @@
       },
       "modes": {
         "src/base/setup.ts": "100644"
+      },
+      "adapted": {
+        "src/base/setup.ts": "11f94fec479228d71ba6d7dd6ea7796c0d42c544"
+      },
+      "acknowledged": {
+        "src/base/setup.ts": {
+          "sha256": "260d668b9319d161197f01e7da22c8ab79e7963751f5fbf568a30ccda296a300",
+          "mode": "100644"
+        }
       }
     },
     {

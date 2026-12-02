@@ -1,0 +1,15 @@
+{
+  "opens": "the staff sign-in at / and the Claims workspace at /app",
+  "takes": {
+    "expenseCategories": {
+      "label": "expense categories",
+      "default": [
+        { "name": "Meals" },
+        { "name": "Travel" },
+        { "name": "Lodging" },
+        { "name": "Supplies" }
+      ]
+    },
+    "people": { "label": "people for the private expense roster" }
+  }
+}
