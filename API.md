@@ -379,9 +379,9 @@ image-reading result is claimed. Those forms retain their own obligations.
   owner can adopt this reviewed roster. Replay keeps existing people and
   never activates an inactive or erased person.
 - For the supplied report template send `csv`, `filename`,
-  `mapping: {format: "integration-server", date: "YYYY-MM-DD"}`, and optional
+  `mapping: {format: "integration-server", date: "YYYY-MM-DD", policyId}`, and optional
   `receipts: [{name, base64}]`. Preview returns `summary.reconciliation` and
-  structured diagnostics. Commit echoes `fingerprint`. If the job has more
+  structured diagnostics. Files must contain exactly one workspace when they contain reports. The supplied policy ID must match each report. Commit echoes `fingerprint`. If the job has more
   records, call `POST /api/coaster/import/resume` with `source`, `id` and
   `mappingVersion` until its state is `completed`. The legacy report format
   continues to take `mapping: {date, statuses}`.

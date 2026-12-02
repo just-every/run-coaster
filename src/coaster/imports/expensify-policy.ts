@@ -45,7 +45,7 @@ export async function expensifyPolicy(db: D1Database, actor: Actor, op: string, 
   const selected = JSON.stringify(addresses);
   const identities = JSON.stringify(addresses.map(expensifyMemberIdentity));
   const checks = [
-    { sql: `SELECT email,active,is_employee,is_manager,is_admin,is_auditor,approver_email FROM c_members WHERE email ${inList} ORDER BY email`, param: selected },
+    { sql: `SELECT email,active,is_employee,is_manager,is_admin,is_auditor,is_finance,is_bookkeeper,is_card_admin,approver_email FROM c_members WHERE email ${inList} ORDER BY email`, param: selected },
     { sql: `SELECT email,status,role FROM oa_operators WHERE lower(email) ${inList} ORDER BY email`, param: selected },
     { sql: `SELECT identity FROM ik_d1_erased_sources WHERE destination='main' AND identity ${inList} ORDER BY identity`, param: identities },
     { sql: `SELECT name,account_code,tax_code,active FROM c_categories WHERE name ${inList} ORDER BY name`, param: JSON.stringify(list(policy, 'categories').flatMap(row => object(row) && label(row.name, 100) ? [row.name] : [])) },
@@ -82,6 +82,10 @@ export async function expensifyPolicy(db: D1Database, actor: Actor, op: string, 
     if (occurrences.get(row.email)! > 1) return 'The workspace contains conflicting or repeated rows for this member';
     if (retiredIds.has(expensifyMemberIdentity(row.email))) return 'This person was erased in Coaster';
     const m = memberByEmail.get(row.email), a = accountByEmail.get(row.email);
+    if (!a && m && (m.is_finance || m.is_card_admin || m.is_bookkeeper ||
+        m.is_manager)) {
+      return 'Creating a sign-in would activate additional native roles';
+    }
     if (a?.status === 'active' && a.role === 'owner') return;
     if (a && (a.status !== 'active' || a.role !== (row.member.role === 'admin' ? 'admin' : 'member'))) return 'An existing sign-in account has a different role or is not active';
     if (m && (m.active !== 1 || Boolean(m.is_employee) !== (row.member.role !== 'auditor') || Boolean(m.is_admin) !== (row.member.role === 'admin') || Boolean(m.is_auditor) !== (row.member.role === 'auditor'))) return 'An existing Coaster member has different access';

@@ -14,9 +14,9 @@ export const HISTORY_STATUSES = ['open', 'submitted', 'approved', 'reimbursed', 
 const REPORT_FIELDS = ['reportName', 'accountEmail', 'managerEmail', 'status', 'submitted', 'approved', 'reimbursed'];
 export const DATE_FORMATS = ['YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY'];
 
-const EXPORT_FIELDS = ['policyID', 'displayStatus', 'reportTotal', 'originalAmount', 'originalCurrency', 'currencyConversionRate', 'inserted'];
+const EXPORT_FIELDS = ['policyID', 'displayStatus', 'reportTotal', 'originalAmount', 'originalCurrency', 'currencyConversionRate', 'inserted', 'recordType'];
 const EXPORT_STATUSES: Record<string, string> = { Open: 'open', Processing: 'submitted', Approved: 'approved', Reimbursed: 'reimbursed', Closed: 'closed', Archived: 'closed', Draft: 'open', Outstanding: 'submitted', Paid: 'reimbursed', Done: 'closed' };
-export type ExpensifyMapping = { date: string; statuses: Record<string, string>; format?: 'integration-server' };
+export type ExpensifyMapping = { date: string; statuses: Record<string, string>; format?: 'integration-server'; policyId?: string };
 const signedMinor = (value: string) => value.trim().startsWith('-') ? -(minor(value.trim().slice(1)) ?? NaN) : minor(value) ?? NaN;
 
 export function day(value: string, format: string): string | null {
@@ -56,7 +56,10 @@ export function expensifySource(raw: unknown, filename: unknown, config: unknown
     requireThat(parsed.name !== name, 'The report CSV and receipt files need distinct filenames');
     receipts.set(parsed.name, parsed);
   }
-  const used = new Set<string>(), receiptReferences = new Map<string, boolean>();
+  const used = new Set<string>();
+  let carriedReferences = 0;
+  const referenceCount = rows.filter(row => [row.receiptID, row.receiptFilename, row['receiptObject.url']].some(value => value?.trim())).length;
+  const policyId = supplied.policyId ?? rows[0]?.policyID?.trim();
   const referencedFiles = new Map<string, Set<string>>();
   if (integration && receipts.size) {
     for (const row of rows) {
@@ -79,6 +82,31 @@ export function expensifySource(raw: unknown, filename: unknown, config: unknown
     const fail = (code: string, message: string) => diagnostics.push({ severity: 'error', code, message: `Row ${index + 2}: ${message}`, kind: 'expense', sourceId: r.transactionID, location });
     const report = r.reportID.trim(), transaction = r.transactionID.trim();
     if (!report) return fail('MISSING_REPORT', 'reportID is empty');
+    const status = r.status.trim();
+    statuses.add(status);
+    if (!HISTORY_STATUSES.includes(mapping.statuses[status])) fail('UNMAPPED_STATUS', `report status "${status}" is not mapped`);
+    const head = Object.fromEntries(reportFields.map(f => [f, (r[f] ?? '').trim()]));
+    if (integration && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(head.accountEmail)) fail('BAD_EMPLOYEE', 'accountEmail must be an email address');
+    const known = reports.get(report);
+    if (known && canonicalJson(known.head) !== canonicalJson(head)) fail('INCONSISTENT_REPORT', `report ${report} has different report fields than on row ${known.location.row}`);
+    if (!known) reports.set(report, { head, location, total: 0, expenses: 0 });
+    const entry = reports.get(report)!;
+    if (integration) {
+      if (!policyId || head.policyID !== policyId) fail('POLICY_MISMATCH', 'The report does not belong to the selected Expensify policy');
+      if (Object.hasOwn(EXPORT_STATUSES, status) && mapping.statuses[status] !== EXPORT_STATUSES[status]) fail('STATUS_CONFLICT', 'The mapping changes a documented Expensify report status');
+      if (r.recordType === 'report') {
+        if (Object.entries(r).some(([key, value]) => ![...reportFields, 'reportID', 'currency', 'recordType'].includes(key) && value.trim()) ||
+            signedMinor(head.reportTotal) !== 0 || r.currency.trim().toUpperCase() !== currency || known) {
+          fail('INVALID_EMPTY_REPORT', 'A report-only row must represent one empty report in the business currency');
+        }
+        entry.empty = true;
+        return;
+      }
+      if (entry.empty || (r.recordType && r.recordType !== 'expense')) fail('BAD_RECORD_TYPE', 'Unexpected expense or record type');
+      for (const field of ['reimbursable', 'billable', 'isDistance']) {
+        if (!['true', 'false'].includes(r[field]?.trim().toLowerCase())) fail('BAD_FLAG', `Expected true or false for ${field}`);
+      }
+    }
     if (!transaction) return fail('MISSING_TRANSACTION', 'transactionID is empty');
     const prior = expenses.get(transaction);
     if (prior) {
@@ -108,26 +136,17 @@ export function expensifySource(raw: unknown, filename: unknown, config: unknown
       }
     }
     if (integration && (receiptId || receiptName || receiptUrl)) {
-      receiptReferences.set(transaction, Boolean(receipt));
+      if (receipt) carriedReferences++;
       if (!receipt) diagnostics.push({ severity: 'warning', code: 'MISSING_RECEIPT', kind: 'receipt', sourceId: transaction, location, message: ambiguousReceipt
         ? `Row ${index + 2}: distinct receipts share a filename; no file attached`
         : `Row ${index + 2}: receipt file unavailable; reference retained without fetching it` });
     } else if (!integration && files !== undefined && receiptName && !receipt) fail('MISSING_RECEIPT', `Receipt ${receiptName} was not added`);
     if (receipt) used.add(receiptName);
-    const status = r.status.trim();
-    statuses.add(status);
-    if (!HISTORY_STATUSES.includes(mapping.statuses[status])) fail('UNMAPPED_STATUS', `report status "${status}" is not mapped`);
-    const head = Object.fromEntries(reportFields.map(f => [f, (r[f] ?? '').trim()]));
     const originalAmountMinor = r.originalAmount?.trim() ? signedMinor(r.originalAmount) : undefined;
     if (integration && originalAmountMinor !== undefined && (!Number.isFinite(originalAmountMinor) || !/^[A-Z]{3}$/.test(r.originalCurrency ?? ''))) {
       fail('BAD_ORIGINAL_AMOUNT', 'originalAmount and originalCurrency must be supplied as a decimal and a three-letter code');
     }
     if (integration && r.originalCurrency?.trim() && originalAmountMinor === undefined) fail('BAD_ORIGINAL_AMOUNT', 'originalCurrency needs originalAmount');
-    if (integration && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(head.accountEmail)) fail('BAD_EMPLOYEE', 'accountEmail must be an email address');
-    const known = reports.get(report);
-    if (known && canonicalJson(known.head) !== canonicalJson(head)) fail('INCONSISTENT_REPORT', `report ${report} has different report fields than on row ${known.location.row}`);
-    if (!known) reports.set(report, { head, location, total: 0, expenses: 0 });
-    const entry = reports.get(report)!;
     entry.total += Number.isFinite(amount) ? amount! : 0; entry.expenses += 1;
     expenses.set(transaction, { payload: r, location, inputHash, value: {
       source: 'expensify', transactionId: transaction, report, employee: r.accountEmail.trim().toLowerCase(), date, merchant: r.merchant.trim(), amountMinor: Number.isFinite(amount) ? amount : null, currency,
@@ -144,7 +163,7 @@ export function expensifySource(raw: unknown, filename: unknown, config: unknown
   });
   const records: SourceRecord[] = [];
   for (const [id, report] of reports) {
-    if (integration && report.head.reportTotal && signedMinor(report.head.reportTotal) !== report.total) {
+    if (integration && signedMinor(report.head.reportTotal) !== report.total) {
       diagnostics.push({ severity: 'error', code: 'REPORT_TOTAL', kind: 'report', sourceId: id, location: report.location,
         message: `Report ${id} does not reconcile to the exported report total` });
     }
@@ -167,8 +186,8 @@ export function expensifySource(raw: unknown, filename: unknown, config: unknown
   const count = (input: number, moved: number) => ({ input, carried: blocked ? 0 : moved, notCarried: input - (blocked ? 0 : moved) });
   const reconciliation = {
     reports: count(sourceReports, reports.size),
-    expenses: count(rows.length, expenses.size),
-    receiptReferences: count(receiptReferences.size, [...receiptReferences.values()].filter(Boolean).length),
+    expenses: count(integration ? rows.filter(row => row.recordType !== 'report').length : rows.length, expenses.size),
+    receiptReferences: count(referenceCount, carriedReferences),
     receiptFiles: count(receipts.size, used.size),
   };
   return { source, mapping: importMapping, summary: { ...(integration ? { reconciliation, diagnostics } : {}), receipts: used.size, reports: reports.size, expenses: expenses.size, totalMinor: [...reports.values()].reduce((n, r) => n + r.total, 0), statuses: [...statuses], unmappedStatuses: [...statuses].filter(s => !HISTORY_STATUSES.includes(mapping.statuses[s])), errors: diagnostics.filter(d => d.severity === 'error').map(d => d.message), warnings: diagnostics.filter(d => d.severity === 'warning').map(d => d.message) } };

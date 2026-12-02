@@ -16,7 +16,9 @@ export async function carryOpenReport(db: D1Database, actor: Actor, b: Data) {
   const rows = (await db.prepare("SELECT id,value FROM c_history WHERE destination='main' AND (id=? OR (kind='expense' AND json_extract(value,'$.source')='expensify' AND json_extract(value,'$.report')=?)) ORDER BY id").bind(`expensify:report:${b.report}`, b.report).all<{id:string;value:string}>()).results;
   const head = rows.find(r => r.id === `expensify:report:${b.report}`), report = head && JSON.parse(head.value);
   requireThat(report && report.source === 'expensify' && report.employee === actor.email, 'Your imported report was not found', 404);
-  requireThat(['open','submitted','approved'].includes(report.status), 'Only an open, submitted or approved source report can be carried', 409);
+  const closedAtSource = report.reimbursed || [report.sourceStatus, report.displayStatus].some(status =>
+    ['reimbursed', 'paid', 'closed', 'done', 'archived'].includes(String(status).trim().toLowerCase()));
+  requireThat(!closedAtSource && ['open','submitted','approved'].includes(report.status), 'Only an open, submitted or approved source report can be carried', 409);
   const reportKey = sourceKey('report', b.report);
   requireThat(!await db.prepare('SELECT 1 FROM c_cutover_reports WHERE source_key=?').bind(reportKey).first(), 'This source report has already been carried', 409);
   const business = await requireBusiness(db), known = await categories(db);

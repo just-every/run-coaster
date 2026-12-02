@@ -17,7 +17,7 @@ owner can still undo them.
 Use the documented [policy getter response](https://integrations.expensify.com/Integration-Server/doc/#policy-getter)
 and the CSV produced by [report-template.ftl](scripts/expensify/report-template.ftl)
 with Expensify's [report export job](https://integrations.expensify.com/Integration-Server/doc/export_report_template.html).
-Keep IDs as text. Include every expense of each selected report. Download
+Keep IDs as text. Include every expense of each selected report. The template emits a report-only row for an empty report. The source-export command checks that all requested report IDs appear. Download
 available receipt files from Expensify and pass the files whose names match the
 CSV. Deleted expenses are absent from the report export. Expensify's Basic
 export for deleted expenses has no report association.
@@ -59,7 +59,7 @@ with the same inputs.
 - History preserves report and displayed statuses, source date offsets, IDs,
   descriptions, signed refunds, and original currency and amount alongside
   the report-currency amounts. Expensify's report total is checked against the
-  signed line total before commit. Exact repeated transactions in a file are
+  signed line total before commit. The mover checks every report against the selected workspace and refuses changed records or expense sets that overlap a previous import before adopting the roster. Exact repeated transactions in a file are
   counted and only one is carried. Conflicting repeats block commit.
   Receipt references with unavailable bytes are reported, and the importer
   never fetches URLs. A link containing credentials and its exact CSV are

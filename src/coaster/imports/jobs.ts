@@ -1,8 +1,9 @@
 import { applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, readD1ImportUndoReport, resumeD1Import, undoD1Import, type D1ImportContext } from '../../modules/import-kit/src/d1/index';
-import { all, authority, commit, need } from '../session';
+import { all, authority, commit, need, type Sql } from '../session';
 import { requireBusiness } from '../settings';
 import { Fault, now, requireThat, uid, type Actor, type Data } from '../types';
 import { expensifySource, NAMESPACE } from './expensify';
+import { bindExpensifyReports, expensifyConflicts } from './expensify-reconcile';
 import { expensifyPolicy } from './expensify-policy';
 import { HISTORY_SOURCES, cardSource, type CardSource } from './cards';
 import { historyTargetsFor } from './target';
@@ -21,8 +22,9 @@ const PRINCIPAL = 'role:owner';
 const NAMESPACES = [NAMESPACE, ...Object.keys(HISTORY_SOURCES), 'concur'];
 const namespaceOf = (value: unknown) => { const ns = value === undefined || value === null || value === '' ? NAMESPACE : String(value); requireThat(NAMESPACES.includes(ns), 'Import from Expensify, Ramp, Brex, Navan, Certify, Chrome River or Abacus'); return ns; };
 
-function context(db: D1Database, actor: Actor, mappingVersion: string, namespace: string, timezone = 'UTC'): D1ImportContext {
-  const guard = authority(actor, 'owner');
+function context(db: D1Database, actor: Actor, mappingVersion: string, namespace: string, timezone = 'UTC', sourceGuard?: Sql): D1ImportContext {
+  const auth = authority(actor, 'owner');
+  const guard = sourceGuard ? all(auth, sourceGuard) : auth;
   return { destination: 'main', namespace, mappingVersion, reversalPolicy: 'preserve-conflicts', storage: { database: db as any, targets: historyTargetsFor(timezone) }, authorization: { principalId: PRINCIPAL, predicate: () => guard }, batchSize: 50, maxBatches: 4 } as D1ImportContext;
 }
 
@@ -42,7 +44,20 @@ export async function importAction(db: D1Database, actor: Actor, op: string, b: 
     if(namespace==='concur' && b.configuration===undefined){const active=new Set((await categories(db)).filter(c=>c.active).map(c=>c.id));requireThat(Object.values(b.mapping?.categories??{}).every(id=>typeof id==='string'&&active.has(id)), 'Map Concur expense types to active categories');}
     const { source, mapping, summary } = namespace==='concur' ? b.configuration!==undefined ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone) : await concurSource(b.csv,b.filename,b.mapping,b.receipts,business.currency,fx) : b.configuration !== undefined ? (requireThat(namespace === 'expensify' || ['certify','chromeriver','abacus'].includes(namespace), 'Choose an Expensify or Emburse configuration'), namespace === 'expensify' ? await concurConfiguration(db,b.configuration,b.mapping?.crosswalk,business.timezone,'expensify') : await configurationSource(db,namespace,b.configuration,b.mapping?.crosswalk)) : namespace === NAMESPACE ? expensifySource(b.csv, b.filename, b.mapping, business.currency, b.receipts) : await cardSource(namespace as CardSource, b.csv, b.filename, b.mapping, b.receipts, business.currency,fx);
     if (namespace === 'concur' || namespace === 'expensify') await refuseErasedConcurSource(db, source);
-    const ctx = context(db, actor, mapping.version, namespace, business.timezone), plan = await planD1Import(source, mapping, ctx);
+    const integration = namespace === NAMESPACE && b.csv !== undefined && b.mapping?.format === 'integration-server';
+    const sourceGuard = integration && !summary.errors.length ? await bindExpensifyReports(db, source) : undefined;
+    const ctx = context(db, actor, mapping.version, namespace, business.timezone, sourceGuard), plan = await planD1Import(source, mapping, ctx);
+    if (integration && 'reconciliation' in summary && summary.reconciliation && !summary.errors.length) {
+      const conflicts = await expensifyConflicts(db, plan);
+      if (conflicts.length) {
+        summary.diagnostics!.push(...conflicts);
+        summary.errors.push(...conflicts.map(d => d.message));
+        for (const count of Object.values(summary.reconciliation)) {
+          count.carried = 0;
+          count.notCarried = count.input;
+        }
+      }
+    }
     const review = { fingerprint: plan.fingerprint, mappingVersion: mapping.version, counts: plan.counts, summary };
     if (op === 'preview') return review;
     requireThat(!summary.errors.length && plan.counts.rejected === 0, 'Resolve the file errors before importing', 409);
@@ -70,7 +85,7 @@ async function known<T>(run: () => Promise<T>) {
 
 /** Each import run appends one history line once the kit has recorded it, with the job's state as the kit left it (AUDIT-001). */
 function ran(db: D1Database, actor: Actor, action: string, source: string, job: { id: string; state: string; checkpoint: number }, counts?: unknown) {
-  const detail = { job: job.id, source, state: job.state, checkpoint: job.checkpoint, ...counts ? { counts } : {} };
+  const detail = { job: job.id, source, state: job.state, checkpoint: job.checkpoint, ...(actor.delegate ? { actingFor: actor.email } : {}), ...counts ? { counts } : {} };
   return commit(db, all(authority(actor, 'owner')), [
     db.prepare(`INSERT INTO c_events(id,seq,at,actor_email,action,detail)
       SELECT ?,(SELECT COALESCE(MAX(seq),0)+1 FROM c_events),?,?,?,?

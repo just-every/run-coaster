@@ -11,7 +11,7 @@ export async function moveExpensify(post, { policy, reports, policyId, taxCode, 
     Promise.all(receipts.map(async path => ({ name: basename(path), base64: (await readFile(path)).toString('base64') }))),
   ])
   const people = { source, policyExport, mapping: { policyId, taxCode, activeRoster: true } }
-  const history = { source, filename: basename(reports), csv, receipts: images, mapping: { format: 'integration-server', date: 'YYYY-MM-DD' } }
+  const history = { source, filename: basename(reports), csv, receipts: images, mapping: { format: 'integration-server', date: 'YYYY-MM-DD', policyId } }
   const startedAt = performance.now()
   const send = (stage, task) => {
     progress({ stage, elapsedMs: Math.round(performance.now() - startedAt) })

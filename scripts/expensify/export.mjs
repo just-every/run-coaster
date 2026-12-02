@@ -3,6 +3,7 @@
 // Coaster's owner-only preview/commit doors; credentials never enter an import.
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
+import { parseCsv } from '../../src/coaster/imports/csv-parser.mjs';
 
 const endpoint = 'https://integrations.expensify.com/Integration-Server/ExpensifyIntegrations';
 const notice = 'Export selected Expensify reports and policy metadata to private local files. Send partner credentials only to Expensify. No source report is changed, marked exported or emailed.';
@@ -46,12 +47,19 @@ async function main(args) {
   if(!/^[a-zA-Z0-9_.-]{1,200}\.csv$/.test(fileName)||fileName.includes('..'))throw Error('Expensify did not return a safe generated CSV filename. Nothing was retained.');
   const csv=await request({type:'download',fileName,fileSystem:'integrationServer'});
   if(!csv.toString().startsWith('reportID,'))throw Error('The export template must produce the documented report-template CSV. Nothing was retained.');
+  const { rows } = parseCsv(csv.toString());
+  const returnedReports = new Set(rows.map(row => row.reportID));
+  const missing = reports.filter(id => !returnedReports.has(id));
+  if (missing.length) throw Error('Missing requested reports: ' + missing.join(', ') + '. No files were written.');
+  if (returnedReports.size !== reports.length || rows.some(row => row.policyID && !policies.includes(row.policyID))) {
+    throw Error('The export includes a report or workspace outside the selection. No files were written.');
+  }
   const policy=await request({type:'get',inputSettings:{type:'policy',policyIDList:policies,fields:['categories','reportFields','tags','tax','employees']}}, {}, true);
   const directory=resolve(options['--output']);
   // A new directory prevents overwriting a prior export or following file links.
   await mkdir(directory,{mode:0o700});
   await writeFile(join(directory,'reports.csv'),csv,{mode:0o600,flag:'wx'});
   await writeFile(join(directory,'source-policy.json'),policy,{mode:0o600,flag:'wx'});
-  console.log('Exported reports.csv and source-policy.json. Review and translate policy fields using IMPORTING.md, add receipt images, then use Coaster’s owner-only preview. No source reports were changed.');
+  console.log('Exported reports.csv and source-policy.json. Review the files using IMPORTING.md, add receipt images, then use Coaster’s owner-only preview. No source reports were changed.');
 }
 main(process.argv.slice(2)).catch(error=>{console.error(error.message);process.exitCode=1;});
