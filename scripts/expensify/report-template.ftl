@@ -27,11 +27,13 @@ reportID,reportName,accountEmail,managerEmail,status,submitted,approved,reimburs
     <#if expense.modifiedCreated?has_content><#assign created = expense.modifiedCreated></#if>
     <#if expense.modifiedAmount?has_content><#assign amount = expense.modifiedAmount></#if>
     <#if expense.convertedAmount?has_content><#assign amount = expense.convertedAmount></#if>
+    <#assign reportAmount = ''>
+    <#if expense.currency == report.currency || expense.convertedAmount?has_content><#assign reportAmount = money(amount)></#if>
     <#assign row = header + [
-      id(expense.transactionID), created, merchant, money(amount),
+      id(expense.transactionID), created, merchant, reportAmount,
       report.currency, expense.category!'', expense.categoryGlCode!'', expense.tag!'', expense.comment!'',
-      (expense.reimbursable!false)?string('true', 'false'), (expense.billable!false)?string('true', 'false'),
-      (expense.isDistance!false)?string('true', 'false'), (expense.units.count)!'', (expense.units.rate)!'',
+      (expense.reimbursable?string('true', 'false'))!'', (expense.billable?string('true', 'false'))!'',
+      (expense.isDistance?string('true', 'false'))!'', (expense.units.count)!'', (expense.units.rate)!'',
       id(expense.receiptID!''), expense.receiptFilename!'', (expense.receiptObject.url)!''
     ] + totals + [money(expense.amount), expense.currency,
       (expense.currencyConversionRate?c)!'', expense.inserted!'', 'expense'

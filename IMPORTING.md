@@ -71,6 +71,8 @@ with the same inputs.
   their source state. The separately reviewed open-report carry uses native
   claim approval and payment gates.
 
+The export template leaves missing flags and unavailable report-currency conversions blank so preview can identify the affected rows. To exercise the actual template locally with a JDK (17+) and FreeMarker 2.3.32, run `java -cp /path/to/freemarker.jar tests/ExpensifyTemplateTest.java` from the checkout root.
+
 The synthetic rehearsal files are in `tests/fixtures/expensify-aster/`, with
 receipt bytes from `tests/fixtures/receipts/`.
 

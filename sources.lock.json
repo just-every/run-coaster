@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "8e3cf0c57a0b09559fa485d93c4326c512f7cc00fa5df895821c160f820c373b",
+      "sha256": "1cf0adde79faec3e291ebf21cd41959ab4030247a5ea040e02527b316f116cc2",
       "executable": false
     },
     "LICENSE": {
@@ -1168,7 +1168,7 @@
       "executable": false
     },
     "scripts/expensify/report-template.ftl": {
-      "sha256": "9a6668c7a3b939dd833440516b42c33f5539a52b26e0454b5306382b4b6d757f",
+      "sha256": "3d1eba6af9bbcd54f2ee4a6b6746202fab13a18e206d27d0cfe60a848c7e7ac4",
       "executable": false
     },
     "scripts/heif-worker.d.mts": {
@@ -5293,6 +5293,10 @@
     },
     "tests/d1-edge.ts": {
       "sha256": "8dad85caaa5c6f37689988298d6263dcb9a11838f95973b42d45738710ab992f",
+      "executable": false
+    },
+    "tests/ExpensifyTemplateTest.java": {
+      "sha256": "f49cb7fe8633f7a852f4a3c892db10a135a04f5b0d748a150c74139d299f10d2",
       "executable": false
     },
     "tests/feed-health-archive.mjs": {
