@@ -54,8 +54,7 @@ with the same inputs.
   fields without verified Coaster equivalents are named in the receipt.
   Without a source display name, a new member displays their email address.
   Keep the raw policy file with the source backup. Coaster persists the
-  adopted native values and an audit count. For rollback of roster adoption,
-  use the pre-import restore point.
+  adopted native values and an audit count. Undo on the recorded job reverses report history only. Imported sign-in accounts, roles, categories and tags stay active. Restoring the pre-import installation snapshot also discards subsequent work. This rollback gap blocks release of the direct roster import.
 - History preserves report and displayed statuses, source date offsets, IDs,
   descriptions, signed refunds, and original currency and amount alongside
   the report-currency amounts. Expensify's report total is checked against the
@@ -71,7 +70,7 @@ with the same inputs.
   their source state. The separately reviewed open-report carry uses native
   claim approval and payment gates.
 
-The export template leaves missing flags and unavailable report-currency conversions blank so preview can identify the affected rows. To exercise the actual template locally with a JDK (17+) and FreeMarker 2.3.32, run `java -cp /path/to/freemarker.jar tests/ExpensifyTemplateTest.java` from the checkout root.
+The template lists populated upstream fields it leaves behind, such as approval history, attendees, and tax details. The move-in receipt identifies the affected report or expense and field. The export template leaves missing flags and unavailable report-currency conversions blank so preview can identify the affected rows. To exercise the actual template locally with a JDK (17+) and FreeMarker 2.3.32, run `java -cp /path/to/freemarker.jar tests/ExpensifyTemplateTest.java` from the checkout root.
 
 The synthetic rehearsal files are in `tests/fixtures/expensify-aster/`, with
 receipt bytes from `tests/fixtures/receipts/`.

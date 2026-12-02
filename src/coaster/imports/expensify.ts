@@ -14,7 +14,7 @@ export const HISTORY_STATUSES = ['open', 'submitted', 'approved', 'reimbursed', 
 const REPORT_FIELDS = ['reportName', 'accountEmail', 'managerEmail', 'status', 'submitted', 'approved', 'reimbursed'];
 export const DATE_FORMATS = ['YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY'];
 
-const EXPORT_FIELDS = ['policyID', 'displayStatus', 'reportTotal', 'originalAmount', 'originalCurrency', 'currencyConversionRate', 'inserted', 'recordType'];
+const EXPORT_FIELDS = ['policyID', 'displayStatus', 'reportTotal', 'originalAmount', 'originalCurrency', 'currencyConversionRate', 'inserted', 'recordType', 'unmappedReportFields', 'unmappedExpenseFields'];
 const EXPORT_STATUSES: Record<string, string> = { Open: 'open', Processing: 'submitted', Approved: 'approved', Reimbursed: 'reimbursed', Closed: 'closed', Archived: 'closed', Draft: 'open', Outstanding: 'submitted', Paid: 'reimbursed', Done: 'closed' };
 export type ExpensifyMapping = { date: string; statuses: Record<string, string>; format?: 'integration-server'; policyId?: string };
 const signedMinor = (value: string) => value.trim().startsWith('-') ? -(minor(value.trim().slice(1)) ?? NaN) : minor(value) ?? NaN;
@@ -71,7 +71,13 @@ export function expensifySource(raw: unknown, filename: unknown, config: unknown
     }
   }
   const diagnostics: Diagnostic[] = [], expenses = new Map<string, Data>(), reports = new Map<string, Data>();
-  const reportFields = integration ? [...REPORT_FIELDS, 'policyID', 'displayStatus', 'reportTotal'] : REPORT_FIELDS;
+  const reportFields = integration ? [...REPORT_FIELDS, 'policyID', 'displayStatus', 'reportTotal', ...headers.filter(h => h === 'unmappedReportFields')] : REPORT_FIELDS;
+  const omittedFields = (fields: string | undefined, kind: string, sourceId: string, location: { artifact: string; row: number }) => {
+    for (const field of new Set(fields?.split('|').filter(Boolean))) {
+      diagnostics.push({ severity: 'warning', code: 'UNMAPPED_SOURCE_FIELDS', kind, sourceId, field, location,
+        message: `Row ${location.row}: the source ${kind} field "${field}" has no mapping in this export template; its value was left at Expensify` });
+    }
+  };
   const unknownColumns = headers.filter(h => !REQUIRED.includes(h) && !OPTIONAL.includes(h) && !(integration && EXPORT_FIELDS.includes(h)));
   if (unknownColumns.length) diagnostics.push({ severity: 'warning', code: 'IGNORED_COLUMNS', message: `Columns kept in the original file but not mapped: ${unknownColumns.join(', ')}` });
   const statuses = new Set<string>();
@@ -92,6 +98,7 @@ export function expensifySource(raw: unknown, filename: unknown, config: unknown
     if (!known) reports.set(report, { head, location, total: 0, expenses: 0 });
     const entry = reports.get(report)!;
     if (integration) {
+      if (!known) omittedFields(r.unmappedReportFields, 'report', report, location);
       if (!policyId || head.policyID !== policyId) fail('POLICY_MISMATCH', 'The report does not belong to the selected Expensify policy');
       if (Object.hasOwn(EXPORT_STATUSES, status) && mapping.statuses[status] !== EXPORT_STATUSES[status]) fail('STATUS_CONFLICT', 'The mapping changes a documented Expensify report status');
       if (r.recordType === 'report') {
@@ -116,6 +123,7 @@ export function expensifySource(raw: unknown, filename: unknown, config: unknown
       }
       return fail('DUPLICATE_TRANSACTION', `transactionID ${transaction} also appears on row ${prior.location.row}`);
     }
+    if (integration) omittedFields(r.unmappedExpenseFields, 'expense', transaction, location);
     const date = day(r.created, mapping.date), amount = integration ? signedMinor(r.amount) : minor(r.amount);
     if (!date) fail('BAD_DATE', `created "${r.created}" is not a ${mapping.date} date`);
     if (integration && !Number.isFinite(amount)) fail('BAD_AMOUNT', 'amount must be a signed decimal in the report currency');

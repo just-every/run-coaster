@@ -46,12 +46,16 @@ export async function importAction(db: D1Database, actor: Actor, op: string, b: 
     if (namespace === 'concur' || namespace === 'expensify') await refuseErasedConcurSource(db, source);
     const integration = namespace === NAMESPACE && b.csv !== undefined && b.mapping?.format === 'integration-server';
     const sourceGuard = integration && !summary.errors.length ? await bindExpensifyReports(db, source) : undefined;
-    const ctx = context(db, actor, mapping.version, namespace, business.timezone, sourceGuard), plan = await planD1Import(source, mapping, ctx);
+    const ctx = context(db, actor, mapping.version, namespace, business.timezone, sourceGuard);
+    let plan = await planD1Import(source, mapping, ctx);
     if (integration && 'reconciliation' in summary && summary.reconciliation && !summary.errors.length) {
       const conflicts = await expensifyConflicts(db, plan);
       if (conflicts.length) {
         summary.diagnostics!.push(...conflicts);
         summary.errors.push(...conflicts.map(d => d.message));
+        plan = await planD1Import(source, {
+          version: mapping.version, map: () => ({ effects: [], rejection: 'Resolve the overlapping import before committing' }),
+        }, ctx);
         for (const count of Object.values(summary.reconciliation)) {
           count.carried = 0;
           count.notCarried = count.input;

@@ -68,6 +68,7 @@ test('changed history and equally priced replacement transactions are refused at
       const next = upload([{ ...one, ...change }])
       const reviewed = await h.post('import/preview', next)
       assert.ok(reviewed.summary.errors.length)
+      assert.deepEqual([reviewed.counts.mapped, reviewed.counts.rejected], [0, 2])
       assert.deepEqual(reviewed.summary.reconciliation.reports, { input: 1, carried: 0, notCarried: 1 })
       await h.post('import/commit', { ...next, fingerprint: reviewed.fingerprint }, h.owner, 409)
       assert.equal((await h.get('import')).jobs.length, 1)
@@ -167,4 +168,18 @@ test('erasure withdraws originals and source fields that use the export spelling
   assert.equal(history.find(r => r.kind === 'report').totalMinor, 2450)
   const plans = await h.db.prepare('SELECT plan_json FROM ik_jobs UNION ALL SELECT body FROM ik_d1_plan_chunks').all()
   assert.ok(plans.results.every(r => !r.plan_json.toLowerCase().includes(email)))
+})
+
+test('the move-in receipt identifies unmapped upstream fields on the affected report and expense', async t => {
+  const h = await setup(t)
+  const file = upload([one])
+  file.csv = file.csv.replace('\n', ',unmappedReportFields,unmappedExpenseFields\n') + ',approvers,taxAmount'
+  const p = await h.post('import/preview', file)
+  assert.deepEqual(p.summary.errors, [])
+  const notes = p.summary.diagnostics.filter(d => d.code === 'UNMAPPED_SOURCE_FIELDS')
+  assert.deepEqual(notes.map(d => [d.kind, d.sourceId, d.field]), [
+    ['report', one.reportID, 'approvers'], ['expense', one.transactionID, 'taxAmount'],
+  ])
+  await h.post('import/commit', { ...file, fingerprint: p.fingerprint })
+  assert.equal((await h.get('import')).history.length, 2)
 })
