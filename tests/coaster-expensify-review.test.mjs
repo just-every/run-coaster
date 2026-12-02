@@ -135,7 +135,7 @@ test('the source export must account for every selected report before writing th
   const run = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(preload),
     'scripts/expensify/export.mjs', '--consent', '--reports', one.reportID + ',R00MISSING', '--policies', policyId,
     '--template', 'scripts/expensify/report-template.ftl', '--output', output],
-  { encoding: 'utf8', env: { ...process.env, EXPENSIFY_PARTNER_USER_ID: 'local-test-id', EXPENSIFY_PARTNER_USER_SECRET: 'local-test-value' } })
+  { encoding: 'utf8', env: { EXPENSIFY_PARTNER_USER_ID: 'local-test-id', EXPENSIFY_PARTNER_USER_SECRET: 'local-test-value' } })
   assert.equal(run.status, 1)
   assert.match(run.stderr, /R00MISSING/)
   assert.equal(existsSync(output), false)
@@ -150,4 +150,21 @@ test('previously imported paid history stays closed at the native carry door', a
   await h.post('import/commit', { ...file, fingerprint: p.fingerprint })
   await h.post('import/carry', { report: one.reportID, categories: { [one.transactionID]: id } }, h.owner, 409)
   assert.equal((await h.get('state')).claims.length, 0)
+})
+
+test('erasure withdraws originals and source fields that use the export spelling of an email', async t => {
+  const h = await setup(t)
+  const email = one.accountEmail
+  await h.post('settings/members', { email, name: 'Former traveler', employee: true, active: false })
+  const file = upload([{ ...one, accountEmail: email.toUpperCase(), comment: 'Travel' }])
+  const p = await h.post('import/preview', file)
+  const { job } = await h.post('import/commit', { ...file, fingerprint: p.fingerprint })
+  await h.post('settings/members/erase', { email })
+  const status = await h.post('import/status', { source: 'expensify', id: job.id, mappingVersion: job.mappingVersion })
+  assert.equal(status.originals.some(o => o.original.status === 'retained'), false)
+  const history = (await h.get('import')).history
+  assert.equal(history.find(r => r.kind === 'expense').amountMinor, 2450)
+  assert.equal(history.find(r => r.kind === 'report').totalMinor, 2450)
+  const plans = await h.db.prepare('SELECT plan_json FROM ik_jobs UNION ALL SELECT body FROM ik_d1_plan_chunks').all()
+  assert.ok(plans.results.every(r => !r.plan_json.toLowerCase().includes(email)))
 })

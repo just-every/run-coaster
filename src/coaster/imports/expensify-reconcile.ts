@@ -8,7 +8,9 @@ function reportTransactions(source: SourceBundle) {
   const ids = new Map<string, string[]>();
   for (const record of source.records) {
     if (record.kind !== 'expense') continue;
-    const report = (record.payload as Data).reportID.trim();
+    const id = (record.payload as Data).reportID;
+    if (typeof id !== 'string') continue; // An erased source record is a tombstone.
+    const report = id.trim();
     const expenses = ids.get(report) ?? [];
     expenses.push(record.sourceId);
     ids.set(report, expenses);
@@ -38,7 +40,7 @@ export async function bindExpensifyReports(db: D1Database, source: SourceBundle)
     const prior = existing.get(identities[i]);
     if (prior?.source_hash === record.payloadHash) legacy.add(prior.job_id);
   });
-  const previous = new Map<string, Map<string,string[]>>();
+  const previous = new Map<string, Map<string, string[]>>();
   if (legacy.size) {
     // Before the manifest was included in the report hash, its original plan still listed every expense.
     const jobs = await db.prepare("SELECT id,plan_json FROM ik_jobs WHERE destination='main' AND namespace='expensify' AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify([...legacy])).all();
@@ -67,4 +69,32 @@ export async function expensifyConflicts(db: D1Database, plan: ImportPlan) {
     return [{ severity: 'error' as const, code: 'EXISTING_SOURCE_CONFLICT', kind: entry.source.kind, sourceId: entry.source.sourceId,
       location: entry.source.location, message: `Row ${entry.source.location.row}: the ${entry.source.kind} conflicts with an existing import. Review the earlier job before importing.` }];
   });
+}
+
+/** Field redaction uses exact source strings. Discover the spellings used by older exports
+ * and fence that inventory in the same transaction that erases the person. */
+export async function expensifyErasureFields(db: D1Database, address: string) {
+  const inventory = "SELECT id,fingerprint FROM ik_jobs WHERE destination='main' AND namespace='expensify'";
+  const { results: jobs } = await db.prepare(inventory).all<{ id: string; fingerprint: string }>();
+  const spellings = new Map<string, Set<string>>([['accountEmail', new Set()], ['managerEmail', new Set()]]);
+  for (const job of jobs) {
+    const row = await db.prepare("SELECT id,plan_json FROM ik_jobs WHERE destination='main' AND namespace='expensify' AND id=? AND fingerprint=?")
+      .bind(job.id, job.fingerprint).first();
+    requireThat(row, 'The import changed during erasure. Try again.', 409);
+    const plan = (await loadPlans([row], db as any)).get(job.id)!;
+    for (const record of plan.source.records) {
+      if (!['report', 'expense'].includes(record.kind)) continue;
+      for (const [field, values] of spellings) {
+        const value = (record.payload as Data)[field];
+        if (typeof value === 'string' && value !== address && value.trim().toLowerCase() === address) values.add(value);
+      }
+    }
+  }
+  return {
+    fields: [...spellings].flatMap(([field, values]) => [...values].map(value => ({ path: [field], value, optional: true }))),
+    guard: {
+      sql: `(SELECT count(*) FROM (${inventory}))=? AND NOT EXISTS (SELECT * FROM (${inventory}) EXCEPT SELECT value->>'id',value->>'fingerprint' FROM json_each(?))`,
+      params: [jobs.length, JSON.stringify(jobs)],
+    },
+  };
 }

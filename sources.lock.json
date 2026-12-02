@@ -1732,7 +1732,7 @@
       "executable": false
     },
     "src/coaster/erasure.ts": {
-      "sha256": "8ba60140219dd30515406605c2d265ac72a2231079ebfb48559636ab226d30f5",
+      "sha256": "3c35a521b17fe5bb38d29ce339dd00c57abdbc26d8635edf5c2c43872a547ebf",
       "executable": false
     },
     "src/coaster/escalation-chains.ts": {
@@ -1876,7 +1876,7 @@
       "executable": false
     },
     "src/coaster/imports/expensify-reconcile.ts": {
-      "sha256": "bef3c67b6cf88ffa3b46f25f4e7fd6c3a9c05c73b23e8f599a54103ab089caaa",
+      "sha256": "e5570b67dcbc607d81bd20c1a98cf8f5872b6a9c95439898949298fec2bc23ec",
       "executable": false
     },
     "src/coaster/imports/expensify.ts": {
@@ -5204,7 +5204,7 @@
       "executable": false
     },
     "tests/coaster-expensify-review.test.mjs": {
-      "sha256": "7469fd87ac802109cf0b95dee9c15d1e0aba72bd6ae9e6a2e8a0ee7dab687a5c",
+      "sha256": "2ba811dd9023a0996a345d09586201322ff0d50e00fc359e5687ff599641823a",
       "executable": false
     },
     "tests/coaster-feed-health.test.mjs": {

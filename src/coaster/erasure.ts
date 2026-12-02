@@ -7,6 +7,7 @@ import { event } from './events';
 import { claimNumber } from './claims';
 import { holdOn } from './retention';
 import { erasureContext } from './imports/jobs';
+import { expensifyErasureFields } from './imports/expensify-reconcile';
 import { expensifyMemberIdentity } from './imports/expensify-policy';
 import { HISTORY_SOURCES } from './imports/cards';
 import { email, Fault, now, requireThat, uid, type Actor, type Data } from './types';
@@ -107,6 +108,7 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
   const hold = await holdOn(db, [{ id: '', employee_email: address }, ...claims]);
   if (hold) throw new Fault(409, `A legal hold covers ${member.name} (${hold.reason}); release it before erasing`);
 
+  const expensify = await expensifyErasureFields(db, address);
   const memberSources = (await db.prepare("SELECT substr(id,1,instr(id,':')-1) AS namespace,json_extract(value,'$.sourceKey') AS key FROM c_history WHERE kind='crosswalk' AND json_extract(value,'$.targetId')=?").bind(member.member_id).all<{namespace:string;key:string}>()).results;
   const { subject, label } = opaque(), at = now(), id = uid(), quoted = JSON.stringify(address), quotedLabel = JSON.stringify(subject);
   const receipts = (await db.prepare('SELECT r.sha256 FROM c_items i JOIN c_receipts r ON r.id=i.receipt_id JOIN c_claims c ON c.id=i.claim_id WHERE c.employee_email=? UNION SELECT sha256 FROM c_capture_receipts WHERE owner_email=? ORDER BY sha256').bind(address, address).all<{ sha256: string }>()).results.map(r => r.sha256);
@@ -142,7 +144,9 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
   const guard = authority(actor, 'owner');
   const check = sql(`INSERT INTO c_guard SELECT CASE WHEN (${guard.sql}) AND (${state.sql}) THEN 1 ELSE 0 END`, ...guard.params, ...state.params!);
   const native: D1Sql[] = [
-    check, sql(`INSERT INTO c_guard SELECT CASE WHEN (SELECT COUNT(*) FROM c_capture_lifecycle WHERE ${matchReasons})=? THEN 1 ELSE 0 END`, address, member.name, discardReasons.length),
+    check,
+    sql(`INSERT INTO c_guard SELECT CASE WHEN (${expensify.guard.sql}) THEN 1 ELSE 0 END`, ...expensify.guard.params),
+    sql(`INSERT INTO c_guard SELECT CASE WHEN (SELECT COUNT(*) FROM c_capture_lifecycle WHERE ${matchReasons})=? THEN 1 ELSE 0 END`, address, member.name, discardReasons.length),
     ...matchRows.map(row => sql('INSERT INTO c_guard SELECT CASE WHEN EXISTS(SELECT 1 FROM c_capture_lifecycle WHERE receipt_id=? AND sequence=? AND match_data=?) THEN 1 ELSE 0 END',row.receipt_id,row.sequence,row.match_data)),
     sql(`INSERT INTO c_guard SELECT CASE WHEN (SELECT COUNT(*) FROM c_coding_corrections WHERE ${matchReasons})=? THEN 1 ELSE 0 END`,address,member.name,correctionReasons.length),
     ...correctionReasons.map(row=>sql('INSERT INTO c_guard SELECT CASE WHEN EXISTS(SELECT 1 FROM c_coding_corrections WHERE id=? AND reason=?) THEN 1 ELSE 0 END',row.id,row.reason)),
@@ -217,7 +221,7 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
   ];
   const checkpoint = [...await redactionStatements(db), ...await invalidateTransfersStatements(db)].map(asSql);
   try {
-    await retireD1ImportCustody({ target: {kind:'member',id:member.member_id}, values: [address], related: { source: record => (record.namespace==='concur' && ((record.payload as Data).employee===address || (record.payload as Data).approver===address)) || ((record.kind === 'approval-chain' || record.kind === 'card') && (memberSources.some(s=>s.namespace===record.namespace&&s.key===(record.payload as Data).employee) || (record.kind === 'approval-chain' && ((record.payload as Data).steps ?? []).some((key:string)=>memberSources.some(s=>s.namespace===record.namespace&&s.key===key))))), original: bytes => { const content = new TextDecoder().decode(bytes); return content.includes(address) || content.includes(member.name); }, fields: [...IMPORTED_PATHS.map(path => ({ path, value: address, optional: true })), {path:['email'],value:address,optional:true}, {path:['targetId'],value:member.member_id,optional:true}] } }, native, erasureContext(db, actor), checkpoint);
+    await retireD1ImportCustody({ target: {kind:'member',id:member.member_id}, values: [address], related: { source: record => (record.namespace==='concur' && ((record.payload as Data).employee===address || (record.payload as Data).approver===address)) || ((record.kind === 'approval-chain' || record.kind === 'card') && (memberSources.some(s=>s.namespace===record.namespace&&s.key===(record.payload as Data).employee) || (record.kind === 'approval-chain' && ((record.payload as Data).steps ?? []).some((key:string)=>memberSources.some(s=>s.namespace===record.namespace&&s.key===key))))), original: bytes => { const content = new TextDecoder().decode(bytes); return content.includes(address) || content.includes(member.name); }, fields: [...expensify.fields, ...IMPORTED_PATHS.map(path => ({ path, value: address, optional: true })), {path:['email'],value:address,optional:true}, {path:['targetId'],value:member.member_id,optional:true}] } }, native, erasureContext(db, actor), checkpoint);
   } catch (error) {
     const message = String((error as Error)?.message ?? error); 
     if (message.includes('c_guard') || message.includes('CHECK constraint failed')) throw new Fault(409, 'This changed while you were working, or your access changed; reload and try again');
