@@ -7,6 +7,7 @@ import { event } from './events';
 import { claimNumber } from './claims';
 import { holdOn } from './retention';
 import { erasureContext } from './imports/jobs';
+import { expensifyMemberIdentity } from './imports/expensify-policy';
 import { HISTORY_SOURCES } from './imports/cards';
 import { email, Fault, now, requireThat, uid, type Actor, type Data } from './types';
 
@@ -170,6 +171,7 @@ export async function eraseMember(db: D1Database, actor: Actor, b: Data) {
     sql('DELETE FROM c_bank_accounts WHERE member_email=?', address),
     ...['c_escalations', 'c_reminders'].map(t => sql(`DELETE FROM ${t} WHERE key IN (SELECT key FROM c_reminder_items WHERE person=?)`, address)),
     sql('DELETE FROM c_reminder_items WHERE person=?', address),
+    sql("INSERT OR IGNORE INTO ik_d1_erased_sources(destination,identity) VALUES('main',?)", expensifyMemberIdentity(address)),
     sql('UPDATE c_members SET approver_email=NULL WHERE approver_email=?', address),
     sql("DELETE FROM c_import_targets WHERE kind='approval-chain' AND id IN (SELECT id FROM c_import_chains WHERE employee_id=? OR EXISTS(SELECT 1 FROM json_each(steps) WHERE value=?))",member.member_id,member.member_id),
     sql('DELETE FROM c_import_chains WHERE employee_id=? OR EXISTS(SELECT 1 FROM json_each(steps) WHERE value=?)',member.member_id,member.member_id),

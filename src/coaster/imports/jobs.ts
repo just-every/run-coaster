@@ -1,8 +1,9 @@
 import { applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, readD1ImportUndoReport, resumeD1Import, undoD1Import, type D1ImportContext } from '../../modules/import-kit/src/d1/index';
-import { authority, need } from '../session';
+import { all, authority, commit, need } from '../session';
 import { requireBusiness } from '../settings';
-import { Fault, requireThat, type Actor, type Data } from '../types';
+import { Fault, now, requireThat, uid, type Actor, type Data } from '../types';
 import { expensifySource, NAMESPACE } from './expensify';
+import { expensifyPolicy } from './expensify-policy';
 import { HISTORY_SOURCES, cardSource, type CardSource } from './cards';
 import { historyTargetsFor } from './target';
 import { configurationSource } from './configuration';
@@ -10,7 +11,6 @@ import { refuseErasedConcurSource } from './concur-custody';
 import { concurSource } from './concur';
 import { concurConfiguration } from './concur-policy';
 import { categories } from '../items';
-import { event } from '../events';
 import { createFx } from '../fx';
 
 /** Jobs belong to the owner role, so a restored installation's owner can still resume or undo them. */
@@ -33,6 +33,10 @@ export const erasureContext = (db: D1Database, actor: Actor) => context(db, acto
 export async function importAction(db: D1Database, actor: Actor, op: string, b: Data) {
   need(actor, 'owner');
   requireThat(actor.kind === 'person', 'Only the owner imports', 403);
+  if ((op === 'preview' || op === 'commit') && b.policyExport !== undefined) {
+    requireThat(namespaceOf(b.source) === NAMESPACE && b.csv === undefined && b.configuration === undefined && b.receipts === undefined, 'Send the Expensify policy export separately');
+    return expensifyPolicy(db, actor, op, b);
+  }
   if (op === 'preview' || op === 'commit') {
     const business = await requireBusiness(db), namespace = namespaceOf(b.source), fx = createFx(!!business.fx_enabled, business.currency);
     if(namespace==='concur' && b.configuration===undefined){const active=new Set((await categories(db)).filter(c=>c.active).map(c=>c.id));requireThat(Object.values(b.mapping?.categories??{}).every(id=>typeof id==='string'&&active.has(id)), 'Map Concur expense types to active categories');}
@@ -65,8 +69,15 @@ async function known<T>(run: () => Promise<T>) {
 }
 
 /** Each import run appends one history line once the kit has recorded it, with the job's state as the kit left it (AUDIT-001). */
-function ran(db: D1Database, actor: Actor, action: string, source: string, job: { id: string; state: string }, counts?: unknown) {
-  return event(db, actor, action, {}, { job: job.id, source, state: job.state, ...counts ? { counts } : {} }).run();
+function ran(db: D1Database, actor: Actor, action: string, source: string, job: { id: string; state: string; checkpoint: number }, counts?: unknown) {
+  const detail = { job: job.id, source, state: job.state, checkpoint: job.checkpoint, ...counts ? { counts } : {} };
+  return commit(db, all(authority(actor, 'owner')), [
+    db.prepare(`INSERT INTO c_events(id,seq,at,actor_email,action,detail)
+      SELECT ?,(SELECT COALESCE(MAX(seq),0)+1 FROM c_events),?,?,?,?
+      WHERE NOT EXISTS(SELECT 1 FROM c_events WHERE action=? AND json_extract(detail,'$.job')=?
+        AND (?='import-committed' OR (json_extract(detail,'$.state')=? AND COALESCE(json_extract(detail,'$.checkpoint'),?)=?)))`)
+      .bind(uid(), now(), actor.delegate?.email ?? actor.email, action, JSON.stringify(detail), action, job.id, action, job.state, job.checkpoint, job.checkpoint),
+  ]);
 }
 
 export async function importJobs(db: D1Database) {

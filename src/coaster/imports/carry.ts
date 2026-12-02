@@ -30,6 +30,7 @@ export async function carryOpenReport(db: D1Database, actor: Actor, b: Data) {
   requireThat(b.categories && typeof b.categories === 'object' && !Array.isArray(b.categories), 'Map every reimbursable source expense to a category');
   const id = uid(), statements = [insertClaim(db, id, actor.email, text(report.name, 'Report name', 200), business.currency, null), db.prepare('INSERT INTO c_cutover_reports VALUES(?,?)').bind(reportKey, id)];
   for (const [position, {value}] of payable.entries()) {
+    requireThat(value.amountMinor > 0, 'Credit or zero-value expense needs manual reconciliation; nothing was carried', 409);
     requireThat(!value.distance, 'Mileage carry requires explicit native trip entry; nothing was carried', 409);
     const item = itemInput({ kind:'receipt', date:value.date, merchant:value.merchant, amount:(value.amountMinor / 100).toFixed(2), category:b.categories[value.transactionId], costCentre:value.tag, description:value.comment, explanation:'' }, business, known);
     const itemId = uid(), key = sourceKey('expense', value.transactionId);

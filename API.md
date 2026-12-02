@@ -370,15 +370,31 @@ image-reading result is claimed. Those forms retain their own obligations.
 
 ## Expensify export set (MOVE-001)
 
-`POST import/preview|commit` accepts `source: "expensify"` and either the
-reviewed `configuration` with `mapping.crosswalk`, or report-template `csv`,
-`filename`, `mapping: {date, statuses}` and optional `receipts: [{name, base64}]`.
-Configuration adds `tags` and `cards` as documented in IMPORTING.md. Preview
-returns counts, errors, unmapped warnings, a crosswalk and a fingerprint; commit
-echoes them. Native-session owner authority is required, including for undo and
-original-byte status reads. Exported Integration Server report CSVs use this
-same file door; the native import API has no credential custody or outbound Integration Server call.
-The separate explicitly consented host command is documented in IMPORTING.md.
+`POST /api/coaster/import/preview|commit` accepts `source: "expensify"`.
+
+- For the Integration Server policy getter response send the exact JSON text
+  as `policyExport` and `mapping: {policyId, activeRoster: true, taxCode}`.
+  Preview returns `summary.counts`, per-record `notCarried` and `fieldNotes`.
+  Commit echoes `fingerprint` and returns `changed`. The actual signed-in
+  owner can adopt this reviewed roster. Replay keeps existing people and
+  never activates an inactive or erased person.
+- For the supplied report template send `csv`, `filename`,
+  `mapping: {format: "integration-server", date: "YYYY-MM-DD"}`, and optional
+  `receipts: [{name, base64}]`. Preview returns `summary.reconciliation` and
+  structured diagnostics. Commit echoes `fingerprint`. If the job has more
+  records, call `POST /api/coaster/import/resume` with `source`, `id` and
+  `mappingVersion` until its state is `completed`. The legacy report format
+  continues to take `mapping: {date, statuses}`.
+- A translated `configuration` still takes `mapping.crosswalk` and returns
+  configuration counts, unmapped fields and the exact crosswalk for commit.
+  New people from this legacy envelope are inactive.
+- `GET /api/coaster/import/expensify/history` returns the signed-in employee's
+  own source reports and expenses. `GET /api/coaster/import/expensify/receipts/:transaction`
+  returns the retained byte-checked original to its employee or the owner.
+  Import status, full history and undo use native owner authority.
+
+The importer makes no outbound calls. The separate source-export command and
+the local file rehearsal are documented in IMPORTING.md.
 
 ## Policy review and compliant-spend envelopes (AGENT-005)
 

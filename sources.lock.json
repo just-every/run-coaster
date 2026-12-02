@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "a2a5742f54ed4bc921c8ec887c65b50d2ea41d007d8d52d9d718b9ece16b7c18",
       "executable": false
     },
     "agent-surface.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c741f78d34a49928c59582202f1b68a1ea8ffa1d0e2d29221a9073c2c6b5cd7",
+      "sha256": "38987603f2d6b280b8f67639772ed6c7a9ca140dff03ac2b0fc37a119b7040c2",
       "executable": false
     },
     "base-copies.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "27a2caf0592378ef32eb7e96aa31d175ca925e53103e8044cbfe55436bbfdcae",
       "executable": false
     },
     "DEMO.md": {
@@ -412,7 +412,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "a452e4c957a4fd19f2a427c7968cd4c0f672e05d2c9ec2cf00825bab21f6bcbc",
+      "sha256": "adb6fde97ab2896fd8e34ce353f379bb9e4ff503db0bf7cfb368fa511b6921c6",
       "executable": false
     },
     "LICENSE": {
@@ -1163,6 +1163,14 @@
       "sha256": "e4265d1504a2c310d3be52dd7abd839a9036048e2d0d582b7ac1f4df992f7f1e",
       "executable": false
     },
+    "scripts/expensify/move-in.mjs": {
+      "sha256": "abbb801b3e1d9482152ec31a64df71aa3a1f87e19cc097b0f5e76c9a5cbb1b50",
+      "executable": false
+    },
+    "scripts/expensify/report-template.ftl": {
+      "sha256": "ac4b721c293bb9e15ab6561ab1c9e0e5a4fe2dd43a3f8886bbad2e6b923f9651",
+      "executable": false
+    },
     "scripts/heif-worker.d.mts": {
       "sha256": "97eecbc50525d762f2cd387a4da7aedce9394ea8f969fa85cfb0b947a04adb7c",
       "executable": false
@@ -1512,7 +1520,7 @@
       "executable": false
     },
     "src/coaster/api.ts": {
-      "sha256": "96dc7d3645c102361d1a629ce7e8c7d19a489297a695a3a775beff1627490d67",
+      "sha256": "70c91ce5d5a8327e2d07c6624d6f95872735a85a85683c3ee81a4b8d03a32399",
       "executable": false
     },
     "src/coaster/approval-chain.ts": {
@@ -1724,7 +1732,7 @@
       "executable": false
     },
     "src/coaster/erasure.ts": {
-      "sha256": "4889210d162b14c46ab4f97dc21e0e41977f76d993cbe30859a6cb799c81adb5",
+      "sha256": "8ba60140219dd30515406605c2d265ac72a2231079ebfb48559636ab226d30f5",
       "executable": false
     },
     "src/coaster/escalation-chains.ts": {
@@ -1820,11 +1828,11 @@
       "executable": false
     },
     "src/coaster/imports/carry.ts": {
-      "sha256": "ca7c5aa72b6991a44a2ebeb7d3ac539b84dd83e2f9dc29f1b0ec06c257979ec6",
+      "sha256": "9d4a92f467ba848a82af79decad120e6dd2d2c402071ef3244de3e47903acf5c",
       "executable": false
     },
     "src/coaster/imports/concur-custody.ts": {
-      "sha256": "731d8dea64223707e4f6b40611d557eec6981b5df8800353d042a16dd4e56bf1",
+      "sha256": "7fd38d8dc56d574c8d568cde52ed7938b6cf79d78828cf54710e2011748c0f29",
       "executable": false
     },
     "src/coaster/imports/concur-policy.ts": {
@@ -1859,12 +1867,20 @@
       "sha256": "93c10d9e2516454637673de21cf68e6de87e1276df0a70259613745b76a2e21c",
       "executable": false
     },
+    "src/coaster/imports/expensify-history.ts": {
+      "sha256": "b5a75d547add76d3122a7d42c977753df5e75035ee4b990c4c3e682ca4a8c013",
+      "executable": false
+    },
+    "src/coaster/imports/expensify-policy.ts": {
+      "sha256": "77e66a859db079efa88e8d940bc136e97005627d494a8aaa66585b3368d3aa9e",
+      "executable": false
+    },
     "src/coaster/imports/expensify.ts": {
-      "sha256": "3fb5c75cb8c9532e8a7773c894e643b6caa3cabd94bb2c6776082e81f4d6dbce",
+      "sha256": "680920efe6ed865e94048f10b690734a058bbe75b880d7207c0af8066bc574e9",
       "executable": false
     },
     "src/coaster/imports/jobs.ts": {
-      "sha256": "70ac84d48e830a14cad261d72646b508d7738a36243148af735295d22c233eb4",
+      "sha256": "39135961d1d4a82a4b82bd8f4b63432d337a48db848c282ae03c43bac21b6a8d",
       "executable": false
     },
     "src/coaster/imports/native-targets.ts": {
@@ -4784,7 +4800,7 @@
       "executable": false
     },
     "src/ui/claims.tsx": {
-      "sha256": "431a4d6de9b2b8401d9a49843113ba70398e237ba2fc43ee2054f582c598fbb3",
+      "sha256": "d0eba7f7b31f3abc738a7073862eaf922719fd8af98986e727cf5b8d5f39cd51",
       "executable": false
     },
     "src/ui/coding.tsx": {
@@ -4831,6 +4847,10 @@
       "sha256": "657e50243765aad727fc420c00a1b6e5c6527aba6a9d69b978b80590c3a4c805",
       "executable": false
     },
+    "src/ui/expensify-history.tsx": {
+      "sha256": "c4ee68791c30f58705dbc643d446edbcd2b5a4d467f726eda4bc858a91ae8166",
+      "executable": false
+    },
     "src/ui/exports.tsx": {
       "sha256": "8e81655dde9c06286ffdac87ff93aacd68486ceb32ea441217552bef5d040300",
       "executable": false
@@ -4856,7 +4876,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "85dbab05cb12a2953f1153adb3232acd18b5fab71731d521e39c25cc3625ff9b",
+      "sha256": "6a62425fb10ad1fd0d66f51bad630dd7f8ed988cae9d1d75c9f5911785a3ca0b",
       "executable": false
     },
     "src/ui/parts.tsx": {
@@ -5080,7 +5100,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "4f599ef8b5a5146570f24193384fa34b09ecce5893bed2ae2b335ffd7951fbed",
+      "sha256": "e9dd0b1c7651d250f0d5feaf54e25b3818c47f2ed949e58698daf076796b3e59",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
@@ -5173,6 +5193,10 @@
     },
     "tests/coaster-correction-compatibility.test.mjs": {
       "sha256": "bdf87886d19c424921ad071b9205e5f2bcd6ac9fa425a68d077bce194a801215",
+      "executable": false
+    },
+    "tests/coaster-expensify-move-in.test.mjs": {
+      "sha256": "fc231cd7135505769744c5753afd0afb00d1dcdb8e93c6874644e60609ef4591",
       "executable": false
     },
     "tests/coaster-feed-health.test.mjs": {
@@ -6791,6 +6815,14 @@
       "sha256": "5b766595d2e53dd04b8f6083a2c1ae070a93e4292f197df1019b01dcc33f2543",
       "executable": false
     },
+    "tests/fixtures/expensify-aster/reports.csv": {
+      "sha256": "331972d1f98184f9a30aefed9e570ca9e08141c088ffe3da5283e222acff2e36",
+      "executable": false
+    },
+    "tests/fixtures/expensify-aster/source-policy.json": {
+      "sha256": "70d4c296c4754f00977ff2b3bf94cca3dd64f8a7460b534da4c0f092a56a1652",
+      "executable": false
+    },
     "tests/fixtures/expensify-cutover.csv": {
       "sha256": "0dfdc5f3ec3da96ca931db102d472a6577e19a74ffb4e186faad1006ba88958f",
       "executable": false
@@ -7369,6 +7401,10 @@
     },
     "tests/journeys/browser-desktop-connection.mjs": {
       "sha256": "3044f823d65baee07abf56a6c2707e4ab03bc8b3650ce74fa417d46c300ce2c8",
+      "executable": false
+    },
+    "tests/journeys/browser-expensify-move-in.mjs": {
+      "sha256": "3d8addfe4883038ffdbbebd12a232e75229ff1f960c528dc9a87d0f21d879e70",
       "executable": false
     },
     "tests/journeys/browser-feed-health.mjs": {

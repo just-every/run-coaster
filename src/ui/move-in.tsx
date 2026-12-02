@@ -6,6 +6,7 @@ import type { ViewProps } from './claims';
 import { CardHistory } from './card-history';
 import { EmburseConfiguration } from './emburse-configuration';
 import { CutoverReport } from './cutover-report';
+import { ExpensifyHistory } from './expensify-history';
 import { ConcurImport } from './concur-import';
 
 const HISTORY = [['open', 'Open (not submitted)'], ['submitted', 'Submitted'], ['approved', 'Approved'], ['reimbursed', 'Reimbursed'], ['closed', 'Closed']];
@@ -16,14 +17,15 @@ const GUESS: Record<string, string> = { open: 'open', processing: 'submitted', a
 /** The Expensify move-in kit: preview writes nothing, import applies exactly what was previewed, undo reverses it. */
 export function MoveIn({ state, reload }: ViewProps) {
   const [file, setFile] = useState<{ name: string; csv: string }>(), [date, setDate] = useState('YYYY-MM-DD'), [statuses, setStatuses] = useState<Record<string, string>>({});
+  const [showDetails, setShowDetails] = useState(false);
   const [receipts, setReceipts] = useState<D[]>([]);
   const [preview, setPreview] = useState<D>(), [jobs, setJobs] = useState<D>(), [cutover, setCutover] = useState<D>(), [error, setError] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState('');
   const refresh = async () => { const [imports, report] = await Promise.all([call('import'), call('import/cutover')]); setJobs(imports); setCutover(report); await reload(); };
   useEffect(() => { refresh().catch(e => setError(e.message)); }, []);
-  const input = () => ({ csv: file?.csv, filename: file?.name, mapping: { date, statuses }, ...(receipts.length ? { receipts } : {}) });
+  const input = () => ({ csv: file?.csv, filename: file?.name, mapping: { date, statuses, ...(file?.csv.split(/\r?\n/, 1)[0].split(',').includes('reportTotal') ? { format: 'integration-server' } : {}) }, ...(receipts.length ? { receipts } : {}) });
   async function run(work: () => Promise<void>) { setBusy(true); setError(''); setNotice(''); try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }
   async function look(mapping = statuses) {
-    const result = await call('import/preview', { ...input(), mapping: { date, statuses: mapping } });
+    const result = await call('import/preview', { ...input(), mapping: { ...input().mapping, statuses: mapping } });
     const filled = { ...mapping };
     for (const s of result.summary.statuses) if (!filled[s] && GUESS[s.toLowerCase()]) filled[s] = GUESS[s.toLowerCase()];
     if (JSON.stringify(filled) !== JSON.stringify(mapping)) { setStatuses(filled); return look(filled); }
@@ -63,9 +65,10 @@ export function MoveIn({ state, reload }: ViewProps) {
         </Section>
       </div>
       <Section title="Imported history" label="Imported history">
-        {jobs?.history.filter((h: D) => h.kind === 'report').length ? <table className="plain"><thead><tr><th>Report</th><th>Employee</th><th>Status</th><th className="figure">Total</th></tr></thead><tbody>
+        {showDetails ? <ExpensifyHistory history={jobs?.history ?? []} title="Expensify report details" /> : jobs?.history.filter((h: D) => h.kind === 'report').length ? <table className="plain"><thead><tr><th>Report</th><th>Employee</th><th>Status</th><th className="figure">Total</th></tr></thead><tbody>
           {jobs.history.filter((h: D) => h.kind === 'report').map((r: D) => <tr key={r.id}><td>{r.name}{jobs.history.filter((h: D) => h.source === 'expensify' && h.kind === 'expense' && h.report === r.reportId && h.receipt?.sha256).map((e: D) => <small className="split-line" key={e.id}>{e.merchant} · {e.receipt.name} · receipt retained</small>)}</td><td>{r.employee}</td><td>{HISTORY.find(([v]) => v === r.status)?.[1] ?? r.status}{r.reimbursed ? ` · ${day(r.reimbursed)}` : ''}</td><td className="figure">{money(r.totalMinor, r.currency)}</td></tr>)}
         </tbody></table> : <Empty title="No imported reports">Reports you import from Expensify appear here, read-only.</Empty>}
+        {jobs?.history.some((h: D) => h.kind === 'report') && <button className="button small" onClick={() => setShowDetails(!showDetails)}>{showDetails ? 'Hide report and expense details' : 'View report and expense details'}</button>}
       </Section>
       <EmburseConfiguration expensify state={state} onImported={refresh} />
       <CutoverReport report={cutover} />

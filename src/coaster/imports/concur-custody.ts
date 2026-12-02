@@ -11,8 +11,8 @@ export function refuseConcurFinancialData(rows: string[][], headers: string[], p
   requireThat(!rows.some(row=>positions.some(i=>Boolean(row[i]?.trim()))), 'This export contains banking or full card-account fields. Export without banking fields or full card numbers, then preview again. Nothing was retained.');
 }
 /** Translated configuration is a strict envelope; financial columns cannot hide among unknown configuration fields. */
-export function refuseConcurConfigurationData(value: unknown) {
-  const visit=(v:unknown):void=>{if(Array.isArray(v)){v.forEach(visit);return;}if(!v||typeof v!=='object')return;for(const [key,field] of Object.entries(v as Data)){if(/(?:bank|routing|iban|swift|account.?number|card.?number)/i.test(key)&&!/last.?4|last.?four|token/i.test(key))requireThat(field===null||field==='', 'Export the Concur configuration without banking fields or full card numbers. Nothing was retained.');visit(field);}};visit(value);
+export function refuseConcurConfigurationData(value: unknown, source = 'Concur') {
+  const visit=(v:unknown):void=>{if(Array.isArray(v)){v.forEach(visit);return;}if(!v||typeof v!=='object')return;for(const [key,field] of Object.entries(v as Data)){if(/(?:bank|routing|iban|swift|account.?number|card.?number)/i.test(key)&&!/last.?4|last.?four|token/i.test(key))requireThat(field===null||field==='', `Export the ${source} configuration without banking fields or full card numbers. Nothing was retained.`);visit(field);}};visit(value);
 }
 
 /** Erased source identities cannot be admitted again, even after the old job was undone. */

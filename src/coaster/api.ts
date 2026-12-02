@@ -62,6 +62,7 @@ import { correctCoding } from './accounting/expense-corrections';
 import { auditPack, searchHistory } from './audit';
 import { claimPdf, batchPdf } from './claim-pdf';
 import { carryOpenReport } from './imports/carry';
+import { expensifyReceipt, ownExpensifyHistory } from './imports/expensify-history';
 import { cutoverReport } from './imports/cutover';
 import { importAction, importJobs, importedHistory } from './imports/jobs';
 import { categories } from './items';
@@ -312,6 +313,8 @@ api.post('/api/coaster/statements/:id/reconcile', as(async (a, c) => openReconci
 api.post('/api/coaster/statements/reconciliations/:id/resolve', as(async (a, c) => resolveDifference(db(c), a, param(c, 'id'), await body(c))));
 api.post('/api/coaster/statements/reconciliations/:id/close', as(async (a, c) => closeReconciliation(db(c), a, param(c, 'id'))));
 
+api.get('/api/coaster/import/expensify/history', as(async (a, c) => ownExpensifyHistory(db(c), a)));
+api.get('/api/coaster/import/expensify/receipts/:transaction', as(async (a, c) => expensifyReceipt(db(c), a, param(c, 'transaction'))));
 api.get('/api/coaster/import/cutover', as(async (a, c) => cutoverReport(db(c), a)));
 api.get('/api/coaster/import', as(async (a, c) => { need(a, 'owner'); return { jobs: await importJobs(db(c)), history: await importedHistory(db(c)) }; }));
 api.post('/api/coaster/import/carry', as(async (a, c) => carryOpenReport(db(c), a, await body(c))));

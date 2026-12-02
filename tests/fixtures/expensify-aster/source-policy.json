@@ -1,0 +1,512 @@
+{
+  "responseCode": 200,
+  "policyInfo": {
+    "A57E000000000014": {
+      "employees": [
+        {
+          "email": "owner@example.com",
+          "role": "admin"
+        },
+        {
+          "email": "ines.sato@example.com",
+          "role": "user",
+          "submitsTo": "owner@example.com",
+          "employeeID": "AF-001"
+        },
+        {
+          "email": "marta.kovac@example.com",
+          "role": "admin",
+          "submitsTo": "owner@example.com",
+          "employeeID": "AF-002"
+        },
+        {
+          "email": "joao.reis@example.com",
+          "role": "user",
+          "submitsTo": "owner@example.com",
+          "employeeID": "AF-003"
+        },
+        {
+          "email": "samira.haddad@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-004"
+        },
+        {
+          "email": "nora.voss@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-005"
+        },
+        {
+          "email": "mai.park@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-006"
+        },
+        {
+          "email": "omar.saleh@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-007"
+        },
+        {
+          "email": "felix.berg@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-008"
+        },
+        {
+          "email": "ada.acosta@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-009"
+        },
+        {
+          "email": "ada.bello@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-010"
+        },
+        {
+          "email": "ada.chen@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-011"
+        },
+        {
+          "email": "ada.diaz@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-012"
+        },
+        {
+          "email": "ada.elias@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-013"
+        },
+        {
+          "email": "ada.fong@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-014"
+        },
+        {
+          "email": "ada.gupta@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-015"
+        },
+        {
+          "email": "anika.acosta@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-016"
+        },
+        {
+          "email": "anika.bello@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-017"
+        },
+        {
+          "email": "anika.chen@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-018"
+        },
+        {
+          "email": "anika.diaz@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-019"
+        },
+        {
+          "email": "anika.elias@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-020"
+        },
+        {
+          "email": "anika.fong@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-021"
+        },
+        {
+          "email": "anika.gupta@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-022"
+        },
+        {
+          "email": "chao.acosta@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-023"
+        },
+        {
+          "email": "chao.bello@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-024"
+        },
+        {
+          "email": "chao.chen@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-025"
+        },
+        {
+          "email": "chao.diaz@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-026"
+        },
+        {
+          "email": "chao.elias@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-027"
+        },
+        {
+          "email": "chao.fong@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-028"
+        },
+        {
+          "email": "chao.gupta@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-029"
+        },
+        {
+          "email": "dario.acosta@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-030"
+        },
+        {
+          "email": "dario.bello@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-031"
+        },
+        {
+          "email": "dario.chen@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-032"
+        },
+        {
+          "email": "dario.diaz@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-033"
+        },
+        {
+          "email": "dario.elias@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-034"
+        },
+        {
+          "email": "dario.fong@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-035"
+        },
+        {
+          "email": "dario.gupta@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-036"
+        },
+        {
+          "email": "elena.acosta@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-037"
+        },
+        {
+          "email": "elena.bello@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-038"
+        },
+        {
+          "email": "elena.chen@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-039"
+        },
+        {
+          "email": "elena.diaz@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-040"
+        },
+        {
+          "email": "elena.elias@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-041"
+        },
+        {
+          "email": "elena.fong@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-042"
+        },
+        {
+          "email": "elena.gupta@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-043"
+        },
+        {
+          "email": "freya.acosta@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-044"
+        },
+        {
+          "email": "freya.bello@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-045"
+        },
+        {
+          "email": "freya.chen@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-046"
+        },
+        {
+          "email": "freya.diaz@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-047"
+        },
+        {
+          "email": "freya.elias@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-048"
+        },
+        {
+          "email": "freya.fong@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-049"
+        },
+        {
+          "email": "freya.gupta@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-050"
+        },
+        {
+          "email": "hani.acosta@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-051"
+        },
+        {
+          "email": "hani.bello@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-052"
+        },
+        {
+          "email": "hani.chen@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-053"
+        },
+        {
+          "email": "hani.diaz@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-054"
+        },
+        {
+          "email": "hani.elias@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-055"
+        },
+        {
+          "email": "hani.fong@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-056"
+        },
+        {
+          "email": "hani.gupta@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-057"
+        },
+        {
+          "email": "iman.acosta@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-058"
+        },
+        {
+          "email": "iman.bello@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-059"
+        },
+        {
+          "email": "iman.chen@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-060"
+        },
+        {
+          "email": "iman.diaz@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-061"
+        },
+        {
+          "email": "iman.elias@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-062"
+        },
+        {
+          "email": "iman.fong@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-063"
+        },
+        {
+          "email": "iman.gupta@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-064"
+        },
+        {
+          "email": "jules.acosta@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-065"
+        },
+        {
+          "email": "jules.bello@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-066"
+        },
+        {
+          "email": "jules.chen@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-067"
+        },
+        {
+          "email": "jules.diaz@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-068"
+        },
+        {
+          "email": "jules.elias@example.com",
+          "role": "user",
+          "submitsTo": "joao.reis@example.com",
+          "employeeID": "AF-069"
+        },
+        {
+          "email": "jules.fong@example.com",
+          "role": "user",
+          "submitsTo": "ines.sato@example.com",
+          "employeeID": "AF-070"
+        },
+        {
+          "email": "jules.gupta@example.com",
+          "role": "user",
+          "submitsTo": "marta.kovac@example.com",
+          "employeeID": "AF-071"
+        }
+      ],
+      "categories": [
+        {
+          "name": "Ground transport",
+          "glCode": "6200",
+          "enabled": true
+        },
+        {
+          "name": "Meals – 外食",
+          "glCode": "6210",
+          "enabled": true
+        },
+        {
+          "name": "Lodging",
+          "glCode": "6220",
+          "enabled": true
+        },
+        {
+          "name": "Field supplies",
+          "glCode": "6230",
+          "enabled": true
+        },
+        {
+          "name": "Training",
+          "glCode": "6240",
+          "enabled": true
+        },
+        {
+          "name": "Legacy courier",
+          "glCode": "6250",
+          "enabled": false,
+          "areCommentsRequired": true
+        }
+      ],
+      "tags": [
+        {
+          "name": "Aster Research",
+          "glCode": "",
+          "enabled": true
+        },
+        {
+          "name": "Fieldwork – 北",
+          "glCode": "",
+          "enabled": true
+        },
+        {
+          "name": "Legacy Pilot",
+          "glCode": "",
+          "enabled": false
+        },
+        {
+          "name": "Aster Research:Montréal",
+          "glCode": "7100",
+          "enabled": true
+        }
+      ],
+      "reportFields": [
+        {
+          "name": "title",
+          "type": "formula",
+          "values": []
+        }
+      ],
+      "tax": {
+        "name": "Sales tax",
+        "default": "1",
+        "rates": [
+          {
+            "name": "Local standard",
+            "rateID": "1",
+            "rate": 8.5
+          }
+        ]
+      }
+    }
+  }
+}

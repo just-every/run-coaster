@@ -21,6 +21,7 @@ import { assertRestoredReceiptBytes, records, rejectInconsistentArchives, rows }
 
 // Every phase remains reachable through this public browser test entry point.
 const phases = {
+  'expensify-move-in': async () => (await import('./journeys/browser-expensify-move-in.mjs')).runExpensifyMoveInJourney(),
   branding: async () => (await import('./journeys/browser-branding.mjs')).brandingJourney(),
   'individual-liability': async () => {
     await import('./browser-individual-liability.mjs')
@@ -233,4 +234,5 @@ try {
   if (root) await rm(root, { recursive: true, force: true })
 }
 
+if (selected === 'core') await phases['expensify-move-in']()
 if(!selected)for(const run of Object.values(phases))await run()

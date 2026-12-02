@@ -12,7 +12,69 @@ mapping is refused until previewed again) and keeps the original file; **Undo**
 reverses the import. Jobs belong to the owner role, so a restored installation's
 owner can still undo them.
 
-## Export the file from Expensify
+## Move a workspace in from Integration Server files
+
+Use the documented [policy getter response](https://integrations.expensify.com/Integration-Server/doc/#policy-getter)
+and the CSV produced by [report-template.ftl](scripts/expensify/report-template.ftl)
+with Expensify's [report export job](https://integrations.expensify.com/Integration-Server/doc/export_report_template.html).
+Keep IDs as text. Include every expense of each selected report. Download
+available receipt files from Expensify and pass the files whose names match the
+CSV. Deleted expenses are absent from the report export. Expensify's Basic
+export for deleted expenses has no report association.
+
+With an authenticated native owner session and a private Playwright storage
+state file for that installation, preview the files:
+
+```sh
+node scripts/expensify/move-in.mjs \
+  --base http://127.0.0.1:8787 --browser-state private-owner-state.json \
+  --policy source-policy.json --policy-id A57E000000000014 --tax-code NONE \
+  --reports reports.csv --receipt bistro.png --receipt hotel.png
+```
+
+Use the policy ID from the response and your existing Coaster tax code. The
+selected workspace's employee rows must be your current roster. The source
+format does not expose invitation state. Take an installation restore point
+before applying a policy to an existing workspace, review the receipt, then
+repeat with `--apply`. The command prints stage timings and returns a receipt
+with counts per entity and indexed reasons, without printing the source rows.
+It resumes the report job until complete. Resume a stopped run by repeating it
+with the same inputs.
+
+- The reviewed roster creates active native members and sign-in accounts in a
+  single transaction without sending messages, issuing invitations, or
+  importing credentials. People sign in through Coaster's usual verified
+  identity flow. Existing access is preserved. Users, admins and auditors
+  retain their corresponding roles. A distinct in-roster `submitsTo` supplies
+  the approver. A roster row with conflicting native access is reported and
+  skipped. Erased identities cannot be reintroduced by replay.
+- The response's category names, GL codes and enabled states become native
+  categories. Flat tags become choices in **Expensify tags** with their enabled
+  states. Report formulas, grouped or hierarchical tags, tax rates and source
+  fields without verified Coaster equivalents are named in the receipt.
+  Without a source display name, a new member displays their email address.
+  Keep the raw policy file with the source backup. Coaster persists the
+  adopted native values and an audit count. For rollback of roster adoption,
+  use the pre-import restore point.
+- History preserves report and displayed statuses, source date offsets, IDs,
+  descriptions, signed refunds, and original currency and amount alongside
+  the report-currency amounts. Expensify's report total is checked against the
+  signed line total before commit. Exact repeated transactions in a file are
+  counted and only one is carried. Conflicting repeats block commit.
+  Receipt references with unavailable bytes are reported, and the importer
+  never fetches URLs. A link containing credentials and its exact CSV are
+  withheld. Supplied files with zero matches or ambiguous filenames are
+  reported.
+- The owner sees the results in **Settings → People** and **Move in**. Employees
+  see their own reports and can download their retained receipt evidence under
+  **Claims → View imported expense history**. Open items remain visible in
+  their source state. The separately reviewed open-report carry uses native
+  claim approval and payment gates.
+
+The synthetic rehearsal files are in `tests/fixtures/expensify-aster/`, with
+receipt bytes from `tests/fixtures/receipts/`.
+
+## Legacy report-template CSV
 
 Expensify's built-in CSV exports use fixed columns that its help pages do not
 list exactly, so Coaster reads a custom export template built from the field
@@ -380,7 +442,7 @@ card liability ledger once; the answer's `ledger` shows the card account equal t
 admins, auditors, bookkeepers and card admins read (`GET /api/coaster/statements/reconciliations`). A card's charges from one file go on one draft report named for the card and
 the statement period. Fixtures: `tests/fixtures/statements/reconcile-september.ofx` and `reconcile-earlier.qfx`.
 
-## Complete Expensify export set (MOVE-001)
+## Translated Expensify configuration (MOVE-001)
 
 Import **Expensify policy JSON** on Move in, then the report-template CSV and
 **Expensify receipt files**. This is a file move-in: The native Coaster importer never asks for or retains Integration Server
