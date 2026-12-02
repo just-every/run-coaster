@@ -79,6 +79,9 @@ Use `company.expenseCategories` for up to 30 entries with `name` and optional
 `accountCode` and `taxCode`. If omitted, Coaster starts with Meals, Travel,
 Lodging and Supplies. Finance fills any missing codes before using the CSV in
 the ledger. The usual receipt threshold and US mileage defaults apply.
+RER reports empty or defaulted company setup answers during production
+preflight. The owner can supply their own categories and roster or explicitly
+accept starter defaults with RER's `--allow-seed-defaults` option.
 
 Coaster takes named people with a work email and the exact role `employee`,
 `manager` or `finance`. A person's optional `approver` is the email of a

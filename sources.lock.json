@@ -964,7 +964,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "8c30e7be616754ab9ccb7250186980757a8baf2ad39499b8848cead961f90c90",
+      "sha256": "7c24ac8898873a6f34d3b3235ee395ea88659eae7210536a8278a098e2e8d1fb",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -5088,7 +5088,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "4f599ef8b5a5146570f24193384fa34b09ecce5893bed2ae2b335ffd7951fbed",
+      "sha256": "c5178b3de6b95a5bf18e7df5ce0bec97bbec83e82a022b48cb82af324bcca13c",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
