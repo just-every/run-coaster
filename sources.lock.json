@@ -296,7 +296,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3697ca5d5b202967247bc80e0c4c878e4b90318daba71b4066bb02ac2942374a",
+      "sha256": "c0e44d2bf49bd8d8b74ab4052fd3b5d782a7bab6b82d2a48d8500f30ac3ed43c",
       "executable": false
     },
     "agent-surface.json": {
@@ -324,7 +324,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd46c218d493b1816e41482aeb8d51b1530c72b621a6d38f393e66bccdb59cde",
+      "sha256": "b29a452ae5b5c92cd62e621700dfa7761f11672700eee84dd7dc63d3fe8895f1",
       "executable": false
     },
     "DEMO.md": {
@@ -1572,7 +1572,7 @@
       "executable": false
     },
     "src/coaster/business-days.ts": {
-      "sha256": "9cf1b0b04fb63c215ed7fec827a56ed253d602861092830ce438210473984113",
+      "sha256": "3f53b22ce1af7df22d88fa664659ed130777782acead1a6f96df6842e9475935",
       "executable": false
     },
     "src/coaster/card-duplicates.ts": {
@@ -4760,7 +4760,7 @@
       "executable": false
     },
     "src/ui/batches.tsx": {
-      "sha256": "4d531355d2811cc2718c2cd7ae04ecb90ccb7b77bbb0d2588cfc5361709e7cf6",
+      "sha256": "4cf696e87209748a4b9842608724a90e80da14d0e81830ce0570c9de85620cde",
       "executable": false
     },
     "src/ui/budgets.tsx": {
@@ -5051,6 +5051,10 @@
       "sha256": "74db6f57f075ebb94166ef27ef24772bdf230082d3d13e20899ab0bbcf47d2b6",
       "executable": false
     },
+    "tests/browser-ach-estimate.mjs": {
+      "sha256": "31021572357750172cefe89247aa47241bba5c304a514a239caff373bec2df80",
+      "executable": false
+    },
     "tests/browser-archive.mjs": {
       "sha256": "7fbc39e70debb0684cf392f3c51f2bfbafa69f21d39f121880e7b88725aafa16",
       "executable": false
@@ -5088,7 +5092,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "b703b1444d43fa6db9b5ce6bc74fc4ca600e9dd10330f01cb1cc43d07d2ec34e",
+      "sha256": "c62521019eaccb418a4eb15ad54c1af3bdbba19fe1bbb65cccd75967ec3daadf",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
