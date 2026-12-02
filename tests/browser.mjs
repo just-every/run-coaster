@@ -147,11 +147,11 @@ try {
   // Isolate the sender refusal from rer's earlier company-default preflight.
   // Reserved fixture domains must never stand in for a verified production sender.
   const refusedSender=await command(root,['deploy','--allow-seed-defaults'],{expected:4,env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:'Coaster <synthetic-coaster-1@coaster.example.test>'}})
-  assert.match(refusedSender,/MAIL_FROM is invalid or a placeholder sender/)
+  assert.match(refusedSender,/MAIL_FROM .* uses the domain coaster\.example\.test, which is reserved for examples and tests/)
   assert.match(refusedSender,/Nothing was built or uploaded/)
   const dry=await command(root,['deploy','--dry-run'],{env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:''}})
-  assert.match(dry,/Without --dry-run this production deploy is refused/);
-  assert.match(dry,/expenseCategories in src\/first-run\.json/);
+  assert.match(dry,/Without --dry-run this production deploy is refused/)
+  assert.match(dry,/expenseCategories in src\/first-run\.json/)
   assert.match(dry,/Your application is built/)
   assert.match(dry,/no Cloudflare requests were made and nothing was changed remotely/)
   assert.match(dry,/Target secrets and remote readiness were not checked/)

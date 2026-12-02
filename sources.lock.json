@@ -5088,7 +5088,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "c5178b3de6b95a5bf18e7df5ce0bec97bbec83e82a022b48cb82af324bcca13c",
+      "sha256": "c8c713cd114d21c9e536a969218de3276f7a7a3617b2b3ac81c70f4b4691bfe7",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {
