@@ -181,7 +181,6 @@
       "source": {
         "kind": "local",
         "paths": [
-          "VERIFY-WORKFLOW.md",
           "src/base/contract-style.ts",
           "src/modules/mail/README.md",
           "src/modules/operator-auth/docs/vite-spa.md",
@@ -192,7 +191,6 @@
           "revision": "11f94fec479228d71ba6d7dd6ea7796c0d42c544",
           "path": ".",
           "paths": [
-            "export/VERIFY-WORKFLOW.md",
             "foundation/runtime/contract-style.ts",
             "modules/mail/README.md",
             "modules/operator-auth/docs/vite-spa.md",
@@ -200,10 +198,6 @@
           ]
         },
         "mappings": [
-          {
-            "path": "VERIFY-WORKFLOW.md",
-            "originPath": "export/VERIFY-WORKFLOW.md"
-          },
           {
             "path": "src/base/contract-style.ts",
             "originPath": "foundation/runtime/contract-style.ts"

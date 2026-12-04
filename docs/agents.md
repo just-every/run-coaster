@@ -115,8 +115,8 @@ re-reads the active Coaster member and transactionally fences native roles, the
 door policy snapshot, sponsor and agent. Personal keys remain narrow when used
 at MCP, and revoking a key removes its scopes immediately.
 
-The runtime is copied from Base `2135c394939f4a737adabdc8003b0e667b31ac5a`
-and the pinned CLI is released `@runeditrun/rer@0.2.91`. The normal `rer verify`
+The vendored door is recorded in `base-copies.json` at Base
+`125433419f539aba1f49128403c7529ee4e62c25` for `@runeditrun/rer@0.2.190`. The normal `rer verify`
 runs `agent-surface.json` against the production Worker and all real migrations.
 Its initializer drives the declared setup-token `/auth/bootstrap`, ordinary
 native invitations, claim submission and a different person's approval. The

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "parent": null,
   "edition": "just-every/run-coaster",
-  "manifest": "ef9fc62bec285740727dc929efcb4cb8ac098d464932a4b33b486244e22c025e",
+  "manifest": "0dcf879e49d7d97fd959d3a3f816102f7bbe0bf74c706b8621ac2b11021f2219",
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
@@ -186,7 +186,6 @@
       "source": {
         "kind": "local",
         "paths": [
-          "VERIFY-WORKFLOW.md",
           "src/base/contract-style.ts",
           "src/modules/mail/README.md",
           "src/modules/operator-auth/docs/vite-spa.md",
@@ -197,7 +196,6 @@
           "revision": "11f94fec479228d71ba6d7dd6ea7796c0d42c544",
           "path": ".",
           "paths": [
-            "export/VERIFY-WORKFLOW.md",
             "foundation/runtime/contract-style.ts",
             "modules/mail/README.md",
             "modules/operator-auth/docs/vite-spa.md",
@@ -205,10 +203,6 @@
           ]
         },
         "mappings": [
-          {
-            "path": "VERIFY-WORKFLOW.md",
-            "originPath": "export/VERIFY-WORKFLOW.md"
-          },
           {
             "path": "src/base/contract-style.ts",
             "originPath": "foundation/runtime/contract-style.ts"
@@ -228,9 +222,9 @@
         ]
       },
       "baseline": {
-        "key": "893f3470b01df805f12e1f692673ae3c8ed13eb621e9ccfb361c729f57c35998",
-        "digest": "5f81e080ddae1d7441fc6c99ca11057c0ffe1c09ac22d864a02b1c54bbb82633",
-        "sha256": "b37879869eec0e2188a5f06dde304753558e0cc5d106551b79b2b25f575b89be"
+        "key": "803445a771893e2ff486bed88a879325d8d3dd7d0f1ae8b31743e70e9bef5562",
+        "digest": "062615bc8eeb0faf1bee1d8556990db16b88b91f84a4f4a638edf49e20d61685",
+        "sha256": "50347f20c051044764f039d3aa019494c25df28edac45d02324e19598e239ec9"
       }
     },
     {
@@ -308,7 +302,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "ecf282aa0c956f05366f46100eddc02a6add10d4595687486d2c62d17444df22",
+      "sha256": "3f6844977a7472f17ebeef57ef1d372d41b1f5912e10ca08f14dc35b84e98e72",
       "executable": false
     },
     "API.md": {
@@ -316,11 +310,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3a6112834dfbbea14b8e9bb8229465b1f2dd59a684d82d77a54e02f910cfa55f",
+      "sha256": "05f3ca48da70146d770f76931d6d4931811b33438b6a59735a28927904326ff0",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e8745a712b95ef1eab711f8c6816ebd3ad68360dd1e8433a408ab2bbebd2d5fd",
+      "sha256": "e099f2d3f83a547a089dc193ffe16f86918b42b3024b5d6c66d3394c18370e82",
       "executable": false
     },
     "CONTRACT.md": {
@@ -348,7 +342,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "7eae02571572dad5882f8d8c9add5a05aba98a72c586a89344d3ad29a58d5b75",
+      "sha256": "498d8f38561cf2f6515502c0c3949ebc2cdfb8e9b5ba8dfce7252c40c6fc67bd",
       "executable": false
     },
     "docs/approvals.md": {
@@ -400,7 +394,7 @@
       "executable": false
     },
     "edition.json": {
-      "sha256": "ef9fc62bec285740727dc929efcb4cb8ac098d464932a4b33b486244e22c025e",
+      "sha256": "0dcf879e49d7d97fd959d3a3f816102f7bbe0bf74c706b8621ac2b11021f2219",
       "executable": false
     },
     "evidence/payroll-gusto-sandbox.jsonl": {
@@ -812,7 +806,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "cf429f65f6db651aa07a615c80e6d0b09672a4e664e26fc79f021f2e984132f1",
+      "sha256": "5db6a3e6f7cf30c824facf36af417f9814239608a4a716042d4d76a4987eef89",
       "executable": false
     },
     "packaging.json": {
@@ -820,7 +814,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "ff881192ebea694abce48240408fed78f94e8b8cc1d3008051f071ae622c15ac",
+      "sha256": "6d44cf5653b002d0058d9e826de3b89d5274c99023dc5c28762d76bb03c38edb",
       "executable": false
     },
     "PROGRAM-FEEDS.md": {
@@ -972,7 +966,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "a0936ca31777aa2cc57a8dd5434a45379a3dbed581725528b7c2d3ccf7c181ad",
+      "sha256": "728b61e324b5cb636c47ce16288b3dc44638a43de69955c759a6a3fea34d8df9",
       "executable": false
     },
     "rer-project.json": {
@@ -2340,7 +2334,7 @@
       "executable": false
     },
     "src/modules/agent-door/CLAUSES.md": {
-      "sha256": "62281acddb1dccf99acc264b1415ea83d2d9716bbffbd3f2c5fd9868764be4e6",
+      "sha256": "403180752aaf21591740d2e484e3ccc998914de0207d7e29a5ca3e8685a5b323",
       "executable": false
     },
     "src/modules/agent-door/company-policy.ts": {
@@ -2492,7 +2486,7 @@
       "executable": false
     },
     "src/modules/agent-door/counting.ts": {
-      "sha256": "5e16fcc366488fd14d90363bfed618d682c6974f8810734cb03780772c77317a",
+      "sha256": "cf6d83d0530afe97aca7cb0b8de3e916d8ff75fa02379f1070edcd7572890b79",
       "executable": false
     },
     "src/modules/agent-door/credentials.ts": {
@@ -2544,7 +2538,7 @@
       "executable": false
     },
     "src/modules/agent-door/pages.ts": {
-      "sha256": "1969f324c7471c01bdcf0d2ce8878a7b92b168bc3367af679e33101a2d42a9e9",
+      "sha256": "3dea8b2dbd2e7bdc239f87ebfe77d53cf3db1ef29eba939a714353fb6d363741",
       "executable": false
     },
     "src/modules/agent-door/people.ts": {
@@ -2564,7 +2558,7 @@
       "executable": false
     },
     "src/modules/agent-door/policy-store.ts": {
-      "sha256": "11446ee7bbbb5ce0fd47c2435c9062a405087ff891c1b3199dfe9566259b36cb",
+      "sha256": "1dd504dc18e8eec463d5193c97f0c4bc2ce043396ad264c802817f18a1930246",
       "executable": false
     },
     "src/modules/agent-door/policy/catalogue.ts": {
@@ -2596,7 +2590,7 @@
       "executable": false
     },
     "src/modules/agent-door/README.md": {
-      "sha256": "dd854afd1e1de7cf1201c9450295fbe1745616129ede066454d9bfe9d6da3478",
+      "sha256": "dd69771e93b19508693f4aa79e217bbd9209354172084d60e26a102866f75faa",
       "executable": false
     },
     "src/modules/agent-door/registry.ts": {
@@ -7633,10 +7627,6 @@
     },
     "tsconfig.json": {
       "sha256": "35c79c1727d4833c73020f418566b0020d8bc9d2af36c37e51936ec3c269ae6a",
-      "executable": false
-    },
-    "VERIFY-WORKFLOW.md": {
-      "sha256": "a9a21f39f2b8ce484541f8352bceb70f342e681cf5b18aaf4080e91b88268d90",
       "executable": false
     },
     "vite.config.ts": {

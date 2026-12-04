@@ -1,8 +1,8 @@
 {
-  "version": "0.1.3",
-  "publicReleaseNotes": "Use the setup name on signed-in pages and in staff email. Builds and installs on @runeditrun/rer 0.2.158.",
-  "previousVersion": "0.1.2",
+  "version": "0.1.4",
+  "publicReleaseNotes": "Start Coaster with your company's name and expense categories, use the scoped expense agent door, and adapt or update the seed with Base's agent instructions. Uses @runeditrun/rer 0.2.190.",
+  "previousVersion": "0.1.3",
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json and private settings when updating to the tagged source, then rebuild. No database migrations are required.",
+  "agentUpdateInstructions": "Preserve local company customizations and private settings when merging the tagged source, then rebuild. No database migrations are required for this update.",
   "migrations": []
 }

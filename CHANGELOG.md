@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4 (4 Dec 2026)
+
+- Use `rer setup --answers` to start with the company's name, expense
+  categories and optional private roster.
+- Use the authenticated expense agent door to read preparation context and
+  draft claim or reimbursement proposals for human review.
+- Build and run on `@runeditrun/rer` 0.2.190. Follow the inherited Base
+  instructions in `AGENTS.md` to adapt the seed and take later updates.
+
 ## 0.1.3 (1 Dec 2026)
 
 Use the setup name on signed-in pages and in staff email.
