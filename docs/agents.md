@@ -120,7 +120,7 @@ can replace those defaults in the native policy editor. Paired installations
 require a signed Business policy to list or call tools.
 
 The vendored door is recorded in `base-copies.json` at Base
-`125433419f539aba1f49128403c7529ee4e62c25` for `@runeditrun/rer@0.2.190`. The normal `rer verify`
+`9adaa7ddd1b59e660a05511798ed5ade659ce205` for `@runeditrun/rer@0.2.191`. The normal `rer verify`
 runs `agent-surface.json` against the production Worker and all real migrations.
 Its initializer drives the declared setup-token `/auth/bootstrap`, ordinary
 native invitations, claim submission and a different person's approval. The

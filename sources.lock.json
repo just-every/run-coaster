@@ -310,11 +310,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "05f3ca48da70146d770f76931d6d4931811b33438b6a59735a28927904326ff0",
+      "sha256": "e3a6b97a41c7b4613f433e6cbd4f00fc4220997a4d1b3299874dbea4e7a04d7e",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "161c726450f70aa757a56ed6b7170fe545dbf655a311fbb4af30e57f4f7551f8",
+      "sha256": "91bfb01dc4819484c4286648445370c0bb3b41a6888cbfafec27fba08aaa7781",
       "executable": false
     },
     "CONTRACT.md": {
@@ -342,7 +342,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "d4c277da5c6f31f6586b30e0ac20774e17e73f2296e444f526ba5cf171f248e5",
+      "sha256": "6af7b1f76b93e20451d996df91e759b795b0ed5372dde44eca7e361c1094e2cd",
       "executable": false
     },
     "docs/approvals.md": {
@@ -810,7 +810,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5db6a3e6f7cf30c824facf36af417f9814239608a4a716042d4d76a4987eef89",
+      "sha256": "8c9ca05f0b308da539b0fdabaeb1026ff11a8a20e799e2861d21b78a2ed9cfe1",
       "executable": false
     },
     "packaging.json": {
@@ -818,7 +818,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "6d44cf5653b002d0058d9e826de3b89d5274c99023dc5c28762d76bb03c38edb",
+      "sha256": "47e3f5229bbc423fad9f3bdd3966c8a868e967b936d75b150e0bb83784901914",
       "executable": false
     },
     "PROGRAM-FEEDS.md": {
@@ -970,7 +970,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "762cbaa3d354fb895473306e12949cc3457d86693ad05771ced956fe96f76158",
+      "sha256": "96340431ef5e773b7a915617c5e1d4fe4206aac9a40451905b75402a391c602a",
       "executable": false
     },
     "rer-project.json": {
@@ -1290,7 +1290,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "159f813a98c2446c38382a1c66b3c986aa9c68741444aa192a935a1ac10c4e96",
+      "sha256": "53a175c518f28e6aa958d1b15edd15ddd1832f3270b976c67375f05eeedd458f",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -5210,7 +5210,7 @@
       "executable": false
     },
     "tests/coaster-mail-off.test.mjs": {
-      "sha256": "6857f74380734385381a14560a42043852130864cdda6ec81e937bbae0d30605",
+      "sha256": "38674f158ab955a06f1d1642fd2eea8c19b9e2efb81bdd5904e34999e191fa05",
       "executable": false
     },
     "tests/coaster-payroll.test.mjs": {

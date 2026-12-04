@@ -7,7 +7,9 @@
 - Use the authenticated expense agent door to read preparation context and
   draft claim or reimbursement proposals for human review. The upgrade
   initializes missing door state and preserves saved policy.
-- Build and run on `@runeditrun/rer` 0.2.190. Follow the inherited Base
+- Check deployed owner mail with `rer smoke`. Installations with mail disabled
+  report a skip.
+- Build and run on `@runeditrun/rer` 0.2.191. Follow the inherited Base
   instructions in `AGENTS.md` to adapt the seed and take later updates.
 
 ## 0.1.3 (1 Dec 2026)

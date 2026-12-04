@@ -4,9 +4,19 @@ import { test } from 'node:test'
 import { harness } from './harness.mjs'
 
 test('The hosted owner can sign in once with a rer signin link while outbound mail is off', async () => {
-  const h = await harness({ hosted: true, bindings: { MAIL_PROVIDER: 'none' } })
+  const h = await harness({ hosted: true, bindings: {
+    MAIL_PROVIDER: 'none', RER_DEPLOY_FINGERPRINT: '0'.repeat(64), RER_VERSION: { id: crypto.randomUUID() },
+  } })
   try {
     assert.equal((await h.send('/health')).value.status, 'ok')
+
+    const proof = await h.mf.dispatchFetch(h.origin + '/auth/rer-mail-proof', { method: 'HEAD' })
+    assert.equal(proof.status, 200)
+    assert.equal(proof.headers.get('rer-mail-proof'), 'rer-mail-proof/1')
+    assert.equal(proof.headers.get('rer-mail-proof-availability'), 'none')
+    const unsigned = await h.send('/auth/rer-mail-proof', {})
+    assert.equal(unsigned.status, 403)
+    assert.equal(unsigned.value.error, 'invalid_mail_proof')
     const signin = await h.send('/signin')
     assert.equal(signin.status, 200)
     assert.doesNotMatch(signin.text, /action="\/auth\/magic-link"/)
