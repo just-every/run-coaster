@@ -5,7 +5,8 @@
 - Use `rer setup --answers` to start with the company's name, expense
   categories and optional private roster.
 - Use the authenticated expense agent door to read preparation context and
-  draft claim or reimbursement proposals for human review.
+  draft claim or reimbursement proposals for human review. The upgrade
+  initializes missing door state and preserves saved policy.
 - Build and run on `@runeditrun/rer` 0.2.190. Follow the inherited Base
   instructions in `AGENTS.md` to adapt the seed and take later updates.
 

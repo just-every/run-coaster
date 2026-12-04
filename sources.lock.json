@@ -314,7 +314,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e099f2d3f83a547a089dc193ffe16f86918b42b3024b5d6c66d3394c18370e82",
+      "sha256": "161c726450f70aa757a56ed6b7170fe545dbf655a311fbb4af30e57f4f7551f8",
       "executable": false
     },
     "CONTRACT.md": {
@@ -414,7 +414,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "0ec40560f0d7b680ba5ea9bdde8606d98d9b45eb103b70f6a4b3cc593820b0ca",
+      "sha256": "4434c36acb04c564599a9e1fd36c41aec13167ec976b1dc248f957562ab119a0",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -793,6 +793,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0094_agent_door_state.sql": {
+      "sha256": "23d2dce1c73800e9105748e9be3dae1aa54cdb02dfb9b270a9538387ae1b2cc9",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "cdb625fba564e87de4cc0242f29bcf427620e30e3e7958ad366d94c1ed8b1eae",
       "executable": false
@@ -966,7 +970,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "728b61e324b5cb636c47ce16288b3dc44638a43de69955c759a6a3fea34d8df9",
+      "sha256": "762cbaa3d354fb895473306e12949cc3457d86693ad05771ced956fe96f76158",
       "executable": false
     },
     "rer-project.json": {
@@ -2270,7 +2274,7 @@
       "executable": false
     },
     "src/first-run.json": {
-      "sha256": "c80957c97250a130237f8e468cc7638f44d7721c25fae951c051a9612c4c71c1",
+      "sha256": "ce0749bc69de39a05649c31c4bbf3fac0eb98ad9e9787d362eec1e8b2339d15b",
       "executable": false
     },
     "src/foundation/runtime/icon-head.ts": {
@@ -5090,7 +5094,7 @@
       "executable": false
     },
     "tests/browser.mjs": {
-      "sha256": "c62521019eaccb418a4eb15ad54c1af3bdbba19fe1bbb65cccd75967ec3daadf",
+      "sha256": "8a3d8b64e8115279a408629c6d5eff3ecd9613ddb003dc459a4a093b479aa6a5",
       "executable": false
     },
     "tests/card-chase-kit.mjs": {

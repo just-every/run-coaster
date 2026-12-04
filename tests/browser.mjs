@@ -153,8 +153,12 @@ try {
   const refusedSender=await command(root,['deploy','--allow-seed-defaults'],{expected:4,env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:'Coaster <synthetic-coaster-1@coaster.example.test>'}})
   assert.match(refusedSender,/MAIL_FROM .* uses the domain coaster\.example\.test, which is reserved for examples and tests/)
   assert.match(refusedSender,/Nothing was built or uploaded/)
-  const refusedDefaults=await command(root,['deploy'],{expected:4,env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:'Coaster <synthetic-coaster-1@coaster.example.test>'}})
-  assert.match(refusedDefaults,/expenseCategories in src\/first-run\.json/)
+  // Older installations may have no captured company content. They still
+  // reach sender validation without asking the owner to invent categories.
+  const existingWithoutCompany=await command(root,['deploy'],{expected:4,env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:'Coaster <synthetic-coaster-1@coaster.example.test>'}})
+  assert.match(existingWithoutCompany,/MAIL_FROM .* uses the domain coaster\.example\.test, which is reserved for examples and tests/)
+  assert.match(existingWithoutCompany,/Nothing was built or uploaded/)
+  assert.doesNotMatch(existingWithoutCompany,/Production needs these company set-up answers/)
   const dry=await command(root,['deploy','--dry-run'],{env:{MAIL_API_KEY:'synthetic-test-mail-api-key',MAIL_FROM:''}})
   assert.match(dry,/Your application is built/)
   assert.match(dry,/no Cloudflare requests were made and nothing was changed remotely/)

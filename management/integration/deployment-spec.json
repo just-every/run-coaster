@@ -574,6 +574,12 @@
       "name": "0093_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0094_agent_door_state.sql",
+      "sha256": "23d2dce1c73800e9105748e9be3dae1aa54cdb02dfb9b270a9538387ae1b2cc9",
+      "sql": "-- The standalone door can authorize preparation at policy revision zero.\n-- Materialize its row so Coaster can fence that revision on native writes.\nINSERT INTO agent_door_state(id) VALUES (1)\nON CONFLICT(id) DO NOTHING;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

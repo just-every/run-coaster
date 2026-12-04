@@ -10,6 +10,6 @@
         { "name": "Supplies" }
       ]
     },
-    "people": { "label": "people for the private expense roster" }
+    "people": { "label": "people for the private expense roster", "optional": true }
   }
 }
