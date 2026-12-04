@@ -115,6 +115,10 @@ re-reads the active Coaster member and transactionally fences native roles, the
 door policy snapshot, sponsor and agent. Personal keys remain narrow when used
 at MCP, and revoking a key removes its scopes immediately.
 
+An authorized standalone agent starts under policy revision zero. The company
+can replace those defaults in the native policy editor. Paired installations
+require a signed Business policy to list or call tools.
+
 The vendored door is recorded in `base-copies.json` at Base
 `125433419f539aba1f49128403c7529ee4e62c25` for `@runeditrun/rer@0.2.190`. The normal `rer verify`
 runs `agent-surface.json` against the production Worker and all real migrations.

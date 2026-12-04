@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { agency, harness } from './harness.mjs'
 import { autonomousPolicy, heldPolicy } from '../src/modules/agent-door/conformance/crypto.mjs'
 import { claimArguments, linkedProposal } from './agent-door/proposals.mjs'
@@ -13,11 +14,25 @@ test('Expense controller discovery is static, private and grants no preparation 
       const r = await request(h.origin + '/agents/api/policy', { method: 'PUT', headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/json' }, body: JSON.stringify({ document }) })
       assert.equal(r.status, 200)
     }
-    await policy(autonomousPolicy())
     const key = await h.post('agent-keys', { label: 'synthetic-coaster-3700' }, t.sam)
     const financeKey = await h.post('agent-keys', { label: 'synthetic-coaster-3701' }, t.morgan)
     const client = discoveryClient(request, h.origin, key.token)
+    const anonymous = await request(h.origin + '/mcp', {
+      method: 'POST', headers: { origin: h.origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    })
+    assert.equal(anonymous.status, 401)
+    assert.equal(anonymous.headers.get('www-authenticate'), `Bearer resource_metadata="${h.origin}/.well-known/oauth-protected-resource/mcp"`)
+    const surface = JSON.parse(await readFile(new URL('../agent-surface.json', import.meta.url), 'utf8'))
+    const listed = await client('tools/list')
+    assert.equal(listed.status, 200)
+    assert.deepEqual(listed.result.tools.map(tool => tool.name), surface.tools.map(tool => tool.name).sort())
+
     const privateProposal = await linkedProposal(client, 'coaster.claims.propose', claimArguments(t.c.office, 'synthetic-coaster-3702'))
+    const decision = privateProposal.result._meta['com.runeditrun/decision']
+    assert.deepEqual([decision.revision, decision.disposition], [0, 'autonomous'])
+    console.log('PROBE MCP: unauthenticated /mcp returns 401 with resource_metadata; tools/list matches all four declared tools; local policy revision 0 permits preparation.')
+    await policy(autonomousPolicy())
     const snapshot = async () => {
       const tables = (await h.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'c_%' ORDER BY name").all()).results
       return Promise.all(tables.map(async ({ name }) => [name, (await h.db.prepare(`SELECT * FROM "${name}" ORDER BY rowid`).all()).results]))
