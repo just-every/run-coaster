@@ -898,7 +898,7 @@
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205",
+      "revision": "8cef83dd4762c378e2e302baf5978967bfd53b93",
       "files": {
         "src/modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
         "src/modules/agent-door/ADOPTING.md": "80b27ced9223b7d6b6dbd259fb7d50494f3dc7376540d7eeccc25977977686d5",
@@ -932,7 +932,7 @@
         "src/modules/agent-door/conformance/negative.mjs": "1159eb3d24bf4f08cbb0433750b547d3a8e45f73ba4b9ed5216adf8c7323cc90",
         "src/modules/agent-door/conformance/network-modules.mjs": "ce846475439ffc595440a8bed77bf23a257376b323c3f9b41703f13d27dbdedc",
         "src/modules/agent-door/conformance/network-runtime.mjs": "8478493f22c364c6030f9f205f98919267f7df7080d520463af4a749ae69bcfa",
-        "src/modules/agent-door/conformance/policy-phases.mjs": "e3f6b7fd4321ce7435cb9ee6078114ba57366ae11c4adca553ccdb8be884f96d",
+        "src/modules/agent-door/conformance/policy-phases.mjs": "279d15f5296e5a722b70f4f594237f70bd7ee5ae152906bd4874d11fe05c4c3e",
         "src/modules/agent-door/conformance/protocol.mjs": "55b1dbca5dae59d28d8695297fcc9affb833a63e385e217aba1a0113cab406b7",
         "src/modules/agent-door/conformance/relay.mjs": "875d74a0f7539b01c22473f3e3916fdd3ed56125520f654eb3f70e4f06489c04",
         "src/modules/agent-door/conformance/replay.mjs": "407a6b7cc91574588617868317346abc3f0e2c286e73b08da6c1d7f1c8a220ff",
@@ -942,7 +942,7 @@
         "src/modules/agent-door/conformance/step-hooks.mjs": "562f05b26b2cbfe977ec2d2a8c4afb82f401425fc534f46f44d07d626c3cd602",
         "src/modules/agent-door/conformance/subscription.mjs": "5bf894c5681083b3a5b0913235a185fdc94182f61159cf6e2dbe1779be6cb687",
         "src/modules/agent-door/conformance/subset.mjs": "fe1b050ba8fe402bf16291d2fcbbfc3d4032995d477e3123fc7e3788b535f608",
-        "src/modules/agent-door/conformance/surface.mjs": "40cac36fdd04ef9fca8ffec84ee61c71c546f9e583d26b39b9d65d76d2cae1bb",
+        "src/modules/agent-door/conformance/surface.mjs": "161e67cdbf9becec98693d204bb2d1cb45d2f18c424f21a1bfd3f40b01722ed3",
         "src/modules/agent-door/conformance/target.mjs": "50b4c58c922d7a07fdedfab45f5f531fe6e46f0fd0c7dd3e7aa572804762ba0e",
         "src/modules/agent-door/conformance/tool-name.d.mts": "1decc30a4b3ad7eeb46248114ef01a4967fea47129c00f25794d75c9912f505a",
         "src/modules/agent-door/conformance/tool-name.mjs": "2bedd64a69b1e2a7dc02f7218cdda66e541a955b1a0cfc289d15d96630e616e8",

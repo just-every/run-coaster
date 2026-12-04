@@ -1,10 +1,8 @@
 {
-  "version": "0.1.4",
-  "publicReleaseNotes": "Start Coaster with your company's name and expense categories, use the scoped expense agent door, and adapt or update the seed with Base's agent instructions. Uses @runeditrun/rer 0.2.191 and supports the deployed owner-mail check.",
-  "previousVersion": "0.1.3",
+  "version": "0.1.5",
+  "publicReleaseNotes": "Coaster builds on @runeditrun/rer 0.2.193 with the matching Base agent-door conformance checks. This update requires no database migrations.",
+  "previousVersion": "0.1.4",
   "breaking": false,
-  "agentUpdateInstructions": "Preserve local company customizations and private settings when merging the tagged source. Rebuild and apply the listed migration to initialize missing agent-door state while retaining existing policies.",
-  "migrations": [
-    "migrations/core/0094_agent_door_state.sql"
-  ]
+  "agentUpdateInstructions": "Preserve local company customizations and private settings when merging the tagged source. Reinstall the pinned dependencies and rebuild.",
+  "migrations": []
 }

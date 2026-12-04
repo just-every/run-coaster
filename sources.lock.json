@@ -310,11 +310,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "e3a6b97a41c7b4613f433e6cbd4f00fc4220997a4d1b3299874dbea4e7a04d7e",
+      "sha256": "588aada4038e9fe6f15e97ddca29b923ed94741b70f33fddccbfd1a31d3c92ea",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "91bfb01dc4819484c4286648445370c0bb3b41a6888cbfafec27fba08aaa7781",
+      "sha256": "3c2753d147a87bde052f1b8e7e33423bf537311d37393a7b53c1422ccf1c2a25",
       "executable": false
     },
     "CONTRACT.md": {
@@ -342,7 +342,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "6af7b1f76b93e20451d996df91e759b795b0ed5372dde44eca7e361c1094e2cd",
+      "sha256": "62dd7496d31e52671f866a3183141b2e7b812ecef9280f6f052ae566690555aa",
       "executable": false
     },
     "docs/approvals.md": {
@@ -810,7 +810,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "8c9ca05f0b308da539b0fdabaeb1026ff11a8a20e799e2861d21b78a2ed9cfe1",
+      "sha256": "2b1f4faadaecd041ecfd3725d54b512ab5999da6cf9f7b13c10060908e3d103b",
       "executable": false
     },
     "packaging.json": {
@@ -818,7 +818,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "47e3f5229bbc423fad9f3bdd3966c8a868e967b936d75b150e0bb83784901914",
+      "sha256": "18eeea8618ee224bce58c045c8c2abb42dd702e3088b42a58fdb8ac69e2f8a7e",
       "executable": false
     },
     "PROGRAM-FEEDS.md": {
@@ -970,7 +970,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "96340431ef5e773b7a915617c5e1d4fe4206aac9a40451905b75402a391c602a",
+      "sha256": "ff24df1ef76e091bfaec3cfa60a76696288eac1d7a4081e71be4ae63fce06e13",
       "executable": false
     },
     "rer-project.json": {
@@ -1286,7 +1286,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "9d37c662b574a54841943bce2a1d5989df85feac8509e88ed98a573421d7fb50",
+      "sha256": "71a6376bf52b47db19f5bc6918ba97f68d19f9056a3f37349590bae947091728",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2426,7 +2426,7 @@
       "executable": false
     },
     "src/modules/agent-door/conformance/policy-phases.mjs": {
-      "sha256": "e3f6b7fd4321ce7435cb9ee6078114ba57366ae11c4adca553ccdb8be884f96d",
+      "sha256": "279d15f5296e5a722b70f4f594237f70bd7ee5ae152906bd4874d11fe05c4c3e",
       "executable": false
     },
     "src/modules/agent-door/conformance/protocol.mjs": {
@@ -2466,7 +2466,7 @@
       "executable": false
     },
     "src/modules/agent-door/conformance/surface.mjs": {
-      "sha256": "40cac36fdd04ef9fca8ffec84ee61c71c546f9e583d26b39b9d65d76d2cae1bb",
+      "sha256": "161e67cdbf9becec98693d204bb2d1cb45d2f18c424f21a1bfd3f40b01722ed3",
       "executable": false
     },
     "src/modules/agent-door/conformance/target.mjs": {

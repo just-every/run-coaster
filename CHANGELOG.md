@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 (4 Dec 2026)
+
+- Build and run on `@runeditrun/rer` 0.2.193 with the matching Base
+  agent-door conformance checks.
+- Updating from 0.1.4 requires no database migrations.
+
 ## 0.1.4 (4 Dec 2026)
 
 - Use `rer setup --answers` to start with the company's name, expense
