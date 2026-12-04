@@ -1,7 +1,8 @@
 // First: under RER_DEMO the demo guard must replace fetch before any other module can keep it.
 import { withDemo } from './modules/demo/index.mjs'
 import { withFirstRun } from '@runeditrun/rer/modules/first-run'
-import { applyCompanyExpenses, companyExpenseContent, companyExpensesReady } from './coaster/first-run'
+import manifest from 'virtual:coaster-company-setup'
+import { applyCompanyExpenses, companyExpensesReady } from './coaster/first-run'
 import { seedDemo } from './demo'
 import start from '@tanstack/react-start/server-entry'
 import { dispatch } from './base/dispatch'
@@ -24,6 +25,8 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
+const companyExpenseContent = manifest.content
+
 const worker = {
   async email(message, env) { await receiveEmail(message, env) },
   async fetch(request, env, execution) {
@@ -31,7 +34,10 @@ const worker = {
     if (door) return door
     const asset = await staticAssetResponse(request, env)
     if (asset) return asset
-    const auth = await authResponse(request, env)
+    const workspaceReady = companyExpenseContent && env.RER_DEMO !== '1'
+      ? () => companyExpensesReady(env.DB)
+      : undefined
+    const auth = await authResponse(request, env, workspaceReady)
     if (auth) return auth
     // The installed variant: the Lobby at / and the public claim state it reads.
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
@@ -39,8 +45,8 @@ const worker = {
     const state = await setupStateResponse(request, bindings)
     if (state) return state
     const lobby = await lobbyResponse(request, bindings, identity, undefined, req => operatorAuth(bindings).getSession(req),
-      companyExpenseContent && env.RER_DEMO !== '1' ? {
-        ready: () => companyExpensesReady(env.DB),
+      workspaceReady ? {
+        ready: workspaceReady,
         line: 'Staff can sign in with their work email to submit receipts and track reimbursements.',
       } : undefined)
     if (lobby) return lobby

@@ -20,22 +20,22 @@ const serve = { main: './src/server.dev.ts', vars: { ...local('RER_DEV_ORIGIN'),
 // company roster bundled into the server entry.
 const server = { fs: { allow: ['src', 'public', 'node_modules', 'deploy-site.json'], deny: ['**/.rer/**', '**/.seed/**', '**/exports/**', '**/*.rer', '**/src/first-run.json'] } }
 
-// The module runner needs the same file that the HTTP filesystem deny list
-// protects. Resolve its import inside SSR only, without serving the file.
+// Load company setup data only in the Worker. The browser cannot read the
+// virtual module or the underlying file in either development or production.
 function companySetupSource(): Plugin {
-  const module = '\0coaster-company-setup'
+  const module = 'virtual:coaster-company-setup'
+  const resolved = '\0' + module
   const source = fileURLToPath(new URL('./src/first-run.json', import.meta.url))
-  const importerPath = fileURLToPath(new URL('./src/coaster/first-run.ts', import.meta.url))
+  const importerPath = fileURLToPath(new URL('./src/server.ts', import.meta.url))
   return {
     name: 'coaster-company-setup',
-    apply: 'serve',
     applyToEnvironment: environment => environment.name === 'ssr',
     enforce: 'pre',
     resolveId(id, importer) {
-      if (id === '../first-run.json' && importer === importerPath) return module
+      if (id === module && importer === importerPath) return resolved
     },
     async load(id) {
-      if (id !== module) return
+      if (id !== resolved) return
       this.addWatchFile(source)
       return `export default ${JSON.stringify(JSON.parse(await readFile(source, 'utf8')))}`
     },

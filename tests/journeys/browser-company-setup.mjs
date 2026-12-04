@@ -37,7 +37,10 @@ export async function companySetupJourney() {
     assert.deepEqual([branding.name, branding.currency, branding.locale, branding.timeZone, branding.contact?.website],
       [company.name, company.currency, company.locale, company.timeZone, company.website])
     server = await startCli(root, port)
-    for (const path of ['/src/first-run.json', '/src/first-run.json?raw', '/src/first-run.json?import']) {
+    for (const path of [
+      '/src/first-run.json', '/src/first-run.json?raw', '/src/first-run.json?import',
+      '/@id/virtual:coaster-company-setup', '/@id/__x00__virtual:coaster-company-setup',
+    ]) {
       const response = await fetch(server.origin + path)
       assert.ok([403, 404].includes(response.status), path)
       assert.ok(!(await response.text()).includes(company.people[0].name), path)

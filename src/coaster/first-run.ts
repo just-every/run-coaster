@@ -1,5 +1,4 @@
 import type { FirstRunContent } from '@runeditrun/rer/modules/first-run';
-import manifest from '../first-run.json';
 import type { Bindings } from '../auth.server';
 import { ruleEvent } from './events';
 import { seedIrsRates } from './mileage';
@@ -7,8 +6,6 @@ import { ownerPolicyVersion } from './policy-configuration';
 import { commit } from './session';
 import { DEFAULT_RECEIPT_THRESHOLD_MINOR, lodgingNeedsReceipt } from './settings';
 import { email, Fault, now, optionalText, requireThat, text, uid } from './types';
-
-export const companyExpenseContent = (manifest as { content?: FirstRunContent }).content;
 
 const installer = 'installer';
 const initialEvent = 'company-expenses-initialized';

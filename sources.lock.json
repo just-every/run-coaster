@@ -1286,7 +1286,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "6836bd0a599d29aa99630937dd27c4f5809399e7bae61f2c30733590f796afc4",
+      "sha256": "159f813a98c2446c38382a1c66b3c986aa9c68741444aa192a935a1ac10c4e96",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1701,6 +1701,10 @@
       "sha256": "1f0e8b11c077249dbb48f0d06c21e698797f84e70c5e06a7a2745877ccae7750",
       "executable": false
     },
+    "src/coaster/company-setup-source.d.ts": {
+      "sha256": "67073b9bbb0ca1abcf87dcc83b0df367f74502115c314055cf7434fbfe8e2573",
+      "executable": false
+    },
     "src/coaster/decisions.ts": {
       "sha256": "d44e641dc7b120458c498c4cb9e742c0c2902040648b1df177e55e463d9cce1c",
       "executable": false
@@ -1794,7 +1798,7 @@
       "executable": false
     },
     "src/coaster/first-run.ts": {
-      "sha256": "1052de772c28450bd9255ff0335a2e8635692470b1a8170e95dfac13e4a1a6a2",
+      "sha256": "814dd778e7815536f5c0683fbfa0fbef22ad1b63f331b13d0079543bbb59d766",
       "executable": false
     },
     "src/coaster/fx.ts": {
@@ -4498,7 +4502,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "a4153ce2c516b935ad25fd8dae7903030c90605b043943e7b64cad00de4c8354",
+      "sha256": "99e423c27f75d79856da925d88629a83c461f74c88c08ad0df3a9ad64ceaac6c",
       "executable": false
     },
     "src/site/docs/build/manifest.ts": {
@@ -7378,7 +7382,7 @@
       "executable": false
     },
     "tests/journeys/browser-company-setup.mjs": {
-      "sha256": "d1b8127f971b3904bb3eb1a8d0ef4d6affab4d19000b0e6b4f50ae44804f546d",
+      "sha256": "ad200d4d0e1c2f24ea45fcd1498f889ce64091f2bfe686f0179cdbb1ee993540",
       "executable": false
     },
     "tests/journeys/browser-desktop-connection.mjs": {
@@ -7630,7 +7634,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "ff145198b36c5ca3b12a264282ceaef7ff141a648fa4d40af2ce304742737e71",
+      "sha256": "27ca5d525098de2dece8179564d42f3aca66aeeaa1adae8032ab2adfd080bdc3",
       "executable": false
     },
     "vite.site.config.ts": {
