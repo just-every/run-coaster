@@ -19,6 +19,6 @@ export default {
       await receiveEmail({from:b.from,to:b.to,rawSize:raw.length,raw:new Blob([raw]).stream(),headers:new Headers(),setReject:reason=>{rejected=reason;}} as ForwardableEmailMessage,env);
       return Response.json({rejected});
     }
-    return await agentDoorResponse(request, env) ?? await authResponse(request, env) ?? api.fetch(request, env, ctx) },
+    return await agentDoorResponse(request, env) ?? await authResponse(request, env, undefined, promise => ctx.waitUntil(promise)) ?? api.fetch(request, env, ctx) },
   async scheduled(controller: ScheduledController, env: any) { await runHourly(env, new Date(controller.scheduledTime)) },
 }

@@ -1,8 +1,10 @@
 {
   "version": "0.1.5",
-  "publicReleaseNotes": "Coaster builds on @runeditrun/rer 0.2.193 with the matching Base agent-door conformance checks. This update requires no database migrations.",
+  "publicReleaseNotes": "Coaster builds on @runeditrun/rer 0.2.194 with matching Base agent-door checks. Migration 0095_owner_mail_authority.sql records new verified owner-mail authority for deployed mail checks.",
   "previousVersion": "0.1.4",
   "breaking": false,
-  "agentUpdateInstructions": "Preserve local company customizations and private settings when merging the tagged source. Reinstall the pinned dependencies and rebuild.",
-  "migrations": []
+  "agentUpdateInstructions": "Preserve local company customizations and private settings when merging the tagged source. Reinstall the pinned dependencies, rebuild and apply the additive migration. Have the owner confirm their current mailbox on an existing or restored installation before checking managed mail.",
+  "migrations": [
+    "migrations/core/0095_owner_mail_authority.sql"
+  ]
 }

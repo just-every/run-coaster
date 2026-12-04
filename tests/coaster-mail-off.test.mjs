@@ -41,6 +41,7 @@ test('The hosted owner can sign in once with a rer signin link while outbound ma
       { email: 'receipts@harbourfinch.example' }, opened.cookie)
     assert.equal(alias.status, 409)
     assert.match(alias.value.error, /mail_off/)
+    assert.equal(await h.db.prepare('SELECT count(*) AS n FROM oa_local_mail_authority').first('n'), 0)
     assert.deepEqual(h.outbound, [])
   } finally {
     await h.close()

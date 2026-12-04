@@ -2,9 +2,11 @@
 
 ## 0.1.5 (4 Dec 2026)
 
-- Build and run on `@runeditrun/rer` 0.2.193 with the matching Base
+- Build and run on `@runeditrun/rer` 0.2.194 with the matching Base
   agent-door conformance checks.
-- Updating from 0.1.4 requires no database migrations.
+- Apply `0095_owner_mail_authority.sql` when updating from 0.1.4. The owner
+  confirms their mailbox before deployed managed mail can be checked on an
+  existing or restored installation.
 
 ## 0.1.4 (4 Dec 2026)
 
