@@ -1,10 +1,13 @@
 {
-  "version": "0.1.4",
-  "publicReleaseNotes": "Start Coaster with your company's name and expense categories, use the scoped expense agent door, and adapt or update the seed with Base's agent instructions. Uses @runeditrun/rer 0.2.191 and supports the deployed owner-mail check.",
-  "previousVersion": "0.1.3",
+  "version": "0.1.5",
+  "publicReleaseNotes": "Business can verify the active Coaster owner with a signed request and revoke one agent access token without interrupting other sessions. Backups carry access denials and exclude installer grants. Uses rer 0.2.241. Owner mailbox verification now records proof on this installation.",
+  "previousVersion": "0.1.4",
   "breaking": false,
-  "agentUpdateInstructions": "Preserve local company customizations and private settings when merging the tagged source. Rebuild and apply the listed migration to initialize missing agent-door state while retaining existing policies.",
+  "agentUpdateInstructions": "Back up first and rehearse the listed migrations on a restored copy. Preserve private settings, customizations and the migration ledger. Verify owner sign-in and Business access. For backups older than a revocation, keep Business access disabled until all missing denials expire or are reapplied. Confirm the current owner mailbox on the destination before checking mail.",
   "migrations": [
-    "migrations/core/0094_agent_door_state.sql"
+    "migrations/core/0095_agent_installer_grants.sql",
+    "migrations/core/0096_agent_access_revocations.sql",
+    "migrations/core/0097_owner_mailboxes.sql",
+    "migrations/core/0098_local_mail_authority.sql"
   ]
 }

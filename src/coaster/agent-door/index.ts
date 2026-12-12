@@ -1,3 +1,4 @@
+import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts';
 import { createAgentDoor, type Trust, type Principal } from '../../modules/agent-door/index.ts';
 import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server';
 import { coasterPeople } from './people';
@@ -39,7 +40,7 @@ export async function coasterAgentDoor(original: Bindings) {
 export async function agentDoorResponse(request: Request, original: Bindings) {
   const path = new URL(request.url).pathname;
   const businessPath = ['/api/rer/business-settings', '/rer-business-logo', '/rer-business.css'].includes(path);
-  const doorPath = ['/mcp', '/api/rer/agent-policy', '/api/rer/agent-decisions', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/agents'].includes(path) || path.startsWith('/agents/');
+  const doorPath = [ACCESS_REVOCATION_PATH, '/mcp', '/api/rer/agent-policy', '/api/rer/agent-decisions', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/agents'].includes(path) || path.startsWith('/agents/');
   if (!businessPath && !doorPath) return null;
   const env = runtimeBindings(original);
   if (!env.AUTH_ORIGIN) return Response.json({ code: 'door_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } });

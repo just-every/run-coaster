@@ -118,6 +118,9 @@ rer export --output exports/before-change.rer
 ```
 
 Keep the archive private, encrypted and separate from the installation.
+Installer grants stay on the installation. Backups retain Business token
+revocations. If a backup predates a revocation, keep Business access disabled
+until the missing denial is reapplied or the token expires.
 Record its checksum, source revision and rer pin. For a restore drill, make
 a separate empty checkout at the recorded revision. Use local-only setup
 answers for the drill. Stage a mode-0600 copy of the archive under its

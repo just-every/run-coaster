@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 — 2026-12-12
+
+Business can verify the active Coaster owner with a signed request and revoke one agent access token without interrupting other sessions. Backups carry access denials and exclude installer grants. Uses rer 0.2.241. Owner mailbox verification now records proof on this installation.
+
+Back up first and rehearse the listed migrations on a restored copy. Preserve private settings, customizations and the migration ledger. Verify owner sign-in and Business access. For backups older than a revocation, keep Business access disabled until all missing denials expire or are reapplied. Confirm the current owner mailbox on the destination before checking mail.
+
 ## 0.1.4 (4 Dec 2026)
 
 - Use `rer setup --answers` to start with the company's name, expense
