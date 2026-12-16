@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 — 2026-12-16
+
+Claims and Approvals give more room to the list and the selected claim. Use Expense tools to reach receipt intake and expense forms, or Go to decision to jump to the review choices. Closing a form keeps your draft and flags errors that still need attention.
+
+Back up the installation and keep the current build, private settings and local changes. Update from 0.1.5 and rebuild with the existing rer pin. No migrations are required. Check that Claims and Approvals open, that a draft survives closing and reopening its form, and that Go to decision focuses the review choices. To undo the update, serve the previous build with the same settings and stores.
+
 ## 0.1.5 — 2026-12-12
 
 Business can verify the active Coaster owner with a signed request and revoke one agent access token without interrupting other sessions. Backups carry access denials and exclude installer grants. Uses rer 0.2.241. Owner mailbox verification now records proof on this installation.

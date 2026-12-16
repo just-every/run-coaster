@@ -1,13 +1,8 @@
 {
-  "version": "0.1.5",
-  "publicReleaseNotes": "Business can verify the active Coaster owner with a signed request and revoke one agent access token without interrupting other sessions. Backups carry access denials and exclude installer grants. Uses rer 0.2.241. Owner mailbox verification now records proof on this installation.",
-  "previousVersion": "0.1.4",
+  "version": "0.1.6",
+  "publicReleaseNotes": "Claims and Approvals give more room to the list and the selected claim. Use Expense tools to reach receipt intake and expense forms, or Go to decision to jump to the review choices. Closing a form keeps your draft and flags errors that still need attention.",
+  "previousVersion": "0.1.5",
   "breaking": false,
-  "agentUpdateInstructions": "Back up first and rehearse the listed migrations on a restored copy. Preserve private settings, customizations and the migration ledger. Verify owner sign-in and Business access. For backups older than a revocation, keep Business access disabled until all missing denials expire or are reapplied. Confirm the current owner mailbox on the destination before checking mail.",
-  "migrations": [
-    "migrations/core/0095_agent_installer_grants.sql",
-    "migrations/core/0096_agent_access_revocations.sql",
-    "migrations/core/0097_owner_mailboxes.sql",
-    "migrations/core/0098_local_mail_authority.sql"
-  ]
+  "agentUpdateInstructions": "Back up the installation and keep the current build, private settings and local changes. Update from 0.1.5 and rebuild with the existing rer pin. No migrations are required. Check that Claims and Approvals open, that a draft survives closing and reopening its form, and that Go to decision focuses the review choices. To undo the update, serve the previous build with the same settings and stores.",
+  "migrations": []
 }
