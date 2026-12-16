@@ -1,3 +1,4 @@
+import { ClaimAction } from './claim-action';
 import { call, fileBase64, today, type D } from './api';
 import { Field, Form, Section } from './parts';
 import { go } from './app';
@@ -7,7 +8,8 @@ export function QuickExpense({ state, reload, initial, title = 'Add an expense' 
   const categories = state.categories.filter((c: D) => c.active === 1).map((c: D) => ({ value: c.id, label: c.name }));
   const trips = state.requests.filter((r: D) => r.employee_email === state.actor.email && r.status === 'approved').map((r: D) => ({ value: r.id, label: r.title }));
   const schedule = state.business.auto_submit;
-  return <Section title={title}>
+  const Container = initial ? Section : ClaimAction;
+  return <Container title={title} icon="plus-circle">
     <p className="muted">It goes into your report for its month, or for the trip you link it to{schedule ? `, and submits ${schedule === 'twice-monthly' ? 'twice a month' : schedule === 'daily' ? 'each business day' : schedule === 'weekly' ? 'each week' : 'each month'} once it is complete` : ''}.</p>
     <Form label="Add to report" onSubmit={async (v, form) => {
       const file = v.receiptFile as File | undefined;
@@ -24,5 +26,5 @@ export function QuickExpense({ state, reload, initial, title = 'Add an expense' 
       {trips.length > 0 && <Field label="Trip" name="request" required={false} options={trips} hint="Its report collects the trip's expenses" />}
       <label className="field field-wide"><span className="field-label">Its receipt (photo or PDF)</span><input type="file" name="receiptFile" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" /></label>
     </Form>
-  </Section>;
+  </Container>;
 }

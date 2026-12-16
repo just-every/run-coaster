@@ -1,3 +1,4 @@
+import { openClaimAction } from './browser-actions.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -21,9 +22,9 @@ try {
       const transport=await attach(context,h),page=await context.newPage(),errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.goto(h.origin+`/app#/approvals/${c.id}`);
-      const panel=page.getByRole('region',{name:'Account coding',exact:true});
+      const panel=await openClaimAction(page,'Account coding');
       await expect(panel.getByRole('heading',{name:'Account coding',exact:true})).toBeVisible();
-      await panel.getByText('Correct an account code',{exact:true}).click();
+      const toggle=panel.getByRole('button',{name:'Account coding',exact:true});
       await panel.getByLabel('Submitted allocation',{exact:true}).selectOption({index:1});
       await panel.getByLabel('Effective account code',{exact:true}).fill('6800');
       await panel.getByLabel('Correction reason',{exact:true}).fill('Client-specific export account');
@@ -47,12 +48,17 @@ try {
       await panel.getByLabel('Effective account code',{exact:true}).fill('6810');
       await panel.getByRole('button',{name:'Save account correction',exact:true}).click();
       await expect(panel.getByRole('alert')).toBeVisible();
+      await panel.getByLabel('Effective account code',{exact:true}).press('Escape');
+      await expect(toggle).toBeFocused();
+      await expect(panel.getByRole('alert')).toBeHidden();
+      await toggle.press('Space');
+      await expect(panel.getByRole('alert')).toBeVisible();
       if(width===1440) {
         assert.equal((await h.get(`claims/${c.id}`)).accountCoding.sequence,2);
         await expect(panel.getByLabel('Effective account code',{exact:true})).toHaveValue('6810');
       }
       await panel.screenshot({path:join(evidence,`account-stale-${width}.png`)});
-      await page.reload(); await expect(panel).toContainText('Effective account: 6820');
+      await page.reload(); await openClaimAction(page,'Account coding'); await expect(panel).toContainText('Effective account: 6820');
       // Removing the claim before the former batch posts keeps correction available.
       let peer=await h.post('claims',{title:'Retained purchase'},t.sam);
       peer=await h.post(`claims/${peer.id}/items`,{version:peer.version,kind:'receipt',date:'2026-03-11',merchant:'synthetic-coaster-2',amount:'20.00',category:t.c.office,explanation:'Retained purchase'},t.sam);
@@ -63,7 +69,7 @@ try {
       await h.post(['accounting','desktop','connect'].join('/'),{consent:true,company:'synthetic-coaster-1.QBW'});
       await h.post(['accounting','desktop','sync'].join('/'),{},t.morgan);
       await page.reload();
-      await panel.getByText('Correct an account code',{exact:true}).click();
+      await openClaimAction(page,'Account coding');
       await panel.getByLabel('Submitted allocation',{exact:true}).selectOption({index:1});
       await panel.getByLabel('Effective account code',{exact:true}).fill('6830');
       await panel.getByLabel('Correction reason',{exact:true}).fill('Correct after removal from the former batch');
@@ -73,7 +79,7 @@ try {
       await panel.screenshot({path:join(evidence,`account-unbatched-corrected-${width}.png`)});
       let batch=await h.post('batches',{claims:[c.id]},t.morgan);
       batch=await h.post(`batches/${batch.id}/approve`,{version:batch.version,expectedTotal:11000},t.morgan);
-      await page.reload(); await expect(panel).toContainText('Effective account: 6830');
+      await page.reload(); await openClaimAction(page,'Account coding'); await expect(panel).toContainText('Effective account: 6830');
       if(width===1440) {
         await expect(panel.getByText('Correct an account code',{exact:true})).toHaveCount(0);
         assert.deepEqual((await h.get(`claims/${c.id}`)).revisions,bytes);

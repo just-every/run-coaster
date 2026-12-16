@@ -1,4 +1,5 @@
 // CAPTURE-001: public receipt intake at desktop and phone widths.
+import { openClaimAction } from '../browser-actions.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
@@ -12,7 +13,7 @@ export async function captureJourney(browser, root, origin, width, evidence, sho
   const { page, context } = employee
   try {
     await page.goto(origin + '/app#/claims')
-    const inbox = page.getByRole('region', { name: 'Receipt inbox', exact: true })
+    const inbox = await openClaimAction(page, 'Receipt inbox')
     await inbox.getByLabel('Upload receipts', { exact: true }).waitFor()
     await inbox.scrollIntoViewIfNeeded()
     const photograph = async state => {

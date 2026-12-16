@@ -1,3 +1,4 @@
+import { openClaimAction } from '../browser-actions.mjs'
 import { assertAccessible } from '../browser-accessibility.mjs'
 // The browser's paid network edge is synthetic. Actual model quality is proved separately by receipt-reading-quality.mjs.
 import assert from 'node:assert/strict'
@@ -37,7 +38,7 @@ export async function readingScreens(browser, root, origin, evidence, edge) {
       await settings.getByRole('button', { name: 'Save receipt reading', exact: true }).click()
       await settings.getByRole('button', { name: 'Save receipt reading', exact: true }).waitFor()
       await employee.page.goto(origin + '/app#/claims')
-      const inbox = employee.page.getByRole('region', { name: 'Receipt inbox', exact: true }), name = `synthetic-coaster-${width + 6000}.png`
+      const inbox = await openClaimAction(employee.page, 'Receipt inbox'), name = `synthetic-coaster-${width + 6000}.png`
       await inbox.getByLabel('Upload receipts', { exact: true }).setInputFiles({ name, mimeType: 'image/png', buffer: await readFile('tests/fixtures/receipts/reader/synthetic-coaster-1001.png') })
       const row = inbox.locator('.receipt-inbox-list > li').filter({ has: employee.page.getByRole('link', { name, exact: true }) })
       await row.getByText(`Read ${name}`, { exact: true }).click()

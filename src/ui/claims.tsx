@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { call, claimNumber, money, plural, type D } from './api';
 import { Choice, Empty, Field, Form, PageHead, Tiles } from './parts';
 import { Icon } from './icons';
@@ -32,6 +32,7 @@ function NewClaim({ reload, onClose }: { reload: () => Promise<D>; onClose: () =
     them, the sortable table, and the selected claim in the panel at the right. */
 export function Claims({ state, reload, id, query, creating, onCreating, onNewClaim }: ViewProps & { creating: boolean; onCreating: (open: boolean) => void; onNewClaim?: () => void }) {
   const roles = state.actor.roles, wide = roles.owner || roles.admin || roles.finance || roles.auditor || roles.bookkeeper;
+  const actions = useRef<HTMLDivElement>(null);
   const [scope, setScope] = useState(wide ? 'all' : 'mine');
   const scoped = state.claims.filter((c: D) => scope === 'all' || c.employee_email === state.actor.email);
   const shown = scoped.filter((c: D) => matches(c, query));
@@ -59,19 +60,24 @@ export function Claims({ state, reload, id, query, creating, onCreating, onNewCl
     {state.actor.roles.employee && <AgentStrip proposals={proposals} reload={reload} currency={state.business.currency} idle={<><strong>Agents:</strong> nothing prepared for you right now. An agent with your key turns receipts into draft claims here for you to accept; it never submits, approves or pays. <a href="#/settings">Agent keys</a></>} />}
     <div className="claim-tools">
       <PrepareNativeWork state={state} reload={reload} />
+      {roles.employee && <button type="button" className="link-button tools-jump" onClick={() => {
+        actions.current?.querySelector('button')?.focus({ preventScroll: true });
+        actions.current?.scrollIntoView({ block: 'start' });
+      }}>Expense tools <Icon name="arrow" /></button>}
       {wide && <Choice label="Show" hideLabel className="field" value={scope} onChange={(e: any) => setScope(e.target.value)}><option value="all">All claims</option><option value="mine">My claims</option></Choice>}
     </div>
     {shown.length
       ? <ClaimsTable claims={shown} selected={open} view="claims" label="Claims" foot={<span>Showing {shown.length} of {plural(scoped.length, 'claim')}{query ? ` matching “${query.trim()}”` : ''}</span>} />
       : <section className="panel"><Empty large title={query ? 'No claims match that search' : scope === 'mine' ? 'No claims yet' : 'No claims to show'}>{!query && scope === 'mine' && state.actor.roles.employee ? 'Start a claim, add each expense with its receipt, then submit it to your manager.' : null}</Empty>
         </section>}
-    {state.actor.roles.employee && <>
-      <h2 className="work-heading">Receipts and expenses</h2>
-      <ReceiptInbox key={state.actor.email} state={state} onChanged={reload} />
-      {!state.actor.delegate && <QuickExpense state={state} reload={reload} />}
-      <h2 className="work-heading">Before you spend</h2>
-      <SpendRequests state={state} reload={reload} />
-      <CashAdvances state={state} reload={reload} mode="mine" />
-    </>}
+    {roles.employee && <div className="expense-tools" ref={actions}>
+      <h2 className="work-heading">Expense tools</h2>
+      <div className="expense-actions panel">
+        <ReceiptInbox key={state.actor.email} state={state} onChanged={reload} />
+        {!state.actor.delegate && <QuickExpense state={state} reload={reload} />}
+        <SpendRequests state={state} reload={reload} />
+        <CashAdvances state={state} reload={reload} mode="mine" />
+      </div>
+    </div>}
   </Work>;
 }

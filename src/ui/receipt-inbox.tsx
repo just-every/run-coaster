@@ -1,6 +1,7 @@
+import { ClaimAction } from './claim-action';
 import { useEffect, useRef, useState } from 'react';
 import { acting, apiHref, call, type D } from './api';
-import { Badge, Details, Empty, Field, Form, Section } from './parts';
+import { Badge, Details, Empty, Field, Form } from './parts';
 import { ReceiptCardMatch } from './receipt-card-match';
 import { ReceiptAttachment } from './receipt-attachment';
 import { ReceiptCoding } from './receipt-coding';
@@ -62,7 +63,15 @@ export function ReceiptInbox({ state, onChanged }: { state: D; onChanged: () => 
       </> : <section aria-label={`Disposition of ${receipt.name}`}><h4>{receipt.disposition === 'merged' ? 'Merged' : 'Discarded'}</h4><ReceiptLifecycle receipt={receipt} receipts={receipts} /></section>}
     </li>)}</ul>;
   const active = receipts.filter(receipt => receipt.disposition === 'active'), discarded = receipts.filter(receipt => receipt.disposition === 'discarded'), merged = receipts.filter(receipt => receipt.disposition === 'merged');
-  return <Section title="Receipt inbox" className="receipt-inbox" label="Receipt inbox">
+  const records = <>
+    <p role="status" aria-live="polite">{progress}</p>
+    {error && <p role="alert" className="form-error">{error} <button className="button small" onClick={() => reload().then(() => setError('')).catch(e => setError(e.message))}>Reload inbox</button></p>}
+    {failures.length > 0 && <div role="alert"><ul>{failures.map((failure, i) => <li key={i}>{failure}</li>)}</ul><p>Saved receipts remain in your inbox. Choose a smaller file to retry a refused upload.</p></div>}
+    {active.length > 0 && <section aria-label="Active receipts">{cards(active)}</section>}
+    {discarded.length > 0 && <section aria-label="Discarded receipts"><h3>Discarded receipts</h3><p className="muted">Originals remain downloadable. Discarded receipts stay here as history and cannot return to the active inbox.</p>{cards(discarded)}</section>}
+    {merged.length > 0 && <section aria-label="Merged receipts"><h3>Merged receipts</h3><p className="muted">Originals remain downloadable. A merged duplicate stays here as history and cannot return to the active inbox.</p>{cards(merged)}</section>}
+  </>;
+  return <ClaimAction title="Receipt inbox" icon="receipt" className="receipt-inbox" records={records}>
     <p className="muted">Keep receipts here before you enter their expenses. JPEG, PNG, WebP, HEIC and multi-page PDF, up to 10 MB each. Enter expense details by hand, or explicitly choose receipt reading when your business enables it.</p>
     <Details label="Email receipts"><ReceiptEmailAddress /></Details>
     <div className={`receipt-drop${over ? ' receipt-drop-over' : ''}`} role="group" aria-label="Drop receipt files" aria-busy={busy}
@@ -72,11 +81,6 @@ export function ReceiptInbox({ state, onChanged }: { state: D; onChanged: () => 
       <label className="field"><span className="field-label">Upload receipts</span><input type="file" multiple accept={formats} disabled={busy} onChange={e => { upload([...(e.target.files ?? [])]); e.target.value = ''; }} /></label>
       <label className="field"><span className="field-label">Photograph a receipt</span><input type="file" accept="image/*" capture="environment" disabled={busy} onChange={e => { upload([...(e.target.files ?? [])], 'camera'); e.target.value = ''; }} /></label>
     </div>
-    <p role="status" aria-live="polite">{progress}</p>
-    {error && <p role="alert" className="form-error">{error} <button className="button small" onClick={() => reload().then(() => setError('')).catch(e => setError(e.message))}>Reload inbox</button></p>}
-    {failures.length > 0 && <div role="alert"><ul>{failures.map((failure, i) => <li key={i}>{failure}</li>)}</ul><p>Saved receipts remain in your inbox. Choose a smaller file to retry a refused upload.</p></div>}
-    <section aria-label="Active receipts">{active.length ? cards(active) : <Empty title="Your inbox is empty">Upload or photograph a receipt to keep its original here.</Empty>}</section>
-    {discarded.length > 0 && <section aria-label="Discarded receipts"><h3>Discarded receipts</h3><p className="muted">Originals remain downloadable. Discarded receipts stay here as history and cannot return to the active inbox.</p>{cards(discarded)}</section>}
-    {merged.length > 0 && <section aria-label="Merged receipts"><h3>Merged receipts</h3><p className="muted">Originals remain downloadable. A merged duplicate stays here as history and cannot return to the active inbox.</p>{cards(merged)}</section>}
-  </Section>;
+    {!active.length && <Empty title="Your inbox is empty">Upload or photograph a receipt to keep its original here.</Empty>}
+  </ClaimAction>;
 }

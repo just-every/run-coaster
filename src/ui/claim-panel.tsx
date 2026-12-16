@@ -1,3 +1,4 @@
+import { ClaimAction } from './claim-action';
 import { ExpenseCorrections } from './expense-corrections';
 import { AccountingCorrections } from './accounting-corrections';
 import { PerDiemBreakdown } from './per-diem';
@@ -186,13 +187,12 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
         <Field label="Reason" name="reason" placeholder="For example, the client will pay this directly" />
       </Form>
     </section>}
-    {(state.actor.roles.owner || state.actor.roles.admin) && claim.status === 'submitted' && <section className="panel-block" aria-label="Reassign">
-      <h3>Reassign</h3>
+    {(state.actor.roles.owner || state.actor.roles.admin) && claim.status === 'submitted' && <ClaimAction inPanel title="Reassign">
       <Form label="Reassign claim" onSubmit={async v => { await call(`claims/${claim.id}/reassign`, { version: claim.version, approver: v.approver, reason: v.reason }); await done(); }}>
         <Field label="New approver" name="approver" options={state.members.filter((m: D) => m[reassignmentRole === 'finance' ? 'is_finance' : 'is_manager'] && m.active && m.email !== claim.employee_email && !claim.assigned_emails?.includes(m.email) && m.email !== claim.approver_email).map((m: D) => ({ value: m.email, label: m.name }))} />
         <Field label="Reason" name="reason" required={false} placeholder="For example, on leave" />
       </Form>
-    </section>}
+    </ClaimAction>}
     {claim.status !== 'draft' || mine ? <Comments claim={claim} items={items} comments={detail.comments} state={state} onDone={done} /> : null}
     <section className="panel-block history" aria-label="History">
       <h3>History</h3>

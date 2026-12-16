@@ -1,3 +1,4 @@
+import { openClaimAction } from '../browser-actions.mjs'
 import { assertAccessible } from '../browser-accessibility.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -59,7 +60,7 @@ export async function automaticCodingScreens(browser, root, origin, evidence) {
       assert.equal(rate.accepted, 1); assert.equal(rate.overridden, 1)
       // Uploaded originals have their own private coding door, explicitly entered rather than OCR.
       await employee.page.goto(origin + '/app#/claims')
-      const inbox = employee.page.getByRole('region', { name: 'Receipt inbox', exact: true }), name = `synthetic-coaster-${width + 100}.png`
+      const inbox = await openClaimAction(employee.page, 'Receipt inbox'), name = `synthetic-coaster-${width + 100}.png`
       await inbox.getByLabel('Upload receipts', { exact: true }).setInputFiles({ name, mimeType: 'image/png', buffer: await readFile('tests/fixtures/receipts/bistro.png') })
       const receipt = inbox.locator('.receipt-inbox-list > li').filter({ has: employee.page.getByRole('link', { name, exact: true }) })
       await receipt.getByText(`Coding for ${name}`, { exact: true }).click()

@@ -98,3 +98,7 @@ button.panel-close { border: 0; background: none; cursor: pointer; }
 .claim-work + .detail .line-extra { grid-column: 1 / -1; margin-top: 10px; }
 .claim-work + .detail .decision { background: var(--app-active); margin-inline: -10px; padding: 16px 10px; border: 1px solid var(--mint-strong); border-radius: 10px; }
 #decision-question { scroll-margin-top: 32px; }
+.claim-work + .detail .panel-block.claim-action { margin-top: 14px; padding-top: 0; }
+.claim-work + .detail .claim-action > h3 { margin: 0; }
+.claim-work + .detail .claim-action + .panel-block { margin-top: 0; }
+.claim-work + .detail .claim-action > h3 button { padding-inline: 0 4px; min-height: 52px; font-size: 15px; }

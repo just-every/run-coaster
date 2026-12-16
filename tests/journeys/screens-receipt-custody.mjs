@@ -1,4 +1,5 @@
 // Native CAPTURE-004 terminal-disposition screens and private restoration evidence.
+import { openClaimAction } from '../browser-actions.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
@@ -13,7 +14,7 @@ export async function receiptDispositionScreens(browser, root, origin, width, ev
   const { page, context } = employee
   try {
     await page.goto(origin + '/app#/claims')
-    const inbox = page.getByRole('region', { name: 'Receipt inbox', exact: true })
+    const inbox = await openClaimAction(page, 'Receipt inbox')
     const photograph = async state => {
       const path = join(evidence, `receipt-custody-${state}-${width}.png`)
       await page.screenshot({ path, fullPage: false })

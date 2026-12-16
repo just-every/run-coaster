@@ -134,7 +134,6 @@
 .claim-work .tile-label { color: var(--app-label); font-weight: 500; }
 .claim-work .tile.wash { background: linear-gradient(115deg, var(--app-active), #e5fac1); }
 .claim-work .wash :is(.tile-label, .tile-value) { color: var(--app-active-ink); }
-.claim-work .agent { background: var(--app-active); border-color: var(--mint-strong); }
 .claim-work .agent-text p { margin: 0; }
 .claim-work .agent-text p .muted { display: block; margin-top: 4px; }
 .claim-work .agent-row { padding-block: 16px; }
@@ -152,8 +151,8 @@
 .claim-work .data .title-link { font-weight: 600; }
 .claim-work .data .sub { margin-top: 2px; }
 .claim-work .table-foot { overflow-wrap: anywhere; }
-.claim-work .work-heading { margin: 32px 0 14px; }
-.claim-work > .section + .section, .claim-work .other-decisions + .section { margin-top: 16px; }
+.claim-work .work-heading { margin: 28px 0 12px; font-size: 20px; }
+.other-decisions + .claim-action { margin-top: 16px; }
 .claim-work .section-head h2 { font-size: 18px; }
 .other-decisions { display: grid; gap: 16px; margin-top: 24px; }
 .other-decisions .empty { padding: 4px 0 0; }
@@ -168,11 +167,16 @@
   .claim-work .tile-value { margin-block: 6px; }
   .claim-work .table-wrap { background: white; border: 1px solid var(--app-hairline); border-radius: 12px; }
   .claim-work .data { font-size: 14px; }
-  .claim-work .col-person { width: 20%; }
-  .claim-work .col-title { width: 25%; }
+  .claim-work .col-person { width: 19%; }
+  .claim-work .col-title { width: 29%; }
   .claim-work .col-amount { width: 11%; }
-  .claim-work .col-approver, .claim-work .col-updated { width: 13%; }
-  .claim-work .col-status { width: 18%; }
+  .claim-work .col-approver { width: 13%; }
+  .claim-work .col-updated { width: 12%; }
+  .claim-work .col-status { width: 16%; }
+  .claim-work .data :is(td, th) { padding-inline: 7px; }
+  .claim-work .data :is(td, th):first-child { padding-left: 12px; }
+  .claim-work .data .person { gap: 7px; }
+  .claim-work .data .title-link { letter-spacing: -.01em; }
   .claim-work .data th { padding-block: 10px; font-weight: 600; background: #f1f5f3; border-bottom: 1px solid var(--app-hairline); }
   .claim-work .data th:first-child { border-top-left-radius: 12px; }
   .claim-work .data th:last-child { border-top-right-radius: 12px; }
@@ -184,7 +188,7 @@
   .claim-work .data .chip { gap: 5px; padding-inline: 6px 8px; }
   .claim-work .table-foot { margin: 0; padding: 14px 16px; border: 0; }
   .claim-work .data .title-link:focus-visible { outline: 2px solid var(--app-active-ink); outline-offset: 2px; }
-  @container (max-width: 760px) {
+  @container (max-width: 785px) {
     .claim-work .data :is(td, th) { padding-inline: 5px; }
     .claim-work .data :is(th, .chip) { white-space: normal; }
     .claim-work .data .sort { flex-wrap: wrap; justify-content: center; max-width: 100%; }
@@ -197,10 +201,52 @@
     .claim-work .col-person { width: 16%; }
     .claim-work .col-title { width: 20%; }
     .claim-work .col-amount, .claim-work .col-approver { width: 15%; }
-    .claim-work .col-status { width: 21%; }
+    .claim-work .col-status { width: 22%; }
     .claim-work .data td.figure { font-size: 13px; padding-right: 5px; }
     .claim-work .data .chip { flex-direction: column; border-radius: 8px; }
     .claim-work .data .sort { flex-direction: column; align-items: flex-start; }
     .claim-work .data th.figure .sort { align-items: flex-end; }
   }
+}
+
+/* The shortcut skips the list without changing the selected claim or hash. */
+.claim-tools .tools-jump { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--app-active-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+.tools-jump .icon { width: 16px; height: 16px; rotate: 90deg; }
+.claim-tools .tools-jump:hover { text-decoration: underline; }
+.claim-tools details + .tools-jump { margin-left: 12px; }
+.expense-tools { scroll-margin-top: 24px; }
+@container (max-width: 535px) {
+  .claim-tools { gap: 2px 12px; }
+  .claim-tools details { flex-basis: 100%; }
+  .claim-tools details + .tools-jump { margin-left: 0; }
+}
+
+/* One row per action. The whole row toggles, including the chevron. */
+.claim-action.panel { padding-inline: 18px; }
+.expense-actions .claim-action { border: none; border-radius: 0; box-shadow: none; background: transparent; }
+.expense-actions .claim-action + .claim-action { border-top: 1px solid var(--app-hairline); }
+.claim-action > :is(h2, h3) > button {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 12px 4px;
+  background: transparent; border: 0; border-radius: 6px; text-align: left; cursor: pointer;
+  font: 600 16px/1.4 var(--font-body); letter-spacing: normal; word-spacing: normal;
+}
+.claim-action > :is(h2, h3) > button::after {
+  content: ''; width: 8px; height: 8px; flex: none; margin: 0 4px 4px auto;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); color: var(--soft);
+}
+.claim-action > :is(h2, h3) > button[aria-expanded=true]::after { transform: rotate(225deg); margin-block: 4px 0; }
+.claim-action > :is(h2, h3) > button:is(:hover, [aria-expanded=true]) { color: var(--app-active-ink); }
+.claim-action > h2 .icon { color: var(--soft); }
+.claim-action > .action-note { display: block; padding-inline-start: 36px; color: var(--soft); }
+.action-note > span { display: block; line-height: 1.4; padding-bottom: 12px; }
+.claim-action.panel-block > .action-note { padding-inline-start: 0; }
+.claim-action .action-error { display: none; }
+.claim-action:has(> .action-body[hidden] [role=alert]) .action-error { display: block; color: var(--app-fail-ink); }
+.action-body { padding-bottom: 18px; }
+.action-body > :first-child { margin-top: 0; }
+.claim-action > [role=status]:empty { margin: 0; }
+.claim-action > .ruled-list { padding-bottom: 8px; }
+@media (max-width: 1023px) {
+  .claim-action.panel { padding-inline: 14px; }
+  .claim-action :is(button, input, textarea, select, summary) { scroll-margin-bottom: 90px; }
 }

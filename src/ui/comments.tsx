@@ -1,3 +1,4 @@
+import { ClaimAction } from './claim-action';
 import { useState } from 'react';
 import { call, moment, type D } from './api';
 import { Badge, Field, Form } from './parts';
@@ -18,9 +19,7 @@ export function Comments({ claim, items, comments, state, onDone }: { claim: D; 
         </Form>
       : <p className="comment-body">{c.body}</p>}
   </>;
-  return <section className="panel-block" aria-label="Comments">
-    <h3>Comments and questions</h3>
-    {top.length ? <ul className="ruled-list comments">{top.map((c: D) => <li key={c.id} className="comment">
+  const threads = top.length ? <ul className="ruled-list comments">{top.map((c: D) => <li key={c.id} className="comment">
       {c.asks_email && <Badge status={c.open ? 'submitted' : 'approved'} words={c.open ? 'Open question' : 'Answered'} />}
       {line(c)}
       {replies(c.id).length > 0 && <ul className="comment-replies">{replies(c.id).map((r: D) => <li key={r.id}>{line(r)}</li>)}</ul>}
@@ -31,11 +30,13 @@ export function Comments({ claim, items, comments, state, onDone }: { claim: D; 
       {replying === c.id && <Form label={c.open && c.asks_email === state.actor.email ? 'Send answer' : 'Send reply'} onSubmit={async v => { await call(`claims/${claim.id}/comments`, { parent: c.id, body: v.body }); setReplying(null); await onDone(); }} secondary={<button type="button" className="button" onClick={() => setReplying(null)}>Cancel</button>}>
         <Field label="Reply" name="body" type="textarea" maxLength={2000} />
       </Form>}
-    </li>)}</ul> : <p className="muted">No comments yet. Asking a question leaves the claim where it is.</p>}
-    <div className="sub-form"><Form label="Add comment" onSubmit={async (v, form) => { await call(`claims/${claim.id}/comments`, { body: v.body, item: v.item || null, asks: v.asks || null }); form.reset(); await onDone(); }}>
+    </li>)}</ul> : null;
+  return <ClaimAction inPanel title="Comments and questions" records={threads}>
+    <p className="muted">Asking a question leaves the claim where it is.</p>
+    <Form label="Add comment" onSubmit={async (v, form) => { await call(`claims/${claim.id}/comments`, { body: v.body, item: v.item || null, asks: v.asks || null }); form.reset(); await onDone(); }}>
       <Field label="Comment or question" name="body" type="textarea" maxLength={2000} placeholder="Which client was this for?" />
       {items.length > 0 && <Field label="About" name="item" required={false} options={items.map((i: D) => ({ value: i.id, label: i.merchant }))} hint="Leave empty for the whole claim" />}
       <Field label="Ask" name="asks" required={false} options={askable.map(email => ({ value: email, label: name(email) }))} hint="Name someone to make it a question they are emailed about" />
-    </Form></div>
-  </section>;
+    </Form>
+  </ClaimAction>;
 }

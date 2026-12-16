@@ -1,4 +1,5 @@
 // AGENT-005: read the actual submitted evidence in the approver's claim panel.
+import { openClaimAction } from './browser-actions.mjs'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { api } from './browser-journey.mjs'
@@ -44,7 +45,7 @@ export async function policyAgentScreens(browser,root,server,evidence){
     const storedName=`${name}-${run}.png`;
     if(width===390){fixture+=5;date=date.replace('-10-','-09-');}
     await employee.page.goto(origin+'/app#/claims');await employee.page.reload();
-    const inbox=employee.page.getByRole('region',{name:'Receipt inbox',exact:true});
+    const inbox = await openClaimAction(employee.page, 'Receipt inbox');
     await inbox.getByLabel('Upload receipts',{exact:true}).setInputFiles({name:`${name}-${run}.png`,mimeType:'image/png',buffer:Buffer.concat([await readFile(`tests/fixtures/policy-review/synthetic-coaster-${fixture}.png`),Buffer.from(`\nsynthetic-coaster-${width}-${run}\n`)])});
     const row=inbox.locator('.receipt-inbox-list > li').filter({has:employee.page.getByRole('link',{name:storedName,exact:true})});await row.getByRole('link',{name:storedName,exact:true}).waitFor();
     const receipt=(await api(employee.context,origin,'receipt-inbox')).receipts.find(r=>r.name===storedName);

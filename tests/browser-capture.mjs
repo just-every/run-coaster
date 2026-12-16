@@ -1,5 +1,6 @@
 // The one phone smoke: take a receipt through intake, private provenance and
 // reasoned discard. Bulk formats, matching and custody run in the HTTP journey.
+import { openClaimAction } from './browser-actions.mjs'
 import assert from 'node:assert/strict'
 import { assertAccessible } from './browser-accessibility.mjs'
 import { createHash } from 'node:crypto'
@@ -12,7 +13,7 @@ export async function captureJourney(browser,root,origin,width,evidence,shots){
   const employee=await session(browser,root,origin,'employee',width),{page,context}=employee
   try{
     await page.goto(origin+'/app#/claims')
-    const inbox=page.getByRole('region',{name:'Receipt inbox',exact:true}),bytes=await readFile('tests/fixtures/receipts/bistro.png'),name='phone-bistro-smoke.png'
+    const inbox = await openClaimAction(page, 'Receipt inbox'),bytes=await readFile('tests/fixtures/receipts/bistro.png'),name='phone-bistro-smoke.png'
     await inbox.getByLabel('Photograph a receipt',{exact:true}).setInputFiles({name,mimeType:'image/png',buffer:bytes})
     const link=inbox.getByRole('link',{name,exact:true});await link.waitFor()
     const original=(await api(context,origin,'receipt-inbox')).receipts.find(r=>r.name===name)

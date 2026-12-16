@@ -1,4 +1,5 @@
 // CAPTURE-004 / FEED-004: native consent, hourly matching, questions and undo at 1440/390, followed by public CLI restore.
+import { openClaimAction } from '../browser-actions.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from '@playwright/test'
 import {copyFile,mkdir,readFile,rm,writeFile} from 'node:fs/promises'
@@ -42,7 +43,7 @@ export async function runMatchingJourney() {
       const employee=await session(browser,root,server.origin,'employee',width),{page,context}=employee
       const name=`card-receipt-${width}.png`,amount=(10+index*100).toFixed(2)
       await page.goto(server.origin+'/app#/claims')
-      const inbox=page.getByRole('region',{name:'Receipt inbox',exact:true})
+      const inbox = await openClaimAction(page, 'Receipt inbox')
       await inbox.getByLabel('Upload receipts',{exact:true}).setInputFiles({name,mimeType:'image/png',buffer:await readFile('tests/fixtures/receipts/bistro.png')})
       const row=inbox.locator('.receipt-inbox-list > li').filter({has:page.getByRole('link',{name,exact:true})})
       await row.locator('summary').filter({hasText:`Card matching for ${name}`}).click()
@@ -102,7 +103,9 @@ export async function runMatchingJourney() {
       assert.equal((await api(context,server.origin,'receipt-inbox')).receipts.find(r=>r.id===receipt.id).attachment,null,'statement re-import never resurrects an undone pair')
       // Two same-amount charges ask. The native answer is a person attach, never a guessed automation line.
       const tieName=`question-${width}.png`,tieAmount=(30+index*300).toFixed(2)
-      await page.reload();await inbox.getByLabel('Upload receipts',{exact:true}).setInputFiles({name:tieName,mimeType:'image/png',buffer:await readFile('tests/fixtures/receipts/bistro.png')})
+      await page.reload()
+      await openClaimAction(page, 'Receipt inbox')
+      await inbox.getByLabel('Upload receipts',{exact:true}).setInputFiles({name:tieName,mimeType:'image/png',buffer:await readFile('tests/fixtures/receipts/bistro.png')})
       await inbox.getByRole('link',{name:tieName,exact:true}).waitFor()
       const tie=(await api(context,server.origin,'receipt-inbox')).receipts.find(r=>r.name===tieName)
       await api(context,server.origin,`receipt-inbox/${tie.id}/card-match`,{expectedSequence:tie.lifecycleSequence,enabled:true,merchant:'Bistro',date:'2026-10-02',total:tieAmount,currency:'AUD',notice})
