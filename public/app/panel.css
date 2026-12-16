@@ -85,3 +85,16 @@ button.panel-close { border: 0; background: none; cursor: pointer; }
 .banner-list { margin-top: 4px; }
 .banner-list li { padding: 3px 0; border: 0; font-size: 13.5px; }
 .panel > .table-foot { margin: 0; border: 0; border-top: 1px solid var(--app-hairline); border-radius: 0 0 12px 12px; }
+
+/* Keep status, identity and review shortcuts together above the evidence. */
+.claim-work + .detail .panel-head { align-items: center; }
+.claim-work + .detail .claim-title { font-size: 25px; margin-top: 14px; overflow-wrap: anywhere; }
+.claim-links { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+.claim-links .link-button { min-height: 34px; font-size: 14px; color: var(--app-active-ink); }
+.claim-work + .detail .panel-block > h3 { font-size: 16px; margin-bottom: 12px; }
+.claim-work + .detail .panel-block + .panel-block { padding-top: 22px; }
+.claim-work + .detail .line .receipt { grid-row: 1; }
+.claim-work + .detail .line-actions { flex-wrap: wrap; }
+.claim-work + .detail .line-extra { grid-column: 1 / -1; margin-top: 10px; }
+.claim-work + .detail .decision { background: var(--app-active); margin-inline: -10px; padding: 16px 10px; border: 1px solid var(--mint-strong); border-radius: 10px; }
+#decision-question { scroll-margin-top: 32px; }

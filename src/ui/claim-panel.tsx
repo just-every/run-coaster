@@ -78,10 +78,21 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
   const merchantOf = (item: string) => items.find((i: D) => i.id === item)?.merchant;
   const categories = [...new Set(items.flatMap((i: D) => i.allocations.map((a: D) => a.category_name)))];
   return <Side className="side detail" label={`Claim ${claimNumber(claim.number)}`}>
-    <div className="panel-head"><h2>{claim.title}</h2>{close}</div>
+    <div className="panel-head">
+      <div className="metadata"><Badge status={claim.status} />{claim.revision > 0 && <span className="muted">Revision {claim.revision}</span>}</div>
+      {close}
+    </div>
+    <h2 className="claim-title">{claim.title}</h2>
     <p className="panel-amount"><strong>{money(claim.total_minor, currency)}</strong> for {names[claim.employee_email] ?? claim.employee_email}</p>
     <p className="panel-date">{claimNumber(claim.number)} · {submitted ? `submitted ${day(submitted.submitted_at)}` : `started ${day(claim.created_at)}`}</p>
-    <p><a className="button small" href={apiHref(`claims/${claim.id}/pdf`)} download><Icon name="download" />Download claim PDF</a></p>
+    <div className="claim-links">
+      <a className="button small" href={apiHref(`claims/${claim.id}/pdf`)} download><Icon name="download" />Download claim PDF</a>
+      {deciding && <button type="button" className="link-button" onClick={() => {
+        const decision = document.getElementById('decision-question');
+        decision?.focus({ preventScroll: true });
+        decision?.scrollIntoView({ block: 'start' });
+      }}>Go to decision</button>}
+    </div>
     {[...new Set<string>(items.filter((i: D) => i.billable && i.customer).map((i: D) => i.customer))].map(customer => <p key={customer}><a href={apiHref(`claims/${claim.id}/pdf?customer=${encodeURIComponent(customer)}`)} download>Download {customer} billable PDF</a></p>)}
     {[...new Map<string, D>(items.filter((i: D) => i.billable && i.customer && i.project).map((i: D) => [JSON.stringify([i.customer, i.project]), i])).values()].map(i => <p key={JSON.stringify([i.customer, i.project])}><a href={apiHref(`claims/${claim.id}/pdf?customer=${encodeURIComponent(i.customer)}&project=${encodeURIComponent(i.project)}`)} download>Download {i.customer} · {i.project} billable PDF</a></p>)}
     {claim.status === 'returned' && lastReturn && <div className="banner" role="status"><span className="banner-mark" aria-hidden="true">!</span><p><strong>Returned for correction:</strong> “{lastReturn.reason}”{editable ? <> Fix the expenses below and submit again; the earlier revision stays in the history.</> : null}</p></div>}
@@ -93,9 +104,7 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
     </div></div>}
     <section className="panel-block" aria-label="Details">
       <h3>Details</h3>
-      <div className="metadata"><Badge status={claim.status} />{claim.revision > 0 && <span className="muted">Revision {claim.revision}</span>}</div>
       <ul className="facts">
-        <li><Icon name="person" /><span>{names[claim.employee_email] ?? claim.employee_email}</span></li>
         <li><Icon name="users" /><span className="approver">Approver: {claim.approver_email ? names[claim.approver_email] ?? claim.approver_email : 'set at submission'}{claim.on_behalf_of ? ` on behalf of ${names[claim.on_behalf_of] ?? claim.on_behalf_of}` : ''}{claim.assigned_emails?.length > 1 ? ` · Also waiting for ${claim.assigned_emails.filter((e: string) => e !== claim.approver_email).map((e: string) => names[e] ?? e).join(', ')}` : ''}</span></li>
         {categories.length > 0 && <li><Icon name="tag" /><span>{categories.join(', ')}</span></li>}
         {lastDecision && <li><Icon name="send" /><span>{lastDecision.decision === 'approved' ? (lastDecision.workflow_final === 0 ? 'Review approved' : 'Approved') : lastDecision.decision === 'returned' ? 'Returned' : 'Rejected'} by {names[lastDecision.actor_email] ?? lastDecision.actor_email}{lastDecision.on_behalf_of ? ` on behalf of ${names[lastDecision.on_behalf_of] ?? lastDecision.on_behalf_of}` : ''} {day(lastDecision.at)}</span></li>}
@@ -212,7 +221,7 @@ function Decision({ claim, items, exceptions, onDone, back }: { claim: D; items:
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return <section className="panel-block decision" aria-label="Decision">
-    <h3 id="decision-question">What do you want to do?</h3>
+    <h3 id="decision-question" tabIndex={-1}>What do you want to do?</h3>
     <fieldset className="choices" aria-labelledby="decision-question">
       {Object.entries(choices).map(([value, label]) => <label key={value} className="choice"><input type="radio" name="decision" value={value} checked={choice === value} onChange={() => setChoice(value)} />{label}</label>)}
     </fieldset>

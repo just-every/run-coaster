@@ -19,12 +19,20 @@ function Brand() {
     On phones the same navigation becomes the bottom tab row. */
 export function Rail({ state, nav = [], current }: { state?: D; nav?: Destination[]; current?: string }) {
   const paid = state?.batches.find((b: D) => b.status === 'reimbursed');
+  const setup = (d: Destination) => d.view === 'move-in' || d.view === 'settings';
+  const groups = [
+    { label: 'Expenses', links: nav.filter(d => !setup(d)) },
+    { label: 'Workspace', links: nav.filter(setup) },
+  ];
   return <aside className="rail" aria-label="Workspace">
     <Brand />
     {state && <nav className="nav" aria-label={branding.name}>
-      {nav.map(d => <a key={d.view} href={`#/${d.view}`} className={current === d.view ? 'active' : undefined} aria-current={current === d.view ? 'page' : undefined}>
-        <Icon name={d.icon} /><span>{d.label}</span>{d.count ? <span className="nav-count" aria-hidden="true" title={`${d.count} waiting`}>{d.count}</span> : null}
-      </a>)}
+      {groups.map(({ label, links }) => links.length > 0 && <div key={label} className="nav-group" role="group" aria-label={label}>
+        <span className="nav-label" aria-hidden="true">{label}</span>
+        {links.map(d => <a key={d.view} href={`#/${d.view}`} className={current === d.view ? 'active' : undefined} aria-current={current === d.view ? 'page' : undefined}>
+          <Icon name={d.icon} /><span>{d.label}</span>{d.count ? <span className="nav-count" aria-hidden="true" title={`${d.count} waiting`}>{d.count}</span> : null}
+        </a>)}
+      </div>)}
     </nav>}
     {state && <div className="rail-foot">
       <div className="who-am-i"><Initials name={state.actor.name || state.actor.email} me /><div><p>{state.actor.name || state.actor.email}<small>{roleWords(state.actor)}</small>{state.business && <small>{state.business.name}</small>}</p></div></div>

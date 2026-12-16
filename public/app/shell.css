@@ -93,3 +93,22 @@
   .side { align-self: stretch; padding: 18px 16px 20px; }
   .section { padding: 18px 16px 20px; }
 }
+
+/* Keep the phone tab order flat. Group the same permitted links on the rail. */
+.nav-group { display: contents; }
+.nav-label { display: none; }
+@media (min-width: 1024px) {
+  .rail { position: sticky; top: 0; align-self: start; height: 100dvh; min-height: 0; overflow-y: auto; }
+  .nav { gap: 24px; padding-bottom: 28px; }
+  .nav-group { display: grid; gap: 4px; }
+  .nav-label { display: block; margin: 0 0 4px 16px; color: var(--soft); font-size: 13px; font-weight: 600; }
+  .nav a { gap: 12px; padding-inline: 16px; font-size: 15px; }
+  .nav-count { margin-left: auto; }
+  .app:has(.claim-work) { background: #f7f9f8; }
+  .content:has(.claim-work) { padding-block: 24px 40px; }
+}
+@media (min-width: 1280px) {
+  .app:has(.claim-work) { grid-template-columns: 212px minmax(0, 1fr); }
+  .app:has(.claim-work) .rail .brand { margin-left: 10px; }
+  .content.with-panel:has(.claim-work) { grid-template-columns: minmax(0, 1fr) clamp(340px, 25vw, 410px); padding-inline: 24px; gap: 24px; }
+}

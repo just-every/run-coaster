@@ -16,7 +16,7 @@ function SortMark() {
   return <span className="sort-mark" aria-hidden="true"><svg viewBox="0 0 10 6"><path d="M1.5 5 5 1.5 8.5 5" /></svg><svg viewBox="0 0 10 6"><path d="M1.5 1 5 4.5 8.5 1" /></svg></span>;
 }
 
-/** The pick's dense table of claims: person with initials, the claim and its number, a tabular amount, approver,
+/** The sortable table of claims: person with initials, the claim and its number, a tabular amount, approver,
     status pill and last change, sortable by any column. A row opens its claim in the panel. */
 export function ClaimsTable({ claims, selected, view, label, foot, initialSort = 'updated' }: { claims: D[]; selected?: string; view: string; label: string; foot?: ReactNode; initialSort?: string }) {
   const [sort, setSort] = useState({ key: initialSort, dir: initialSort === 'updated' ? -1 : 1 });
@@ -24,7 +24,7 @@ export function ClaimsTable({ claims, selected, view, label, foot, initialSort =
   const rows = [...claims].sort((a, b) => { const x = column.value(a), y = column.value(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || b.number - a.number; });
   return <div className="table-wrap">
     <table className="data" aria-label={label}>
-      <colgroup><col style={{ width: '20%' }} /><col style={{ width: '25%' }} /><col style={{ width: '11%' }} /><col style={{ width: '13%' }} /><col style={{ width: '18%' }} /><col style={{ width: '13%' }} /></colgroup>
+      <colgroup>{columns.map(c => <col key={c.key} className={`col-${c.key}`} />)}</colgroup>
       <thead><tr>{columns.map(c => <th key={c.key} className={c.figure ? 'figure' : undefined} aria-sort={sort.key === c.key ? sort.dir > 0 ? 'ascending' : 'descending' : undefined}>
         <button className="sort" type="button" onClick={() => setSort({ key: c.key, dir: sort.key === c.key ? -sort.dir : c.figure || c.key === 'updated' ? -1 : 1 })}>{c.label}<SortMark /></button>
       </th>)}</tr></thead>

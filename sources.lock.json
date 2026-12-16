@@ -850,15 +850,15 @@
       "executable": false
     },
     "public/app/panel.css": {
-      "sha256": "d9d3ae78cd8f7f7801419e64e4286ac9ea7c410f7b4f70aff96dd763d9304ee0",
+      "sha256": "6fc847a3b786c5d3add2949e084beebbe7016f8c070def62c01748dbd7d878a4",
       "executable": false
     },
     "public/app/shell.css": {
-      "sha256": "d9d62dbac5f2fb2528a9888b9bbba25b825a908b6bd175786bc0aee1642868d7",
+      "sha256": "2ec6b254769930a040e83ceabf2ad8953fbfa21b7cdee676e5117ce12f293a81",
       "executable": false
     },
     "public/app/work.css": {
-      "sha256": "895bbe9b57e4f35ada8985c027471c81a6dbe474b6aa504eb5803c9f4668cfd2",
+      "sha256": "849d55ad612f8b3ffa2ad04f8cb75ee8daec0975af8407c22f67dc51ea1e58f9",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -4902,7 +4902,7 @@
       "executable": false
     },
     "src/ui/approvals.tsx": {
-      "sha256": "672b3a9e2bf320eb4cd5ad813ae3381bfe17cec3399774b04baa67095b46848e",
+      "sha256": "e28eaa073a78993e39cbcdf34ffc46b4d823812a6182f42ef663512fa1186410",
       "executable": false
     },
     "src/ui/audit.tsx": {
@@ -4942,15 +4942,15 @@
       "executable": false
     },
     "src/ui/claim-panel.tsx": {
-      "sha256": "df904889076f91893bb3541649d5c608041b52610291942ca8fcfce8a62e337a",
+      "sha256": "abfdd32785bd149f458860593e09c0668362bb29b0d18ed0497a267f2f39f359",
       "executable": false
     },
     "src/ui/claims-table.tsx": {
-      "sha256": "0019d05af2256299939538a7b66c3db063b198b50b21b82c8562e8d10fed6a63",
+      "sha256": "2b7f035b9e3aaed5654ee92580ec310c18f06bb71a3fd0c1c27fdb42f1307ac3",
       "executable": false
     },
     "src/ui/claims.tsx": {
-      "sha256": "431a4d6de9b2b8401d9a49843113ba70398e237ba2fc43ee2054f582c598fbb3",
+      "sha256": "335e3c3dd77008ee6ccc6453c69bea77c4d12e03c2e69a6a41e829003cc7fa07",
       "executable": false
     },
     "src/ui/coding.tsx": {
@@ -5126,7 +5126,7 @@
       "executable": false
     },
     "src/ui/shell.tsx": {
-      "sha256": "fb6f26936cb86714fa9ae2f6b311b8ada0a60024899ece7a27650b49fba68ee7",
+      "sha256": "f196fd920d4827156aa8633f6d507b236da87b55341131997247b365f3e2531a",
       "executable": false
     },
     "src/ui/spend.tsx": {
