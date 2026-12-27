@@ -26,8 +26,10 @@ One person can hold several roles and has the powers of all of them. Every emplo
 ## What Coaster keeps
 
 - Every receipt's exact bytes, never deleted and always downloadable.
-- Every revision of a claim, every decision and every history line. A returned claim comes back as the next revision; the earlier one stays readable.
+- Every revision of a claim, every decision and every history line. You can read earlier revisions in **History**.
 - Policy exceptions (no receipt, over a category limit, possible duplicates) with the employee's explanation, on the claim, the batch and the accounting file.
+
+Suppose **Revision 1** of *Paper stand* comes back. The saved copy with the corrected heading *Paper stand — East Hall* belongs to the same claim. Its label reads **Saved draft after revision 1**. If you [resubmit that draft](/docs/claims#when-a-claim-comes-back), the corrected copy becomes **Revision 2**. *Paper stands* is a separate claim with its own history.
 
 ## Where to go next
 
