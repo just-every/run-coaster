@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.7 — 2026-12-27
+
+When an expense is split again after a claim is returned, the claim shows the earlier split beside the new one. Claims, bulk approvals and PDFs count expenses, parts and receipts, so one receipt split three ways still counts once. A returned claim says which revision its draft follows.
+
+Keep rer 0.2.241 and your settings. No migrations.
+
+To go back, serve v0.1.6 again on the same data and settings. Claims, receipts, splits and approvals stay. The earlier split, the part and receipt counts and the draft revision label go away until you return. PDFs already downloaded do not change.
+
 ## 0.1.6 — 2026-12-16
 
 Claims and Approvals give more room to the list and the selected claim. Use Expense tools to reach receipt intake and expense forms, or Go to decision to jump to the review choices. Closing a form keeps your draft and flags errors that still need attention.

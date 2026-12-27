@@ -1,8 +1,8 @@
 {
-  "version": "0.1.6",
-  "publicReleaseNotes": "Claims and Approvals give more room to the list and the selected claim. Use Expense tools to reach receipt intake and expense forms, or Go to decision to jump to the review choices. Closing a form keeps your draft and flags errors that still need attention.",
-  "previousVersion": "0.1.5",
+  "version": "0.1.7",
+  "publicReleaseNotes": "When an expense is split again after a claim is returned, the claim shows the earlier split beside the new one. Claims, bulk approvals and PDFs count expenses, parts and receipts, so one receipt split three ways still counts once. A returned claim says which revision its draft follows.",
+  "previousVersion": "0.1.6",
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation and keep the current build, private settings and local changes. Update from 0.1.5 and rebuild with the existing rer pin. No migrations are required. Check that Claims and Approvals open, that a draft survives closing and reopening its form, and that Go to decision focuses the review choices. To undo the update, serve the previous build with the same settings and stores.",
+  "agentUpdateInstructions": "Back up the installation and keep the current build, private settings and local changes. Update from 0.1.6 and rebuild with rer 0.2.241. No migrations. Open a returned claim with a split expense, compare the earlier and current parts, and check that the total and the receipt count match the PDF. To go back, serve v0.1.6 again on the same data and settings. Claims, receipts, splits and approvals stay. The earlier split, the part and receipt counts and the draft revision label go away until you return. PDFs already downloaded do not change.",
   "migrations": []
 }
