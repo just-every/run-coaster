@@ -32,7 +32,9 @@ Choose **Add expense** and pick the **Type**:
 - **Mileage**: the route and the distance in miles. Coaster prices it at the business's rate per mile.
 - **Per diem**: choose GSA, State Department or IRS high-low, select the published city/county and travel dates, then choose meals, lodging or both. Mark provided meals and choose **Calculate per diem** to inspect daily rates before saving. First and last travel days receive 75% M&IE; provided meals deduct their full published amounts, keeping incidentals. Lodging covers nights before return. Rates are USD, so another business currency needs the enabled ECB conversion or an entered exchange rate. The optional **Company flat daily rate** uses the owner's rate times claimed days. Daily rates and sources stay on the expense, submitted revision, PDF and accounting export. Missing published dates are refused; an allowance does not certify tax treatment.
 
-Choose a **Category**, and a **Cost center** if you use them. One receipt can be split: choose **Split across categories** and give each part its category, cost center and amount. The parts must add up exactly to the expense.
+Choose a **Category** and, if you use one, a **Cost center**. **Project** applies to the whole expense. To itemize one receipt, choose **Split or itemize across categories**. Choose a category and enter an amount for each part. You can name the part under **Item** and give it a cost center. Even if a cost center has the same name as another project, the whole expense stays under **Project**.
+
+The parts must add up exactly to the expense. Check the total below the amounts. Use **Add part** for another row. With three or more rows, **Remove part** drops the numbered row. **One category** shows a single row. You can switch back to the split before saving. Only the visible rows are saved.
 
 ## Explain exceptions
 
@@ -53,7 +55,13 @@ Choose **Submit for approval**. The claim goes to your approving manager as revi
 
 ## When a claim comes back
 
-If your manager returns it, the claim shows **Returned** and their reason. Change or remove the expenses, attach the right receipt, and choose **Resubmit for approval**. It goes back as the next revision. The earlier revision, its receipts and the decision stay under **Earlier revisions and receipts** and in the history.
+If your manager returns it, the claim shows **Returned** and their reason. Choose **Change** on the existing expense, correct its project or parts, then choose **Save expense**. Leave the receipt field alone to keep the same original. Reopen the claim to check the **Saved draft**. **Resubmit for approval** makes the next revision.
+
+Under **Expenses**, count each expense once. The numbered parts explain that amount. For example, if a returned split of 60 and 20 now reads 35 and 45, the current claim still has one expense totaling 80. Open **History** → **Earlier revisions and receipts** to compare the submitted project, parts and receipt with the saved draft. The same original may be linked from several revisions. **All receipts on this claim** lists each retained file once.
+
+### Check a project PDF
+
+For an expense already marked billable, choose the download link naming the project. The PDF includes every part of each matching expense. It matches both names on the link exactly, including case. A returned claim uses the saved draft, so a change of project moves the whole expense to the new project’s file. After submission the PDF uses the submitted breakdown. The project file and the full claim are overlapping views. Count the expense only once. Downloading prepares a local file.
 
 Next: [Approving claims](/docs/approvals).
 

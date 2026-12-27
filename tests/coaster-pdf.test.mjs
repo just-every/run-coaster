@@ -113,6 +113,8 @@ test('REPORT-005 / CLAIM-006 paid claim and batch PDFs reconcile, preserve order
     const projectPdf = await fetchPdf(`claims/${claim.id}/pdf?customer=Acme&project=Delivery`, team.morgan)
     const projectText = projectPdf.pages.join('\n')
     assert.match(projectText, /Customer total: AUD 180\.00/)
+    assert.match(projectText, /AUD 180\.00 for this project only/)
+    assert.match(projectText, /1 expense · 1 part · 1 receipt/)
     assert.ok(projectText.includes('Project: Delivery'))
     assert.ok(!projectText.includes('Acme hotel') && !projectText.includes('Other customer taxi'))
     assert.deepEqual(attachments(projectPdf.doc).map(sha), [sha(receipts[0])])

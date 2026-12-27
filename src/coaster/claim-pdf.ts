@@ -1,5 +1,6 @@
 import { isCardExpense, reimbursableMinor } from './card-expenses';
 import { claimNumber } from './claims';
+import { expenseCounts, expenseSource } from './claim-presentation';
 import { claimDetail, batchDetail } from './views';
 import { requireThat, optionalText, type Actor, type Data } from './types';
 import { money } from './exceptions';
@@ -72,12 +73,14 @@ async function appendClaim(db: D1Database, layout: PdfLayout, detail: Awaited<Re
   const names = new Map(members.results.map(m => [m.email, `${m.name} <${m.email}>`])), who = (email: string) => names.get(email) ?? email;
   layout.newPage(`${claimNumber(claim.number)} - ${claim.title}`);
   layout.text(`Employee: ${who(claim.employee_email)}`);
-  layout.text(`Status: ${claim.status} | Revision: ${claim.revision}`);
+  layout.text(`Status: ${claim.status} | ${expenseSource(claim.status, claim.revision)}`);
   const days = items.map(i => i.spent_on).sort();
   layout.text(`Period: ${days[0] ?? 'No expenses'}${days.length ? ` to ${days.at(-1)}` : ''}`);
   if (filter.customer) layout.text(`Billable customer: ${filter.customer}`);
   if (filter.project) layout.text(`Project: ${filter.project}`);
-  layout.text(`${filter.customer ? 'Customer total' : filter.project ? 'Project total' : 'Claim total'}: ${money(total, claim.currency)} (${items.length} expenses)`, 14);
+  const scope = filter.customer && filter.project ? ' for this project only' : '';
+  layout.text(`${filter.customer ? 'Customer total' : filter.project ? 'Project total' : 'Claim total'}: ${money(total, claim.currency)}${scope}`, 14);
+  layout.text(expenseCounts(items));
   layout.heading('Totals by category');
   const categories = new Map<string, number>();
   for (const item of items) {
@@ -132,7 +135,10 @@ async function appendClaim(db: D1Database, layout: PdfLayout, detail: Awaited<Re
     } else if (item.kind === 'per_diem') layout.text(`${item.days} days at ${item.rate_thousandths / 1000} ${claim.currency} per day (company rate)`);
     if (item.customer) layout.text(`Customer: ${item.customer} | ${item.billable ? 'Billable' : 'Not billable'}`);
     if (item.project) layout.text(`Project: ${item.project}`);
-    for (const part of item.allocations) layout.text(`Coding: ${part.category_name} | Account ${part.account_code} | Tax ${part.tax_code}${part.cost_centre ? ` | Cost center ${part.cost_centre}` : ''}${part.description ? ` | ${part.description}` : ''} | ${money(part.amount_minor, claim.currency)}${part.original_minor != null && item.original_currency !== claim.currency ? ` | Original ${money(part.original_minor, item.original_currency)}` : ''}`);
+    for (const [index, part] of item.allocations.entries()) {
+      const label = item.allocations.length > 1 ? `Part ${index + 1} | ` : '';
+      layout.text(`${label}Coding: ${part.category_name} | Account ${part.account_code} | Tax ${part.tax_code}${part.cost_centre ? ` | Cost center ${part.cost_centre}` : ''}${part.description ? ` | ${part.description}` : ''} | ${money(part.amount_minor, claim.currency)}${part.original_minor != null && item.original_currency !== claim.currency ? ` | Original ${money(part.original_minor, item.original_currency)}` : ''}`);
+    }
     if (item.sales_tax_minor) layout.text(`Sales tax: ${money(item.sales_tax_minor, claim.currency)} | Account ${item.sales_tax_account} | Tax ${item.sales_tax_code}${item.original_sales_tax_minor != null && item.original_currency !== claim.currency ? ` | Original ${money(item.original_sales_tax_minor, item.original_currency)}` : ''}`);
     for (const exception of detail.exceptions.filter((x: Data) => x.item === item.id)) layout.text(`Exception: ${exception.message}`);
     if (item.explanation) layout.text(`Explanation: ${item.explanation}`);

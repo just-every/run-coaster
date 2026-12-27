@@ -44,6 +44,9 @@
 .receipt.missing { border-style: dashed; border-color: #f2b8bf; background: var(--app-fail); color: var(--app-fail-mark); }
 .receipt-file { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
 .split-line { display: block; color: var(--soft); font-size: 13px; }
+.claim-detail a[download], .claim-detail .line-main, .claim-detail .revision, .bulk-approvals .split-line { overflow-wrap: anywhere; }
+.expense-part, .expense-change { margin-top: 6px; }
+.expense-part .block { font-weight: 600; color: var(--ink); }
 .total { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0 2px; font-size: 16px; font-weight: 650; }
 
 /* The decision, as the pick asks it: one question, radio choices, the gradient button that does the chosen thing. */

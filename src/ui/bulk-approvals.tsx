@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { claimExpenses } from '../coaster/claim-presentation';
+import { ExpenseParts } from './expense-parts';
 import { apiHref, call, claimNumber, money, plural, type D } from './api';
 
 /** Selection never grants authority; every opened revision is checked again when decided. */
@@ -32,7 +34,7 @@ export function BulkApprovals({ waiting, names, reload }: { waiting: D[]; names:
       {reviews.map(d => <article className="panel-block" key={d.claim.id} aria-label={`Review ${d.claim.title}`}>
         <h3>{d.claim.title} · {money(d.claim.total_minor, d.claim.currency)}</h3>
         <p>{names[d.claim.employee_email] ?? d.claim.employee_email} · {claimNumber(d.claim.number)} · revision {d.claim.revision} · <a href={`#/approvals/${d.claim.id}`}>Open full claim</a></p>
-        <ul className="ruled-list">{d.items.map((item: D) => <li key={item.id}>{item.merchant} · {money(item.amount_minor, d.claim.currency)}{item.receipt_id && <> · <a href={apiHref(`receipts/${item.receipt_id}`)} target="_blank" rel="noreferrer">Open receipt</a></>}{item.explanation && <p>Explanation: {item.explanation}</p>}</li>)}</ul>
+        <ReviewExpenses detail={d} />
         {d.exceptions.length ? <ul>{d.exceptions.map((exception: D, i: number) => <li key={i}>{exception.message}</li>)}</ul> : <p>No policy exceptions.</p>}
         {d.exceptions.some((x: D) => x.code === 'needs-pre-approval') && <label className="field"><span className="field-label">Reason to approve {d.claim.title} without a spend request</span><textarea maxLength={1000} value={overrides[d.claim.id] ?? ''} onChange={e => setOverrides({ ...overrides, [d.claim.id]: e.target.value })} /></label>}
         <label className="check"><input type="checkbox" disabled={busy} checked={!!checks[d.claim.id]} onChange={e => setChecks({ ...checks, [d.claim.id]: e.target.checked })} />I reviewed {d.claim.title}, its expenses, exceptions and explanations</label>
@@ -42,4 +44,19 @@ export function BulkApprovals({ waiting, names, reload }: { waiting: D[]; names:
       {error && <p role="alert" className="form-error">{error}</p>}
     </details>
   </section>;
+}
+
+function ReviewExpenses({ detail }: { detail: D }) {
+  const { rows, counts } = claimExpenses(detail);
+  const { currency } = detail.claim;
+  return <>
+    <p className="muted">{counts}</p>
+    <ul className="ruled-list">{rows.map(({ item, expense, note }) => <li key={item.id}>
+      {item.merchant} · {money(expense.amount_minor, currency)}
+      {item.receipt_id && <> · <a href={apiHref(`receipts/${item.receipt_id}`)} target="_blank" rel="noreferrer">Open receipt</a></>}
+      {expense.project && <span className="split-line">Project: {expense.project}</span>}
+      <ExpenseParts expense={expense} currency={currency} note={note} />
+      {item.explanation && <p>Explanation: {item.explanation}</p>}
+    </li>)}</ul>
+  </>;
 }

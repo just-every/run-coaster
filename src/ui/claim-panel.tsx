@@ -1,4 +1,6 @@
 import { ClaimAction } from './claim-action';
+import { claimExpenses, expenseCounts, expenseSource } from '../coaster/claim-presentation';
+import { ExpenseParts } from './expense-parts';
 import { ExpenseCorrections } from './expense-corrections';
 import { AccountingCorrections } from './accounting-corrections';
 import { PerDiemBreakdown } from './per-diem';
@@ -24,10 +26,6 @@ function Receipt({ item }: { item: D }) {
   return <a className="receipt" data-tooltip="Open receipt" href={apiHref(`receipts/${item.receipt_id}?inline=1`)} target="_blank" rel="noreferrer" aria-label={`Open receipt ${item.receipt_name}`}>
     {image ? <img src={apiHref(`receipts/${item.receipt_id}?inline=1`)} alt="" loading="lazy" /> : <span className="receipt-file">PDF</span>}
   </a>;
-}
-
-function split(item: D, currency: string) {
-  return item.allocations.map((a: D) => <span key={a.position} className="split-line">{a.description ? `${a.description} · ` : ''}{a.category_name}{a.cost_centre ? ` · ${a.cost_centre}` : ''}{item.allocations.length > 1 ? ` · ${money(a.amount_minor, currency)}` : ''}</span>);
 }
 
 const billing = (item: D) => [item.customer && `Customer: ${item.customer}`, item.project && `Project: ${item.project}`, (item.customer || item.project) && (item.billable ? 'Billable' : 'Not billable')].filter(Boolean).join(' · ');
@@ -77,15 +75,18 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
   const reassignmentRole = claim.workflow_tasks?.find((t: D) => t.status === 'waiting' && t.email === claim.approver_email)?.role ?? 'manager';
   const heldWorkflow = claim.held_from && state.claims.some((c: D) => c.id === claim.held_from && c.workflow_history);
   const merchantOf = (item: string) => items.find((i: D) => i.id === item)?.merchant;
-  const categories = [...new Set(items.flatMap((i: D) => i.allocations.map((a: D) => a.category_name)))];
-  return <Side className="side detail" label={`Claim ${claimNumber(claim.number)}`}>
+  const { rows, expenses, draft, counts } = claimExpenses(detail);
+  const categories = [...new Set(expenses.flatMap(i => (i.allocations ?? []).map((a: D) => a.category_name)))];
+  const returned = new Set(detail.decisions.filter((d: D) => d.decision === 'returned').map((d: D) => d.revision));
+  const receipts = new Map<string, D>(detail.receipts.map((r: D) => [r.id, r]));
+  return <Side className="side detail claim-detail" label={`Claim ${claimNumber(claim.number)}`}>
     <div className="panel-head">
-      <div className="metadata"><Badge status={claim.status} />{claim.revision > 0 && <span className="muted">Revision {claim.revision}</span>}</div>
+      <div className="metadata"><Badge status={claim.status} />{claim.revision > 0 && <span className="muted">{expenseSource(claim.status, claim.revision)}</span>}</div>
       {close}
     </div>
     <h2 className="claim-title">{claim.title}</h2>
     <p className="panel-amount"><strong>{money(claim.total_minor, currency)}</strong> for {names[claim.employee_email] ?? claim.employee_email}</p>
-    <p className="panel-date">{claimNumber(claim.number)} · {submitted ? `submitted ${day(submitted.submitted_at)}` : `started ${day(claim.created_at)}`}</p>
+    <p className="panel-date">{claimNumber(claim.number)} · {submitted ? `${draft ? 'last submitted' : 'submitted'} ${day(submitted.submitted_at)}` : `started ${day(claim.created_at)}`}</p>
     <div className="claim-links">
       <a className="button small" href={apiHref(`claims/${claim.id}/pdf`)} download><Icon name="download" />Download claim PDF</a>
       {deciding && <button type="button" className="link-button" onClick={() => {
@@ -94,8 +95,8 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
         decision?.scrollIntoView({ block: 'start' });
       }}>Go to decision</button>}
     </div>
-    {[...new Set<string>(items.filter((i: D) => i.billable && i.customer).map((i: D) => i.customer))].map(customer => <p key={customer}><a href={apiHref(`claims/${claim.id}/pdf?customer=${encodeURIComponent(customer)}`)} download>Download {customer} billable PDF</a></p>)}
-    {[...new Map<string, D>(items.filter((i: D) => i.billable && i.customer && i.project).map((i: D) => [JSON.stringify([i.customer, i.project]), i])).values()].map(i => <p key={JSON.stringify([i.customer, i.project])}><a href={apiHref(`claims/${claim.id}/pdf?customer=${encodeURIComponent(i.customer)}&project=${encodeURIComponent(i.project)}`)} download>Download {i.customer} · {i.project} billable PDF</a></p>)}
+    {[...new Set<string>(expenses.filter(i => i.billable && i.customer).map(i => i.customer))].map(customer => <p key={customer}><a href={apiHref(`claims/${claim.id}/pdf?customer=${encodeURIComponent(customer)}`)} download>Download {customer} billable PDF</a></p>)}
+    {[...new Map<string, D>(expenses.filter(i => i.billable && i.customer && i.project).map(i => [JSON.stringify([i.customer, i.project]), i])).values()].map(i => <p key={JSON.stringify([i.customer, i.project])}><a href={apiHref(`claims/${claim.id}/pdf?customer=${encodeURIComponent(i.customer)}&project=${encodeURIComponent(i.project)}`)} download>Download {i.customer} · {i.project} billable PDF</a></p>)}
     {claim.status === 'returned' && lastReturn && <div className="banner" role="status"><span className="banner-mark" aria-hidden="true">!</span><p><strong>Returned for correction:</strong> “{lastReturn.reason}”{editable ? <> Fix the expenses below and submit again; the earlier revision stays in the history.</> : null}</p></div>}
     {claim.held_from && claim.status === 'returned' && <div className="banner" role="status"><span className="banner-mark" aria-hidden="true">!</span><p><strong>On hold from <a href={`#/${back}/${claim.held_from}`}>{claimNumber(state.claims.find((c: D) => c.id === claim.held_from)?.number ?? 0)}</a> by {names[claim.held_by] ?? claim.held_by}:</strong> “{claim.hold_reason}”{editable ? ' Fix these expenses and submit them on their own.' : null}</p></div>}
     {unapproved && ['returned', 'submitted'].includes(claim.status) && <div className="banner" role="status"><span className="banner-mark" aria-hidden="true">!</span><p><strong>Unapproved by {names[unapproved.actor_email] ?? unapproved.actor_email}:</strong> “{unapproved.detail.reason}”{claim.status === 'submitted' ? ' It is waiting for the approver again.' : editable ? ' Fix the expenses below and submit again.' : null}</p></div>}
@@ -123,11 +124,15 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
     </section>}
     <section className="panel-block" aria-label="Expenses">
       <h3>Expenses</h3>
-      {items.length ? <ul className="lines">{items.map((item: D) => {
+      {items.length > 0 && <p className="muted">{counts}</p>}
+      {items.length ? <ul className="lines">{rows.map(({ item, snapshot, expense, note }) => {
         const flags = exceptions.filter((x: D) => x.item === item.id);
         return <li className="line" key={item.id}>
           <Receipt item={item} />
-          <div className="line-main"><strong>{merchantLine(item, currency)}</strong><span className="muted">{day(item.spent_on)}{item.description ? ` · ${item.description}` : ''}</span>{split(item, currency)}{matchBasis(item) && <p className="muted">{matchBasis(item)}</p>}{item.receipt_resolution&&<p className="muted">Receipt answer confirmed: {JSON.parse(item.receipt_resolution).receiptTotal} {JSON.parse(item.receipt_resolution).receiptCurrency}. Posted card amount unchanged.</p>}
+          <div className="line-main"><strong>{merchantLine(item, currency)}</strong><span className="muted">{day(item.spent_on)}{item.description ? ` · ${item.description}` : ''}</span>
+            {(expense.customer || expense.project) && <span className="split-line">{billing(expense)}</span>}
+            <ExpenseParts expense={expense} currency={currency} note={note} />
+            {matchBasis(item) && <p className="muted">{matchBasis(item)}</p>}{item.receipt_resolution&&<p className="muted">Receipt answer confirmed: {JSON.parse(item.receipt_resolution).receiptTotal} {JSON.parse(item.receipt_resolution).receiptCurrency}. Posted card amount unchanged.</p>}
             {detail.events.some((e: D) => e.action === 'receipt-added' && e.detail.receipt === item.receipt_id && e.detail.afterSubmission) && <span className="split-line">Receipt added after submission; earlier revisions unchanged.</span>}
             {mine && !editable && item.card_charge_id && !item.receipt_id && <Form label="Attach card receipt" className="record-form-inline" onSubmit={async v => {
               const file = v.receiptFile as File;
@@ -136,12 +141,12 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
             }}><Field label="Missing card receipt" name="receiptFile" type="file" accept={['jpeg', 'png', 'webp', 'heic'].map(type => ['image', type].join('/')).concat([['application', 'pdf'].join('/')]).join(',')} /></Form>}
             {conversion(item, currency) && <span className="split-line">{money(item.amount_minor, currency)} · {conversion(item, currency)}</span>}
             {item.per_diem && <PerDiemBreakdown trip={item.per_diem} />}
-            {(item.customer || item.project) && <span className="split-line">{billing(item)}</span>}
             {item.attendees?.length > 0 && <span className="split-line">Attendees: {item.attendees.map((a: D) => a.kind === 'guest' ? `${a.name} (guest)` : a.name).join(', ')}</span>}
             {(item.per_person ?? []).map((p: D) => <span key={p.category} className="split-line">{money(p.share_minor, currency)} a person · {p.over ? 'over' : p.amount_minor === p.limit_minor * p.people ? 'at' : 'under'} {money(p.limit_minor, currency)}</span>)}
             {Object.entries(item.fields ?? {}).map(([name, value]) => <span key={name} className="split-line">{name}: {String(value)}</span>)}
-            <ExpenseCorrections claim={claim} item={submitted?.snapshot.items.find((i:D)=>i.id===item.id)??item} rows={detail.codingCorrections??[]} actor={state.actor} onDone={done}/><CodingSuggestions claim={claim} item={item} state={state} editable={editable || deciding} onDone={done} /></div>
-          <span className="amount">{amount(item.amount_minor)}</span>
+            {draft && snapshot && <span className="split-line">Submitted codes from revision {submitted.revision}</span>}
+            <ExpenseCorrections claim={claim} item={snapshot ?? item} rows={detail.codingCorrections??[]} actor={state.actor} onDone={done}/><CodingSuggestions claim={claim} item={item} state={state} editable={editable || deciding} onDone={done} /></div>
+          <span className="amount">{amount(expense.amount_minor)}</span>
           {(flags.length > 0 || editable) && <span className="line-extra">
             {flags.map((f: D) => <Warning key={f.code}>{exceptionWords[f.code] ?? f.code}</Warning>)}
             {flags.length > 0 && item.explanation && <span className="explanation">Explanation: {item.explanation}</span>}
@@ -198,8 +203,22 @@ export function ClaimPanel({ id, state, reload, back, closable = true }: { id: s
       <h3>History</h3>
       <ol className="timeline">{[...detail.events].reverse().map((e: D, i: number) => <li key={i}><span>{describe(e, names)}</span><time dateTime={e.at}>{moment(e.at)}</time></li>)}</ol>
       {detail.revisions.length > 0 && <Details label="Earlier revisions and receipts">
-        {detail.revisions.map((r: D) => <div key={r.revision} className="revision"><h3>Revision {r.revision} · {money(r.total_minor, currency)} · submitted {moment(r.submitted_at)}</h3><ul className="ruled-list">{r.snapshot.items.map((i: D) => <li key={i.id}>{day(i.spent_on)} · {merchantLine(i, currency)} · {money(i.amount_minor, currency)}{conversion(i, currency) ? ` · ${conversion(i, currency)}` : ''}{billing(i) ? ` · ${billing(i)}` : ''}{matchBasis(i) ? ` · ${matchBasis(i)}` : ''}{i.receipt ? <> · <a href={apiHref(`receipts/${i.receipt.id}`)}>{i.receipt.name}</a></> : ' · no receipt'}</li>)}</ul>{r.snapshot.exceptions.length > 0 && <p className="muted">Exceptions: {r.snapshot.exceptions.map((x: D) => x.message).join('; ')}</p>}</div>)}
-        <h3>All receipts on this claim</h3>
+        <p className="muted">Count only the expenses listed above. Each revision shows the claim as it was submitted.</p>
+        {detail.revisions.map((r: D) => <div key={r.revision} className="revision">
+          <h3>Revision {r.revision} · {returned.has(r.revision) ? 'Returned' : !draft && r.revision === claim.revision ? 'Current submission' : 'Earlier submission'} · {money(r.total_minor, currency)}</h3>
+          <p className="muted">Submitted {moment(r.submitted_at)} · {expenseCounts(r.snapshot.items)}</p>
+          <ul className="ruled-list">{r.snapshot.items.map((i: D) => {
+            const receipt = i.receipt ?? receipts.get(i.receipt_id);
+            return <li key={i.id}>
+              {day(i.spent_on)} · {merchantLine(i, currency)} · {money(i.amount_minor, currency)}
+              {conversion(i, currency) ? ` · ${conversion(i, currency)}` : ''}{billing(i) ? ` · ${billing(i)}` : ''}{matchBasis(i) ? ` · ${matchBasis(i)}` : ''}
+              {receipt ? <> · <a href={apiHref(`receipts/${receipt.id}`)}>{receipt.name}</a></> : i.receipt_id ? ' · receipt recorded' : ' · no receipt'}
+              <ExpenseParts expense={i} currency={currency} />
+            </li>;
+          })}</ul>
+          {r.snapshot.exceptions.length > 0 && <p className="muted">Exceptions: {r.snapshot.exceptions.map((x: D) => x.message).join('; ')}</p>}
+        </div>)}
+        <h3>All receipts on this claim ({detail.receipts.length})</h3>
         <ul className="ruled-list">{detail.receipts.map((r: D) => <li key={r.id}><a href={apiHref(`receipts/${r.id}`)}>{r.name}</a> · {Math.ceil(r.size / 1024)} KB · {r.source === 'agent' ? `prepared by ${r.uploaded_by}` : `uploaded by ${names[r.uploaded_by] ?? r.uploaded_by}`} · {moment(r.uploaded_at)}<span className="machine" title={r.sha256}>Fingerprint (SHA-256) {r.sha256.slice(0, 16)}…</span></li>)}</ul>
       </Details>}
     </section>
